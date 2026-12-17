@@ -1,0 +1,1 @@
+CREATE INDEX `events_field_at` ON `events` (`field`,`at`);

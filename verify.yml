@@ -1,0 +1,38 @@
+features: .claude/skills/verify-collector/features
+
+app:
+  install: bun install --frozen-lockfile
+  build: bun run build
+  start: node_modules/.bin/next start -H 0.0.0.0 -p ${PORT}
+  health: /api/version
+  build_id:
+    path: /
+    attribute: data-build
+  env:
+    BUILD_SHA: ${COMMIT}
+
+services: {}
+
+email:
+  capture: none
+  reason: collector sends no mail; every reader in lib/server/ reads, none posts
+
+fake:
+  - service: GitHub (the gh CLI and the GraphQL API)
+    env: [GITHUB_TOKEN, GH_TOKEN]
+    how: unset; the board, tickets, work and repo readers call gh and the API, so a run has no cards, no tickets and no contribution map, and those panels show their own error state
+  - service: the machines and their Hermes homes
+    env: []
+    how: no config.json (`lib/server/config.ts` returns {}), so `machines` is empty, collect.py runs nowhere and no ssh leaves the container
+  - service: Anthropic and the AI providers
+    env: [ANTHROPIC_API_KEY, OPENAI_API_KEY]
+    how: unset, so no provider is read and the AI usage panel has nothing to total
+  - service: DataFast and our own counter
+    env: [DATAFAST_API_KEY]
+    how: unset, so no analytics reader has a key to call with
+  - service: X
+    env: [X_BEARER_TOKEN]
+    how: unset, so the X usage panel has no account to read
+  - service: the process and cron readers on the machines
+    env: []
+    how: no config.json, so no watch, no launchd prefix and no job is configured; the Cron Jobs page has no machine to read

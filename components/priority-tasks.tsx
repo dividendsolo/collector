@@ -1,0 +1,337 @@
+"use client";
+
+import { useState } from "react";
+import { clockDateTime, clockTime, dateTime } from "@/lib/clock";
+import { ago } from "@/lib/format";
+import { cardRowId, jumpHref } from "@/lib/jump";
+import { TRANSITION_EMPTY } from "@/lib/motion";
+import {
+  type AcknowledgedRow,
+  type PriorityAction,
+  type PriorityRow,
+  type PrioritySourceRow,
+  priorityRows,
+} from "@/lib/priority";
+import { setAck, useAcks, useAckTimes } from "./acks";
+import { useBriefs } from "./briefs";
+import { useApi, useLive } from "./data";
+import { DebugFix } from "./fixes";
+import { RepoMark } from "./repo-mark";
+import { useSide } from "./side";
+import { BlurText, Icon, PanelHead } from "./ui";
+import { withViewTransition } from "./view-transition";
+import { useWaiting } from "./waiting";
+
+function AlertAction({ action, done }: { action: { label: string; post: string }; done: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [why, setWhy] = useState("");
+  const click = async () => {
+    setBusy(true);
+    setWhy("");
+    try {
+      const r = await fetch(action.post, { method: "POST" });
+      const body = await r.json().catch(() => ({}));
+      if (r.ok) done();
+      else setWhy(body.why || `failed (${r.status})`);
+    } catch (e) {
+      setWhy((e as Error).message);
+    }
+    setBusy(false);
+  };
+  return (
+    <span className="act">
+      {why ? <span className="why">{why}</span> : null}
+      <button className="btn" type="button" onClick={click} disabled={busy}>
+        {busy ? "Starting…" : action.label}
+      </button>
+    </span>
+  );
+}
+
+function LoginAction({ login }: { login: { machine: string; provider: string; label: string } }) {
+  const [busy, setBusy] = useState(false);
+  const [why, setWhy] = useState("");
+  const [link, setLink] = useState("");
+  const [reused, setReused] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const { tick } = useLive();
+  const click = async () => {
+    setBusy(true);
+    setWhy("");
+    try {
+      const r = await fetch("/api/model-login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(login),
+      });
+      const body = await r.json().catch(() => ({}));
+      if (r.ok && body.link) {
+        setLink(body.link);
+        window.open(body.link, "_blank", "noopener,noreferrer");
+      } else if (r.ok && body.reused) {
+        setReused(true);
+        tick();
+      } else if (r.ok && body.signedIn) {
+        setSignedIn(true);
+        tick();
+      } else {
+        setWhy(body.why || `failed (${r.status})`);
+      }
+    } catch (e) {
+      setWhy((e as Error).message);
+    }
+    setBusy(false);
+  };
+  return (
+    <span className="act">
+      {why ? <span className="why">{why}</span> : null}
+      {link ? (
+        <a className="btn" href={link} target="_blank" rel="noreferrer">
+          Approve in Nous (10 min)
+        </a>
+      ) : signedIn ? (
+        <span className="text-muted-foreground">Signed in</span>
+      ) : reused ? (
+        <span className="why">
+          Reused the login already on {login.machine} — no approval was needed. If agents still fall back, run hermes
+          auth logout {login.provider} there and sign in again.
+        </span>
+      ) : (
+        <button className="btn" type="button" onClick={click} disabled={busy}>
+          {busy ? "Starting…" : login.label}
+        </button>
+      )}
+    </span>
+  );
+}
+
+function CardJump({ repo, number, page }: { repo: string; number: number; page?: boolean }) {
+  const short = repo.split("/").pop();
+  return (
+    <a
+      className="plain card-jump card-tip"
+      href={page ? `#/card/${short}/${number}` : jumpHref("dashboard", cardRowId(repo, number))}
+      data-repo={short}
+      data-card={number}
+    >
+      <RepoMark repo={repo} />#{number}
+    </a>
+  );
+}
+
+type RowPaint = { text?: string } & Pick<
+  PrioritySourceRow,
+  "card" | "blockers" | "cardRef" | "lane" | "queue" | "jump" | "filter" | "href" | "url"
+>;
+
+export function PriorityRowText({ x }: { x: RowPaint }) {
+  const text = x.text ?? "";
+  if (x.card) {
+    const blockers: { repo: string; number: number; lane: string }[] = x.blockers ?? [];
+    return (
+      <span className="chain">
+        <CardJump repo={x.card.repo} number={x.card.number} />
+        {blockers.length ? null : (
+          <span className="sub">
+            {x.lane}
+            {x.queue ? ` · #${x.queue} in the queue` : ""}
+          </span>
+        )}
+        {blockers.map((r, i) => (
+          <span key={`${r.repo}#${r.number}`} className="chain-link">
+            <span className="chain-arrow" role="img" aria-label="blocked by">
+              →
+            </span>
+            <CardJump repo={r.repo} number={r.number} page />
+            {i === blockers.length - 1 && r.lane && r.lane !== "blocked" ? <span className="sub">{r.lane}</span> : null}
+          </span>
+        ))}
+      </span>
+    );
+  }
+  if (x.cardRef)
+    return (
+      <span className="chain">
+        {text.startsWith("has ") ? null : <span>{x.text}</span>}
+        <CardJump repo={x.cardRef.repo} number={x.cardRef.number} />
+        {x.cardRef.lane ? <span className="sub">{x.cardRef.lane}</span> : null}
+        {text.startsWith("has ") ? <span>{x.text}</span> : null}
+      </span>
+    );
+  if (x.jump)
+    return (
+      <a className="plain row-link" href={`${jumpHref("dashboard", x.jump)}&${WAITING_FILTER}=${x.filter}`}>
+        {x.text}
+      </a>
+    );
+  if (x.href)
+    return (
+      <a className="plain row-link" href={x.href}>
+        {x.text}
+      </a>
+    );
+  if (x.url)
+    return (
+      <a className="plain" href={x.url} target="_blank" rel="noopener">
+        {x.text}
+      </a>
+    );
+  return <span>{x.text}</span>;
+}
+
+const WAITING_FILTER = "lane";
+
+function nextRun(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const day = dateTime(d, { weekday: "short", day: "numeric", month: "short" });
+  return `${day}, ${clockTime(d)}`;
+}
+
+function Since({ at, tone }: { at?: number; tone?: string }) {
+  return at ? (
+    <span className={tone ? `since ${tone}` : "since"} title={clockDateTime(at * 1000)}>
+      {ago(at * 1000, Date.now(), { bare: true })}
+    </span>
+  ) : null;
+}
+
+export function RowAction({ action, done }: { action: PriorityAction; done: (post: string) => void }) {
+  if (action.kind === "login") return <LoginAction login={action.login} />;
+  if (action.kind === "post") return <AlertAction action={action} done={() => done(action.post)} />;
+  if (action.kind === "debug")
+    return (
+      <span className="act">
+        <DebugFix debug={action.debug} label={action.label} />
+      </span>
+    );
+  return (
+    <span className="act">
+      <button className="btn" type="button" onClick={() => withViewTransition(() => setAck(action.key, true))}>
+        Acknowledge
+      </button>
+    </span>
+  );
+}
+
+export interface PriorityTasksPanelProps {
+  rows: PriorityRow[];
+  acknowledged: AcknowledgedRow[];
+  ready: boolean;
+  onDone?: (post: string) => void;
+}
+
+export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {} }: PriorityTasksPanelProps) {
+  const hot = rows.some((x) => x.level === "error");
+  return (
+    <section className="panel" id="attention">
+      <PanelHead icon="alert" title="Priority tasks">
+        <span className={`count${rows.length && hot ? " hot" : ""}`}>{rows.length}</span>
+      </PanelHead>
+      <div className="alerts">
+        {!ready ? (
+          <div className="alert skel-row">
+            <span className="skel w2" />
+          </div>
+        ) : rows.length ? (
+          rows.map((x, i) => (
+            <div
+              className={`alert ${x.level}${x.kind ? ` kind-${x.kind}` : ""}`}
+              key={x.view}
+              style={{ viewTransitionName: x.view }}
+            >
+              <span className="n">{i + 1}</span>
+              {x.group === "stale" ? null : <Icon name="alert" />}
+              {x.tip ? (
+                <span
+                  className="row-tip"
+                  data-tip={x.tip.text}
+                  data-tip-title={x.tip.title}
+                  data-tip-facts={JSON.stringify(x.tip.facts)}
+                  tabIndex={0}
+                >
+                  <PriorityRowText x={x} />
+                </span>
+              ) : (
+                <PriorityRowText x={x} />
+              )}
+              <span className="kind-col" aria-hidden="true" />
+              {x.aside ? (
+                <span className="aside">
+                  <BlurText text={x.aside} />
+                </span>
+              ) : null}
+              {x.action ? <RowAction action={x.action} done={onDone} /> : null}
+              <Since at={x.since} tone={x.tone} />
+            </div>
+          ))
+        ) : (
+          <div className="empty" style={{ viewTransitionName: TRANSITION_EMPTY }}>
+            <Icon name="check" />
+            Nothing in priority tasks.
+            <a className="plain empty-next" href={jumpHref("dashboard", "waiting-panel")}>
+              Waiting on you
+            </a>
+          </div>
+        )}
+        {ready && acknowledged.length ? <hr className="acked-rule" /> : null}
+        {ready
+          ? acknowledged.map((x) => (
+              <div className="alert acked" key={x.ack.key} style={{ viewTransitionName: x.view }}>
+                <span className="n" />
+                <Icon name="check" />
+                <span>
+                  {x.text}
+                  <span className="note">
+                    Acknowledged{x.ack.next ? `. Waiting for the next run, ${nextRun(x.ack.next)}` : ""}.
+                  </span>
+                </span>
+                <span className="act">
+                  <button
+                    className="btn"
+                    type="button"
+                    onClick={() => withViewTransition(() => setAck(x.ack.key, false))}
+                  >
+                    Undo
+                  </button>
+                </span>
+                <Since at={x.since} />
+              </div>
+            ))
+          : null}
+      </div>
+    </section>
+  );
+}
+
+export function PriorityTasks() {
+  const { state, board } = useLive();
+  const [fixed, setFixed] = useState<{ post: string; at: number } | null>(null);
+  const shown = fixed && state && state.at > fixed.at ? null : fixed;
+  const acks = useAcks();
+  const ackTimes = useAckTimes();
+  const waiting = useWaiting();
+  const { data: briefs } = useBriefs();
+  const { data: proposals } = useApi("/api/proposals");
+  const mac = useSide() === "mac";
+  const { live: w, acknowledged: done } = priorityRows({
+    warnings: state?.warnings || [],
+    waiting: waiting?.list ?? null,
+    proposals: proposals?.proposals ?? null,
+    weekCards: board?.work?.loaded ? board.work.cards : null,
+    products: board?.work?.products ?? [],
+    inbox: briefs?.inbox || [],
+    acks,
+    ackTimes,
+    dismissed: shown ? { post: shown.post } : null,
+    mac,
+  });
+  return (
+    <PriorityTasksPanel
+      rows={w}
+      acknowledged={done}
+      ready={Boolean(state)}
+      onDone={(post) => setFixed({ post, at: Date.now() / 1000 })}
+    />
+  );
+}

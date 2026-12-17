@@ -1,0 +1,187 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { tipWarm } from "@/lib/flow";
+import { shortRepo } from "@/lib/repo-icon";
+import { RepoMark } from "./repo-mark";
+
+const TIP = ".card-tip, [data-tip], [data-tip-items], [data-tip-title]";
+type Fact = [label: string, value: string];
+type Card = { title: string; text: string; url: string; facts?: Fact[]; items?: Fact[]; tone?: string } | null;
+
+function pairsOf(json: string | undefined): Fact[] | undefined {
+  if (!json) return undefined;
+  try {
+    const f = JSON.parse(json);
+    return Array.isArray(f) ? f.filter((x) => Array.isArray(x) && x.length === 2) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+const TIP_CACHE_MS = 60_000;
+export const tipFresh = (at: number, now = Date.now()) => now - at < TIP_CACHE_MS;
+const cache = new Map<string, { at: number; card: Promise<Card> }>();
+
+export function TipTitle({ title, repo }: { title: string; repo?: string }) {
+  if (!repo)
+    return (
+      <strong className="tip-title">
+        <span className="tip-title-text">{title}</span>
+      </strong>
+    );
+  return (
+    <strong className="tip-title">
+      <span className="tip-repo">
+        <RepoMark repo={repo} />
+        <span className="tip-repo-name">{shortRepo(repo)}</span>
+      </span>
+      <span className="tip-title-text">{title}</span>
+    </strong>
+  );
+}
+
+export function CardTip() {
+  const tip = useRef<HTMLDivElement>(null);
+  const [body, setBody] = useState<{
+    key: string;
+    card?: Card;
+    loading: boolean;
+    instant: boolean;
+    repo?: string;
+  } | null>(null);
+  const forKey = useRef<string | null>(null);
+  const anchor = useRef<HTMLElement | null>(null);
+  const left = useRef(0);
+
+  useLayoutEffect(() => {
+    const el = anchor.current;
+    const t = tip.current;
+    if (!body || !el || !t) return;
+    const r = el.getBoundingClientRect();
+    t.style.left = "0px";
+    const w = t.offsetWidth;
+    const h = t.offsetHeight;
+    t.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+    const above = r.bottom + 6 + h > innerHeight;
+    t.dataset.side = above ? "top" : "bottom";
+    t.style.top = `${above ? r.top - h - 6 : r.bottom + 6}px`;
+  }, [body]);
+
+  useEffect(() => {
+    const show = async (el: HTMLElement, keyed = false) => {
+      const key =
+        el.dataset.tip || el.dataset.tipTitle || el.dataset.tipFacts || el.dataset.tipItems
+          ? `tip:${el.dataset.tipTitle}:${el.dataset.tip}:${el.dataset.tipFacts}:${el.dataset.tipItems}:${el.dataset.tipTone}`
+          : `${el.dataset.repo}#${el.dataset.card}`;
+      if (forKey.current === key) return;
+      forKey.current = key;
+      anchor.current = el;
+      const instant = keyed || tipWarm(performance.now(), left.current);
+      if (el.dataset.tip || el.dataset.tipTitle || el.dataset.tipFacts || el.dataset.tipItems) {
+        setBody({
+          key,
+          instant,
+          card: {
+            title: el.dataset.tipTitle || "",
+            text: el.dataset.tip || "",
+            url: "",
+            facts: pairsOf(el.dataset.tipFacts),
+            items: pairsOf(el.dataset.tipItems),
+            tone: el.dataset.tipTone,
+          },
+          loading: false,
+        });
+        return;
+      }
+      const hit = cache.get(key);
+      if (!hit || !tipFresh(hit.at))
+        cache.set(key, {
+          at: Date.now(),
+          card: fetch(
+            `/api/card?repo=${encodeURIComponent(el.dataset.repo || "")}&n=${encodeURIComponent(el.dataset.card || "")}`,
+          )
+            .then((r) => r.json())
+            .catch(() => null),
+        });
+      const repo = el.dataset.repo;
+      setBody({ key, loading: true, instant, repo });
+      const c = await cache.get(key)?.card;
+      if (forKey.current !== key) return;
+      if (!c) cache.delete(key);
+      setBody({ key, card: c, loading: false, instant, repo: el.dataset.repo });
+    };
+    const hide = () => {
+      forKey.current = null;
+      anchor.current = null;
+      left.current = performance.now();
+      setBody(null);
+    };
+    const over = (e: Event) => {
+      const el = (e.target as HTMLElement).closest?.(TIP) as HTMLElement | null;
+      if (el) show(el, e.type === "focusin");
+    };
+    const out = (e: MouseEvent) => {
+      if ((e.target as HTMLElement).closest?.(TIP) && !(e.relatedTarget as HTMLElement | null)?.closest?.(TIP)) hide();
+    };
+    const fout = (e: Event) => {
+      if ((e.target as HTMLElement).closest?.(TIP)) hide();
+    };
+    document.addEventListener("mouseover", over);
+    document.addEventListener("mouseout", out);
+    document.addEventListener("focusin", over);
+    document.addEventListener("focusout", fout);
+    document.documentElement.addEventListener("mouseleave", hide);
+    addEventListener("blur", hide);
+    addEventListener("scroll", hide, { passive: true });
+    return () => {
+      document.removeEventListener("mouseover", over);
+      document.removeEventListener("mouseout", out);
+      document.removeEventListener("focusin", over);
+      document.removeEventListener("focusout", fout);
+      document.documentElement.removeEventListener("mouseleave", hide);
+      removeEventListener("blur", hide);
+      removeEventListener("scroll", hide);
+    };
+  }, []);
+
+  return (
+    <div
+      id="card-tip"
+      ref={tip}
+      role="tooltip"
+      hidden={!body}
+      data-instant={body?.instant || undefined}
+      className={body?.card?.tone ? `tone-${body.card.tone}` : undefined}
+    >
+      {body?.loading ? (
+        <span>Loading the card…</span>
+      ) : body?.card ? (
+        <>
+          <TipTitle title={body.card.title} repo={body.repo} />
+          {body.card.text ? <span>{body.card.text}</span> : null}
+          {body.card.items?.length ? (
+            <ol className="tip-items">
+              {body.card.items.map(([title, detail], i) => (
+                <li key={`${i}-${title}`}>
+                  <span className="tip-item-title">{title}</span>
+                  <span className="tip-item-detail">{detail}</span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          {body.card.facts?.length ? (
+            <div className="tip-facts">
+              {body.card.facts.map(([label, value], i) => (
+                <div key={`${i}-${label}`}>
+                  <span className="tip-label">{label}:</span> <span className="tip-value">{value}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </>
+      ) : body ? (
+        <span>Could not read {body.key}.</span>
+      ) : null}
+    </div>
+  );
+}

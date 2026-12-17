@@ -1,0 +1,70 @@
+name: collector
+
+services:
+  store:
+    profiles: ["store"]
+    image: collector-cards
+    build:
+      context: .
+      dockerfile: store/Dockerfile
+    restart: unless-stopped
+    environment:
+      CARD_STORE_KEYS: ${CARD_STORE_KEYS:-}
+      CARD_STORE_DB: /data/cards.db
+      CARD_STORE_HOST: 0.0.0.0
+      CARD_STORE_PORT: "4100"
+    ports:
+      - "127.0.0.1:${CARD_STORE_HOST_PORT:-4100}:4100"
+    volumes:
+      - cards:/data
+
+  collector:
+    image: collector
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        COLLECTOR_COMMIT: ${COLLECTOR_COMMIT:-}
+    container_name: collector
+    hostname: collector
+    restart: unless-stopped
+    labels:
+      dev.kiri.domain: collector
+      dev.kiri.http.port: "4000"
+    environment:
+      HOME: ${HOME}
+      USER: ${USER:-collector}
+      COLLECTOR_STATE_DIR: ${COLLECTOR_STATE_DIR:-${HOME}/.collector}
+      COLLECTOR_CONFIG: ${COLLECTOR_CONFIG:-${HOME}/.collector/config.json}
+      COLLECTOR_ENV: ${COLLECTOR_ENV:-${HOME}/code/collector/.env}
+      COLLECTOR_LOCAL_NAMES: collector.kiri.local
+      COLLECTOR_LOCAL_SSH: ${COLLECTOR_LOCAL_SSH:-${USER}@host.docker.internal}
+      GH_TOKEN: ${GH_TOKEN:-}
+      SSH_AUTH_SOCK: /run/ssh-agent.sock
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "${COLLECTOR_STORE_HOSTS:-collector.invalid:127.0.0.1}"
+    dns_opt:
+      - ndots:1
+    dns_search:
+      - ${COLLECTOR_DNS_SEARCH:-.}
+    ports:
+      - "127.0.0.1:${COLLECTOR_HOST_PORT:-4002}:4000"
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ${HOME}/.local/state/omarchy:${HOME}/.local/state/omarchy:ro
+      - ${HOME}/Pictures/Wallpapers:${HOME}/Pictures/Wallpapers:ro
+      - ${SSH_AUTH_SOCK:-/dev/null}:/run/ssh-agent.sock:ro
+      - ${HOME}/.hermes:${HOME}/.hermes:ro
+      - ${HOME}/code:${HOME}/code:ro
+      - ${COLLECTOR_STATE_DIR:-${HOME}/.collector}:${COLLECTOR_STATE_DIR:-${HOME}/.collector}
+      - ${HOME}/.claude:${HOME}/.claude:ro
+      - ${HOME}/.codex:${HOME}/.codex:ro
+      - ${HOME}/.pi:${HOME}/.pi:ro
+      - ${HOME}/.config/gh:${HOME}/.config/gh:ro
+      - ${HOME}/.config/datafast:${HOME}/.config/datafast:ro
+      - ${HOME}/.ssh:${HOME}/.ssh:ro
+      - ${HOME}/.local/share/agent-stack/current/vps/scripts:${HOME}/.local/share/agent-stack/current/vps/scripts:ro
+
+volumes:
+  cards:

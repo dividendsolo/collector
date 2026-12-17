@@ -1,0 +1,8 @@
+{
+  "scope": [
+    "app",
+    "components"
+  ],
+  "tokens": "app/theme.css",
+  "rule": "design-rules \"Color tokens\""
+}

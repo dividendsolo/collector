@@ -1,0 +1,53 @@
+{
+  "name": "collector",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "predev": "bun scripts/motion-css.ts",
+    "dev": "next dev -p ${COLLECTOR_PORT:-4000}",
+    "prebuild": "bun scripts/motion-css.ts",
+    "build": "next build",
+    "motion:css": "bun scripts/motion-css.ts",
+    "postbuild": "bun scripts/build-stamp.ts",
+    "start": "next start -H 127.0.0.1 -p ${COLLECTOR_PORT:-4000}",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check . && bin/no-comments && bin/token-lint",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "check:config": "bun scripts/check-config.ts",
+    "full-roast": "bun scripts/full-roast.ts",
+    "oss-release": "bun oss/release.ts"
+  },
+  "dependencies": {
+    "@xyflow/react": "^12.12.1",
+    "drizzle-orm": "0.45.4",
+    "next": "16.4.6",
+    "postgres": "^4.3.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "sharp": "0.35.5",
+    "swr": "^2.5.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.2",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "drizzle-kit": "0.31.11",
+    "tailwindcss": "^4",
+    "typescript": "^5",
+    "vitest": "^5.0.5"
+  },
+  "packageManager": "bun@1.4.1",
+  "ignoreScripts": [
+    "sharp",
+    "unrs-resolver"
+  ],
+  "trustedDependencies": [
+    "sharp",
+    "unrs-resolver"
+  ]
+}

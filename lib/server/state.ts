@@ -1,0 +1,60 @@
+import { activeCardSessionCards, cardStartOf, withCardSessions } from "@/lib/card-start";
+import { lastAi } from "./ai";
+import { boardError } from "./board";
+import { readCardSessions } from "./card-sessions";
+import { catalogProviders } from "./catalog";
+import { config, crewModelOf } from "./config";
+import { openFixes } from "./debug-fix";
+import { lastDomains } from "./domains";
+import { firstSeen } from "./first-seen";
+import { snapshot } from "./machines";
+import { online } from "./online";
+import { publicRepos } from "./projects";
+import { lastServices } from "./services";
+import { lastVendors } from "./vendors";
+import { warnings } from "./warnings";
+import { lastX, xUsage } from "./x";
+
+export async function state() {
+  const [snap, , catalog, publicList, reach, opens] = await Promise.all([
+    snapshot.get(),
+    xUsage(),
+    catalogProviders(),
+    publicRepos(),
+    online(),
+    openFixes(),
+  ]);
+  const cfg = config();
+  const sessions = readCardSessions();
+  const machines = withCardSessions(structuredClone(snap.machines), sessions, opens, snap.at);
+  const x = lastX();
+  const list = warnings({
+    machines,
+    github: snap.github,
+    cfg,
+    services: lastServices(),
+    domains: lastDomains(),
+    ticketsError: boardError(),
+    vendors: lastVendors(),
+    x,
+    ai: lastAi(),
+    catalog,
+    online: reach,
+  });
+  const seen = firstSeen(list.map((w) => w.text));
+  return {
+    at: snap.at,
+    online: reach,
+    machines,
+    github: snap.github,
+    jog: snap.jog,
+    x,
+    subscriptions: cfg.subscriptions || [],
+    agent_notes: cfg.agent_notes || {},
+    public_repos: publicList,
+    card_start: cardStartOf(cfg.card_start),
+    crew_model: crewModelOf(cfg),
+    card_sessions: activeCardSessionCards(sessions, opens),
+    warnings: list.map((w) => ({ ...w, since: w.since ?? seen[w.text] })),
+  };
+}

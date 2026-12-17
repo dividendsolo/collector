@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+owner=$(stat -c %u "$HOME/.ssh" 2>/dev/null || echo 0)
+group=$(stat -c %g "$HOME/.ssh" 2>/dev/null || echo 0)
+
+if [ "$owner" = 0 ]; then
+  sed -i "s#^root:x:0:0:root:[^:]*:#root:x:0:0:root:$HOME:#" /etc/passwd
+  exec "$@"
+fi
+
+sed -i "/^[^:]*:x:$owner:/d" /etc/passwd
+echo "${USER:-collector}:x:$owner:$group::$HOME:/bin/sh" >> /etc/passwd
+exec su-exec "$owner:$group" "$@"

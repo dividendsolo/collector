@@ -1,0 +1,15 @@
+{
+  "name": "token-lint",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "vitest": "^5.0.3"
+  }
+}

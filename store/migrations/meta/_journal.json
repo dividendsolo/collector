@@ -1,0 +1,104 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796243328540,
+      "tag": "0000_cards",
+      "breakpoints": false
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796245787962,
+      "tag": "0001_claims",
+      "breakpoints": false
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796252214417,
+      "tag": "0002_attachments",
+      "breakpoints": false
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796260000000,
+      "tag": "0003_search",
+      "breakpoints": false
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796256962777,
+      "tag": "0004_links_not_before",
+      "breakpoints": false
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796260686041,
+      "tag": "0005_labels",
+      "breakpoints": false
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796265445235,
+      "tag": "0006_attachments_description",
+      "breakpoints": false
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796358692242,
+      "tag": "0007_claim_to",
+      "breakpoints": false
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796432049750,
+      "tag": "0008_repo_floors",
+      "breakpoints": false
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796471329891,
+      "tag": "0009_events_field_at",
+      "breakpoints": false
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797284885889,
+      "tag": "0010_parent",
+      "breakpoints": false
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797366694255,
+      "tag": "0011_proposals",
+      "breakpoints": false
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797372165781,
+      "tag": "0012_proposal_lead",
+      "breakpoints": false
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797377085798,
+      "tag": "0013_proposal_letter",
+      "breakpoints": false
+    }
+  ]
+}

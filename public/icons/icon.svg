@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Collector">
+  <title>Collector</title>
+  <style>
+    .head { fill: #16181c; }
+    .eye { fill: #e8d48a; }
+    @media (prefers-color-scheme: dark) {
+      .head { fill: #f2f4f7; }
+      .eye { fill: #f7e9ad; }
+    }
+  </style>
+  <path class="head" d="M256 26
+           C 146 26, 50 72, 18 144
+           C 2 180, 8 216, 34 242
+           L 160 404
+           C 182 432, 214 450, 256 450
+           C 298 450, 330 432, 352 404
+           L 478 242
+           C 504 216, 510 180, 494 144
+           C 462 72, 366 26, 256 26 Z"/>
+  <g class="eye">
+    <ellipse cx="88" cy="166" rx="34" ry="26" transform="rotate(-13 88 166)"/>
+    <ellipse cx="424" cy="166" rx="34" ry="26" transform="rotate(13 424 166)"/>
+    <ellipse cx="189" cy="194" rx="54" ry="42" transform="rotate(-7 189 194)"/>
+    <ellipse cx="323" cy="194" rx="54" ry="42" transform="rotate(7 323 194)"/>
+  </g>
+</svg>

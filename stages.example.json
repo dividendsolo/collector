@@ -1,0 +1,11 @@
+{
+  "acme/app": {
+    "name": "first-100",
+    "customers": 3,
+    "as_of": "2026-11-30",
+    "cold": "2026-11-16"
+  },
+  "acme/lib": {
+    "name": "shelf"
+  }
+}

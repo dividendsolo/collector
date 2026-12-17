@@ -1,0 +1,249 @@
+{
+  "machines": [
+    {
+      "name": "laptop"
+    },
+    {
+      "name": "vps",
+      "ssh": "user@vps-host"
+    }
+  ],
+  "launchd_prefixes": [
+    "com.example."
+  ],
+  "ok_exits": {
+    "com.example.weekly-report": {
+      "3": "ok (opened a PR)"
+    }
+  },
+  "work_script": {
+    "label": "Work script",
+    "name": "pickup.py",
+    "jobs": [
+      "pickup"
+    ],
+    "steps": "~/.work/steps"
+  },
+  "card_start": {
+    "action": "hermes",
+    "profile": "builder",
+    "yolo": false
+  },
+  "watch": [
+    {
+      "name": "Weekly report",
+      "launchd": "com.example.weekly-report"
+    },
+    {
+      "name": "Backup agent",
+      "machine": "vps",
+      "process": "backup-agent.py"
+    },
+    {
+      "name": "Nightly sync",
+      "log": "~/.logs/sync.log",
+      "fail_on": "error",
+      "idle_after": 86400
+    },
+    {
+      "name": "The crew",
+      "heartbeat": "~/.work/crew.beat",
+      "idle_after": 900
+    },
+    {
+      "name": "My Claude Code session",
+      "session": "claude"
+    }
+  ],
+  "verify_label": "my-verify",
+  "repos_dir": "~/code",
+  "foreman_dir": "~/.hermes/foreman",
+  "crew_model": "deepseek/deepseek-v4.1-flash-1214",
+  "jobs": {
+    "pickup": "Reads the board and starts a build or review agent if a card waits",
+    "nightly-backup": "Backs up the production database"
+  },
+  "services": [
+    {
+      "name": "My app",
+      "url": "https://example.com",
+      "paid": true
+    },
+    {
+      "name": "My API",
+      "url": "https://api.example.com/health"
+    }
+  ],
+  "vendors": [
+    {
+      "name": "GitHub",
+      "url": "https://www.githubstatus.com",
+      "criticality": "critical"
+    },
+    {
+      "name": "Vercel",
+      "url": "https://www.vercel-status.com",
+      "criticality": "medium"
+    }
+  ],
+  "domains": [
+    "example.com"
+  ],
+  "analytics": [
+    {
+      "name": "My analytics",
+      "url": "https://analytics.example.com",
+      "key": "ANALYTICS_STATS_TOKEN",
+      "sites": [
+        "example.com"
+      ],
+      "tz": "America/New_York"
+    }
+  ],
+  "youtube": {
+    "machine": "vps",
+    "channel": "UCxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "statuses": {
+    "waiting": [
+      "ready-for-human",
+      "needs-manual-qa",
+      "needs-info",
+      "needs-triage"
+    ],
+    "working": [
+      "agent-in-progress",
+      "verify-in-progress"
+    ],
+    "done": [
+      "closed"
+    ]
+  },
+  "tickets": {
+    "each": [
+      "needs-info"
+    ],
+    "count": [
+      "needs-triage"
+    ],
+    "all": [
+      "needs-triage",
+      "needs-info",
+      "ready-for-agent",
+      "code-review"
+    ]
+  },
+  "board": {
+    "interval": 10,
+    "lanes": {
+      "needs-triage": null,
+      "needs-info": null,
+      "ready-for-agent": null,
+      "code-review": null
+    },
+    "priorities": {
+      "P0": "P0",
+      "P1": "P1",
+      "P2": "P2"
+    },
+    "label_repos": [
+      "owner/a-repo-with-lane-labels"
+    ],
+    "products": [
+      "a-product",
+      "another-product"
+    ]
+  },
+  "store": {
+    "url": "http://127.0.0.1:4100",
+    "key": "CARD_STORE_KEY"
+  },
+  "proposal_checks": {
+    "minimum_budget": 2000,
+    "takes": ["website", "web-app", "agent-crew"]
+  },
+  "tier_prices": {
+    "Website": 2500,
+    "Web app": 5000
+  },
+  "briefs": [
+    {
+      "name": "Weekly report",
+      "skill": "weekly-review"
+    },
+    {
+      "name": "Inbox digest"
+    }
+  ],
+  "repo_rename": {
+    "from": "example/old-repo",
+    "to": "example/new-repo"
+  },
+  "x_skill": "search-x",
+  "agent_stack_dir": "~/.local/share/example/current",
+  "aiProviders": [
+    "anthropic",
+    "minimax"
+  ],
+  "cla_allowlist": [
+    "example-owner"
+  ],
+  "fix_skills": {
+    "triage": "triage",
+    "waiting": "waiting",
+    "diagnosing": "diagnosing-bugs"
+  },
+  "serve_devices": [
+    "100.64.0.1",
+    "fd7a:115c:a1e0::1"
+  ],
+  "subscriptions": [
+    {
+      "name": "Hosting",
+      "amount": 20,
+      "billing": "monthly",
+      "currency": "USD",
+      "renews": "2026-12-01"
+    },
+    {
+      "name": "Domain",
+      "amount": 12,
+      "billing": "annual",
+      "currency": "USD",
+      "renews": "2027-03-14"
+    }
+  ],
+  "projects": {
+    "owner/a-project": {
+      "stage": {
+        "name": "first-100",
+        "customers": 3,
+        "as_of": "2026-11-30"
+      },
+      "hosting": "vercel"
+    },
+    "owner/a-library": {
+      "stage": {
+        "name": "shelf",
+        "cold": "2026-11-16"
+      },
+      "emoji": "📦"
+    }
+  },
+  "agent_notes": {
+    "builder": "Builds cards",
+    "reviewer": "Reviews PRs"
+  },
+  "billing": {
+    "owner/my-app": [
+      {
+        "provider": "stripe",
+        "key": "MYAPP_STRIPE_KEY"
+      },
+      {
+        "provider": "polar",
+        "key": "MYAPP_POLAR_TOKEN"
+      }
+    ]
+  }
+}
