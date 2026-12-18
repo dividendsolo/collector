@@ -213,14 +213,31 @@ save_answer() {
   mkdir -p "$(dirname "$CONFIG_PATH")"
   bun -e 'const fs = require("node:fs");
 const file = process.argv[1];
-let cfg = {};
+let text = null;
 try {
-  const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
-  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) cfg = parsed;
-} catch {}
+  text = fs.readFileSync(file, "utf8");
+} catch (e) {
+  if (e.code !== "ENOENT") {
+    console.error(`collector install: cannot read ${file}: ${e.message}`);
+    process.exit(1);
+  }
+}
+let cfg = {};
+if (text !== null) {
+  try {
+    cfg = JSON.parse(text);
+  } catch (e) {
+    console.error(`collector install: ${file} is not valid JSON: ${e.message}`);
+    process.exit(1);
+  }
+  if (!cfg || typeof cfg !== "object" || Array.isArray(cfg)) {
+    console.error(`collector install: ${file} must hold a JSON object`);
+    process.exit(1);
+  }
+}
 cfg.start_at_login = process.argv[2];
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$start_at_login" || die "could not write $CONFIG_PATH"
+' "$CONFIG_PATH" "$start_at_login" || die "could not save start_at_login in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 port_answers() {

@@ -136,6 +136,8 @@ exit 0
   const cfg = () => (fs.existsSync(config) ? JSON.parse(fs.readFileSync(config, "utf8")) : null);
   return {
     home,
+    config,
+    raw: () => read(config),
     code: r.status,
     out: `${r.stdout}${r.stderr}`,
     stdout: r.stdout,
@@ -173,6 +175,16 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
     const w = frameWorld(["--start-at-login", "no"], "", '{"machines":[{"name":"laptop"}]}\n');
     expect(w.code).toBe(0);
     expect(w.cfg()).toEqual({ machines: [{ name: "laptop" }], start_at_login: "no" });
+  });
+
+  it("stops with the file named, and leaves a config that does not parse as it was", () => {
+    const broken = '{"machines":[{"name":"laptop"}],}\n';
+    const w = frameWorld(["--start-at-login", "yes"], "", broken);
+    expect(w.code).not.toBe(0);
+    expect(w.out).toContain(w.config);
+    expect(w.raw()).toBe(broken);
+    expect(w.launchctl).toBe("");
+    expect(w.opened).toBe("");
   });
 
   it("reads an answer from a piped run, and an empty answer takes yes without waiting", () => {
