@@ -18,6 +18,7 @@ export const machinesOf = (cfg: { machines?: Machine[] }): Machine[] =>
 export interface Service {
   name: string;
   url: string;
+  repo?: string;
   headers?: Record<string, string>;
   paid?: boolean;
 }
@@ -292,9 +293,11 @@ export function badConfigValues(cfg: unknown): string[] {
       out.push(`subscriptions[${i}] (${who(name)}).renews ${JSON.stringify(renews)} is not a date (YYYY-MM-DD)`);
   }
   for (const [i, v] of list(c.services).entries()) {
-    const { name, paid } = object(v) ?? {};
+    const { name, paid, repo } = object(v) ?? {};
     if (paid != null && typeof paid !== "boolean")
       out.push(`services[${i}] (${who(name)}).paid ${JSON.stringify(paid)} is not true or false`);
+    if (repo != null && (typeof repo !== "string" || !/^[\w.-]+\/[\w.-]+$/.test(repo)))
+      out.push(`services[${i}] (${who(name)}).repo ${JSON.stringify(repo)} is not owner/name`);
   }
   if (c.card_start != null && !cardStartOf(c.card_start)) {
     const start = object(c.card_start);

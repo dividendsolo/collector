@@ -16,6 +16,7 @@
     "test": "vitest run",
     "check:config": "bun scripts/check-config.ts",
     "full-roast": "bun scripts/full-roast.ts",
+    "reroast": "bun scripts/reroast.ts",
     "oss-release": "bun oss/release.ts"
   },
   "dependencies": {
