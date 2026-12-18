@@ -44,7 +44,10 @@ VERIFY_LABEL = CONFIG.get("verify_label")
 REPOS = os.path.expanduser(CONFIG.get("repos_dir") or "~/code")
 FOREMAN = os.path.expanduser(CONFIG["foreman_dir"]) if CONFIG.get("foreman_dir") else None
 PAUSE_FILE = os.path.join(HERMES, "runs-paused")
-WAITING_STEP = os.path.join(HERMES, "waiting-crew", "step.json")
+WAITING_PROFILE = CONFIG.get("waiting_profile")
+if not isinstance(WAITING_PROFILE, str) or not re.match(r"^[a-z0-9_.-]+$", WAITING_PROFILE):
+    WAITING_PROFILE = None
+WAITING_STEP = os.path.join(HERMES, WAITING_PROFILE, "step.json") if WAITING_PROFILE else None
 GH_BACKOFF = os.path.join(HERMES, "state", "gh-backoff.json")
 HOST_BROKEN = "host-broken-"
 PULL_DEPLOY_STATE = os.path.join(HERMES, "cron", "output", "pull-deploy", "state.json")
@@ -2689,9 +2692,11 @@ def gh_pause(path=GH_BACKOFF, now=None):
 
 def waiting_step(path=WAITING_STEP):
     """The waiting crew's card session now: the step file its job writes while it works through the cards needing
-    triage (`~/.hermes/waiting-crew/step.json`), read as the foreman's own `doing`, `checks`, `at` — the card it
-    checks now, the batch, and the card's place in it. A file a run left behind, whose process is gone, is no
-    session. No file, no session."""
+    triage, in the profile config.json names as the waiting one, read as the foreman's own `doing`, `checks`, `at` —
+    the card it checks now, the batch, and the card's place in it. A file a run left behind, whose process is gone,
+    is no session. No profile, no file, no session."""
+    if not path:
+        return None
     try:
         with open(path) as f:
             step = json.load(f)
@@ -2738,7 +2743,8 @@ def crew_read(running, steps=(), scratch=FOREMAN, pause_file=PAUSE_FILE, gh_file
         else:
             row.update({"repo": stint["repo"], "card": stint["card"]})
         slots.append(row)
-    out = {"paused": os.path.exists(pause_file), "slots": slots, "gh": gh_pause(gh_file)}
+    out = {"paused": os.path.exists(pause_file), "slots": slots, "gh": gh_pause(gh_file),
+           "waiting_profile": WAITING_PROFILE}
     gates = gate_rows(scratch, steps, now)
     if gates:
         out["gates"] = gates

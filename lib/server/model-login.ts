@@ -7,7 +7,7 @@ const NAME = /^[a-z0-9-]+$/;
 const SIGN_IN = (provider: string, machine: string) =>
   `~/.local/bin/hermes auth add ${provider} --type oauth --no-browser --timeout 600 && ` +
   `printf '%s\\n' '${JSON.stringify({ resolved: true, machine, provider }).replace(/":/g, '": ').replace(/,"/g, ', "')}' >> ~/.hermes/notices/model-login.jsonl`;
-const LINK = /https:\/\/portal\.nousresearch\.com\/[^\s"'<>]+/;
+const LINK = /https:\/\/[^\s"'<>]*[?&]user_code=[^&\s"'<>]+/;
 const REUSED = /Found existing[^\n]*OAuth credentials|Imported nous OAuth credentials|Rehydrating Nous session/i;
 
 export function loginCommand(machine: Machine, provider: string): string[] | null {

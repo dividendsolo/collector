@@ -295,6 +295,7 @@ const waitingSchema = z.object({
 
 const crewSchema = z.object({
   paused: z.boolean(),
+  waiting_profile: z.string().nullable().optional(),
   slots: z.array(crewSlotSchema),
   gh: z.array(z.object({ kind: z.string(), why: z.string().nullable(), until: z.number() })),
   gates: z.array(gateSchema).optional(),

@@ -250,23 +250,26 @@ const AI_TOASTS: Record<
     name: string;
     out: string;
     low: string;
-    action?: { label: string; url: string };
-    outAction?: { label: string; url: string };
+    action?: string;
+    outAction?: string;
   }
 > = {
   nous: {
     name: "Nous",
     out: "Nous credits are out",
     low: "Nous credits are nearly out",
-    outAction: { label: "Top up", url: "https://portal.nousresearch.com/manage-subscription" },
+    outAction: "Top up",
   },
   anthropic: {
     name: "Claude",
     out: "Claude is out",
     low: "Claude is nearly out",
-    outAction: { label: "Check for reset", url: "https://claude.ai/settings/usage" },
+    outAction: "Check for reset",
   },
 };
+
+const toastAction = (label: string | undefined, link: string | undefined) =>
+  label && link ? { label, url: link } : undefined;
 
 interface AiIn {
   provider: string;
@@ -412,7 +415,7 @@ export function aiToasts(ai: AiIn[] | null | undefined, now = Date.now()): Toast
       continue;
     }
     const empty = !!a.out || a.left === "$0.00" || a.left === "0%";
-    const action = (empty && t.outAction) || t.action;
+    const action = toastAction(empty ? t.outAction : t.action, a.link);
     out.push({
       key: `ai:${a.provider}`,
       state: [a.left || "low", ...lockoutState(a)].join(" "),

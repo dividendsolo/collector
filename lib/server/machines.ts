@@ -18,6 +18,7 @@ const REMOTE_KEYS = [
   "verify_label",
   "repos_dir",
   "foreman_dir",
+  "waiting_profile",
 ] as const;
 
 export function pythonOver(machine: Machine, script: string, args: string[]): { cmd: string[]; input?: string } {

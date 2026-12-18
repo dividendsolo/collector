@@ -263,7 +263,6 @@ const TIPS = {
   queued: "These runs sleep in the gate lock until the running gate on their repo frees it. They run nothing.",
 };
 const FOREMAN_STEPS: Record<string, keyof typeof TIPS> = { verifying: "verify", merging: "merge" };
-const WAITING_PROFILE = "waiting-crew";
 
 const cadence = (job: Job) =>
   /^every 60m$/i.test(job.schedule_raw || "") ? "hourly" : schedule(job.schedule_raw || job.schedule);
@@ -450,7 +449,10 @@ function machineRows(m: CrewMachine, nowMs: number): CrewRow[] {
   const name = m.name;
   const launchd = (j: Job) => j.scheduler === "launchd";
   const foreman = jobs.find((j) => j.name === "foreman" && (j.profile === "default" || launchd(j)));
-  const waiting = jobs.find((j) => j.profile === WAITING_PROFILE || (launchd(j) && j.name === WAITING_PROFILE));
+  const waitingProfile = typeof crew?.waiting_profile === "string" ? crew.waiting_profile : null;
+  const waiting = waitingProfile
+    ? jobs.find((j) => j.profile === waitingProfile || (launchd(j) && j.name === waitingProfile))
+    : undefined;
   const row = (
     position: string,
     tip: string,

@@ -22,13 +22,14 @@ const FOREMAN = job({
   last_run_at: "2026-11-23T13:59:20-05:00",
   next_run_at: "2026-11-23T14:01:00",
 });
-const WAITING = { ...FOREMAN, name: "waiting-crew", profile: "waiting-crew", agent: true };
+const WAITING = { ...FOREMAN, name: "waiter", profile: "waiter", agent: true };
 const free = (slot: string, role: string) => crewSlot({ slot, role });
 const WORKMAC = machine({
   name: "workmac",
   jobs: [FOREMAN, WAITING],
   crew: {
     paused: false,
+    waiting_profile: "waiter",
     gh: [],
     slots: [
       crewSlot({
