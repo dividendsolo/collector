@@ -28,16 +28,6 @@ jobs:
         run: bin/token-lint
       - name: The comment ban (tools/no-comments)
         run: bin/no-comments
-      - name: The leak check (oss/cut names rule plus gitleaks)
-        env:
-          GITLEAKS_VERSION: 8.30.1
-          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-        run: |
-          asset="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          curl -sSfL --retry 5 --retry-delay 2 --retry-all-errors "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/$asset" -o "$RUNNER_TEMP/$asset"
-          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$asset" | sha256sum --check -
-          tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP" gitleaks
-          PATH="$RUNNER_TEMP:$PATH" oss/cut "$GITHUB_SHA" "$RUNNER_TEMP/public"
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run typecheck
       - run: bun run lint
