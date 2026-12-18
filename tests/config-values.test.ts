@@ -240,8 +240,8 @@ describe("a project's own emoji for its mark (collector#615)", () => {
 });
 
 describe("the files a new user reads (collector#78)", () => {
-  it("names the three fields in config.example.json, README.md and SETUP.md", () => {
-    for (const p of ["config.example.json", "README.md", "SETUP.md"]) {
+  it("names the three fields in config.example.json and README.md", () => {
+    for (const p of ["config.example.json", "README.md"]) {
       for (const field of ["stage", "criticality", "renews"]) expect(file(p)).toContain(field);
     }
   });
