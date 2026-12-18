@@ -20,6 +20,7 @@ import platform
 import plistlib
 import re
 import shlex
+import shutil
 import socket
 import sqlite3
 import stat
@@ -1694,6 +1695,15 @@ def os_name(os_release=None, sw_vers=None):
     return None
 
 
+def disk_read():
+    """This machine's root filesystem: its used percent from `shutil.disk_usage("/")`, or None when the read fails."""
+    try:
+        usage = shutil.disk_usage("/")
+    except OSError:
+        return None
+    return {"used_percent": round(usage.used / usage.total * 100, 1)} if usage.total else None
+
+
 def os_read():
     """This machine's `os_name`: `sw_vers` on a Mac, /etc/os-release elsewhere."""
     if platform.system() == "Darwin":
@@ -3342,6 +3352,7 @@ def main():
         "stuck_reviews": stuck_reviews(),
         "pull_deploys": pull_deploys(),
         "profiles": hermes_profiles(),
+        "disk": disk_read(),
     }))
 
 
