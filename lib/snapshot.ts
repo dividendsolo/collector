@@ -367,6 +367,12 @@ export const machineSnapshotSchema = z.object({
   stuck_reviews: z.array(stuckReviewSchema),
   pull_deploys: z.array(pullDeploySchema),
   profiles: z.array(profileSchema),
+  disk: z
+    .object({
+      used_percent: z.number(),
+    })
+    .nullable()
+    .optional(),
 });
 
 export type MachineSnapshot = z.infer<typeof machineSnapshotSchema>;

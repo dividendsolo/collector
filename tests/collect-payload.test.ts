@@ -24,6 +24,7 @@ const SNAPSHOT_KEYS = [
   "stuck_reviews",
   "pull_deploys",
   "profiles",
+  "disk",
 ];
 
 describe("the payload a remote host runs", () => {

@@ -210,6 +210,7 @@ export function failedJobText(j: Job, machine: string): string {
 }
 
 export const JOB_FAILS_TO_RAISE = 2;
+export const DISK_WARN_PERCENT = 85;
 
 function oneOff(j: Pick<Job, "failure_streak">): boolean {
   return typeof j.failure_streak === "number" && j.failure_streak < JOB_FAILS_TO_RAISE;
@@ -310,6 +311,13 @@ export function warnings(w: WarningInputs): Warning[] {
         level: "warn",
         text: `Tailscale is ${String(m.tailscale).toLowerCase()} on ${m.name}`,
         ...(m.local ? { act: START_TAILSCALE } : {}),
+      });
+    const disk = m.disk?.used_percent;
+    if (typeof disk === "number" && disk > DISK_WARN_PERCENT)
+      out.push({
+        group: "cant-work",
+        level: "warn",
+        text: `${m.name} root disk is ${disk}% full`,
       });
     const gw = m.hermes_gateway;
     if (gw) {
