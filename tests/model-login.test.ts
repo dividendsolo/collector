@@ -94,8 +94,8 @@ describe("a refused model login in Priority tasks", () => {
 
   it("finds the approval page in the sign-in's output, and only a Nous portal address", () => {
     const out =
-      "Starting Hermes login via Nous Portal...\nTo continue:\n  1. Open: https://portal.nousresearch.com/manage-subscription?user_code=6CBQ-BP2G\n  2. If prompted, enter code: 6CBQ-BP2G\n";
-    expect(loginLink(out)).toBe("https://portal.nousresearch.com/manage-subscription?user_code=6CBQ-BP2G");
+      "Starting Hermes login via Nous Portal...\nTo continue:\n  1. Open: https://login.example.com/device?user_code=6CBQ-BP2G\n  2. If prompted, enter code: 6CBQ-BP2G\n";
+    expect(loginLink(out)).toBe("https://login.example.com/device?user_code=6CBQ-BP2G");
     expect(loginLink("Open: javascript:alert(1)")).toBeNull();
     expect(loginLink("Open: https://evil.example/manage-subscription")).toBeNull();
   });
@@ -104,9 +104,9 @@ describe("a refused model login in Priority tasks", () => {
     const r = await startLogin([
       "/bin/sh",
       "-c",
-      "echo '  1. Open: https://portal.nousresearch.com/manage-subscription?user_code=AB12-CD34'; sleep 5",
+      "echo '  1. Open: https://login.example.com/device?user_code=AB12-CD34'; sleep 5",
     ]);
-    expect(r).toEqual({ ok: true, link: "https://portal.nousresearch.com/manage-subscription?user_code=AB12-CD34" });
+    expect(r).toEqual({ ok: true, link: "https://login.example.com/device?user_code=AB12-CD34" });
   });
 
   it("says signed in when the sign-in ends well with no approval needed", async () => {

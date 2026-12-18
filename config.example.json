@@ -189,6 +189,11 @@
     "anthropic",
     "minimax"
   ],
+  "ai_links": {
+    "anthropic": "https://example.com/anthropic-usage",
+    "nous": "https://portal.example.com"
+  },
+  "waiting_profile": "waiter",
   "cla_allowlist": [
     "example-owner"
   ],

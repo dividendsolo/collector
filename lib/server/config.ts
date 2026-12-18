@@ -150,6 +150,8 @@ export interface Config {
   x_skill?: string;
   agent_stack_dir?: string;
   aiProviders?: string[];
+  ai_links?: Record<string, string>;
+  waiting_profile?: string;
   cla_allowlist?: string[];
   fix_skills?: FixSkills;
   [key: string]: unknown;
@@ -190,6 +192,8 @@ export const CONFIG_KEYS = [
   "x_skill",
   "agent_stack_dir",
   "aiProviders",
+  "ai_links",
+  "waiting_profile",
   "cla_allowlist",
   "fix_skills",
 ] as const;
@@ -382,6 +386,16 @@ export function badConfigValues(cfg: unknown): string[] {
     )
       out.push(`aiProviders ${JSON.stringify(c.aiProviders)} is not a list of provider names`);
   }
+  if (c.ai_links != null) {
+    const links = object(c.ai_links);
+    if (!links) out.push(`ai_links ${JSON.stringify(c.ai_links)} is not an object of provider name to a link`);
+    else
+      for (const [slug, url] of Object.entries(links))
+        if (typeof url !== "string" || !/^https?:\/\/\S+$/.test(url))
+          out.push(`ai_links[${JSON.stringify(slug)}] ${JSON.stringify(url)} is not a web address`);
+  }
+  if (c.waiting_profile != null && (typeof c.waiting_profile !== "string" || !PROFILE_NAME.test(c.waiting_profile)))
+    out.push(`waiting_profile ${JSON.stringify(c.waiting_profile)} is not a Hermes profile name`);
   if (c.cla_allowlist != null) {
     if (!Array.isArray(c.cla_allowlist))
       out.push(`cla_allowlist ${JSON.stringify(c.cla_allowlist)} is not a list of GitHub logins`);

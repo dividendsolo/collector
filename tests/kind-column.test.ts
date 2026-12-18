@@ -82,7 +82,7 @@ describe("The owner, 2026-12-07: the last and next run times line up too", () =>
       next_run_at: "2026-12-07T18:24:00Z",
     });
     const rows = crewRows([
-      { name: "workmac", crew: { slots: [] }, jobs: [job("default"), job("waiting-crew", "w")] },
+      { name: "workmac", crew: { slots: [] }, jobs: [job("default"), job("waiter", "w")] },
     ] as unknown as CrewMachine[]);
     for (const r of rows) {
       expect(r.last).toMatch(/\d:\d\d/);

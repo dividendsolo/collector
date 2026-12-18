@@ -21,9 +21,9 @@ const times = (log: string | null, interval: number | null) => {
 
 describe("a launchd job's last and next run, read from the start line its log writes (the owner, 2026-12-09)", () => {
   const log = [
-    "2026-12-09T11:47:08Z waiting-crew run started",
+    "2026-12-09T11:47:08Z waiter run started",
     "Waiting: 1. Checked: 1. Left: 0.",
-    "2026-12-09T12:49:12Z waiting-crew run started",
+    "2026-12-09T12:49:12Z waiter run started",
     "I changed no card, label or file.",
     "",
   ].join("\n");
@@ -48,7 +48,7 @@ describe("a launchd job's last and next run, read from the start line its log wr
 
 describe("a launchd job's failures in a row are not known, so its failure is never hidden (the owner, 2026-12-16)", () => {
   it("says the streak is not known for a job whose log has a run, so one exit code raises it", () => {
-    const log = ["2026-12-16T20:53:04Z waiting-crew run started", "KeyError: 'status'", ""].join("\n");
+    const log = ["2026-12-16T20:53:04Z waiter run started", "KeyError: 'status'", ""].join("\n");
     expect(times(log, 3600)).toHaveProperty("failure_streak", null);
   });
 });

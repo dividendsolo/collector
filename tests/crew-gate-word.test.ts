@@ -36,9 +36,10 @@ describe("The owner, 2026-12-09: a gate check says it is the gate, so it is not 
   it("leaves the waiting crew's batch word alone: it is no gate", async () => {
     const waiting = {
       name: "buildbox",
-      jobs: [{ name: "w", profile: "waiting-crew", agent: false, schedule_raw: "every 60m" }],
+      jobs: [{ name: "w", profile: "waiter", agent: false, schedule_raw: "every 60m" }],
       crew: {
         paused: false,
+        waiting_profile: "waiter",
         slots: [],
         waiting: {
           repo: "collector",

@@ -50,13 +50,8 @@ print(json.dumps({"logged_in": bool(getattr(info, "logged_in", False)), "plan": 
                   "renews": getattr(sub, "current_period_end", None),
                   "usage_window": (getattr(info, "raw_account", None) or {}).get("usage_window")}))
 `;
-const LINKS: Record<string, string> = {
-  anthropic: "https://claude.ai/settings/usage",
-  nous: "https://portal.nousresearch.com",
-  minimax: "https://platform.minimax.io/user-center/payment/coding-plan",
-  "kimi-coding": "https://www.kimi.com/code",
-  "xai-oauth": "https://grok.com",
-};
+const linksOf = (cfg: Config): Record<string, string> =>
+  cfg.ai_links && typeof cfg.ai_links === "object" ? cfg.ai_links : {};
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 
@@ -337,7 +332,10 @@ const KIND: Record<string, "usage"> = { nous: "usage" };
 const slugBase = (slug: string) => slug.split("-")[0];
 export const readerFor = (slug: string): (() => Promise<Reading>) | undefined =>
   READERS[slug] || READERS[slugBase(slug)];
-const linkFor = (slug: string): string | undefined => LINKS[slug] || LINKS[slugBase(slug)];
+const linkFor = (slug: string, cfg: Config = config()): string | undefined => {
+  const links = linksOf(cfg);
+  return links[slug] || links[slugBase(slug)];
+};
 const READABLE = ["anthropic", "nous", "kimi-coding", "minimax", "xai-oauth"];
 export const readableProviders = (): string[] => READABLE.filter((slug) => !!readerFor(slug));
 

@@ -10,7 +10,7 @@ describe("the AI usage panel's rows", () => {
         name: "workmac",
         profiles: [
           { name: "darndest-builder", provider: "anthropic" },
-          { name: "waiting-crew", provider: "claude-sdk" },
+          { name: "waiter", provider: "claude-sdk" },
         ],
       },
       { name: "buildbox", profiles: [{ name: "darndest-builder", provider: "anthropic" }] },
@@ -36,8 +36,8 @@ describe("the AI usage panel's rows", () => {
   });
 
   it("covers a Claude login with the Anthropic row", () => {
-    expect(
-      providerRows([{ name: "buildbox", profiles: [{ name: "waiting-crew", provider: "claude-sdk" }] }], KNOWN),
-    ).toEqual([["anthropic", 1]]);
+    expect(providerRows([{ name: "buildbox", profiles: [{ name: "waiter", provider: "claude-sdk" }] }], KNOWN)).toEqual(
+      [["anthropic", 1]],
+    );
   });
 });

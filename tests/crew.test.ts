@@ -28,9 +28,9 @@ const FOREMAN = {
   next_run_at: "2026-11-23T14:01:00",
 };
 const WAITING = {
-  scheduler: "Hermes (waiting-crew)",
-  name: "waiting-crew",
-  profile: "waiting-crew",
+  scheduler: "Hermes (waiter)",
+  name: "waiter",
+  profile: "waiter",
   agent: true,
   schedule: "every 60m",
   schedule_raw: "every 60m",
@@ -43,6 +43,7 @@ const WORKMAC = {
   jobs: [FOREMAN, WAITING],
   crew: {
     paused: false,
+    waiting_profile: "waiter",
     slots: [
       {
         slot: "build-1",
@@ -114,7 +115,7 @@ describe("the Crew panel's rows (collector#231)", () => {
     expect(rows.find((r) => r.position === "waiting crew")?.now).toBe("last 10:22 AM | next 2:54 PM");
   });
 
-  it("gives a machine with no waiting-crew profile no waiting-crew row", () => {
+  it("gives a machine whose config names no waiting profile no waiting crew row", () => {
     expect(crewRows([BUILDBOX] as unknown as CrewMachine[], NOW).map((r) => r.position)).not.toContain("waiting crew");
   });
 
@@ -132,9 +133,12 @@ describe("the Crew panel's rows (collector#231)", () => {
 
 describe("the foreman and waiting crew rows say the last run and the next (collector#266)", () => {
   const timed = (jobs: object[]) =>
-    crewRows([{ name: "workmac", jobs, crew: { paused: false, slots: [] } }] as unknown as CrewMachine[], NOW).map(
-      (r) => r.now,
-    );
+    crewRows(
+      [
+        { name: "workmac", jobs, crew: { paused: false, slots: [], waiting_profile: "waiter" } },
+      ] as unknown as CrewMachine[],
+      NOW,
+    ).map((r) => r.now);
 
   it("shows both for a job that has run and has a next run", () => {
     expect(timed([FOREMAN, WAITING])).toEqual(["last 1:59 PM | next 2:01 PM", "last 10:22 AM | next 2:54 PM"]);
@@ -182,8 +186,8 @@ describe("the foreman and waiting crew rows stay when their jobs run from launch
     [
       {
         name: "workmac",
-        jobs: [launchd("foreman", "every 1 min"), launchd("waiting-crew", "every 60 min")],
-        crew: { paused: false, slots: [] },
+        jobs: [launchd("foreman", "every 1 min"), launchd("waiter", "every 60 min")],
+        crew: { paused: false, slots: [], waiting_profile: "waiter" },
       },
     ] as unknown as CrewMachine[],
     NOW,
@@ -478,6 +482,7 @@ describe("the Crew panel's order", () => {
       ...WORKMAC,
       crew: {
         paused: false,
+        waiting_profile: "waiter",
         slots: [
           free("build-1", "build"),
           free("build-2", "build"),

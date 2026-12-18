@@ -141,6 +141,11 @@ What to look at — read-only, and only what exists on this machine
     `model.default`.
   - `aiProviders`: the AI usage panel's shown-only providers, `["anthropic", "minimax"]`, each one with a spend reader.
     Only when the person already has one shown; leave it out and the panel shows the providers the Hermes profiles name.
+  - `ai_links`: where each provider's row on the AI panel links, and where its alert button goes, as
+    `{"nous": "https://portal.example.com"}`. Write an entry only for a provider whose page you found in the person's
+    own Hermes profiles; leave a provider out and its row and alert carry no link.
+  - `waiting_profile`: the Hermes profile whose cron job works through the cards that wait on the person, for example
+    `"waiter"`. Only when the person has such a profile; leave it out and Crew shows no waiting crew row.
   - `cla_allowlist`: the GitHub logins the CLA check lets merge without signing, for example `["example-owner"]`. Read
     by `scripts/cla.ts` in the CLA workflow; the workflow's `GITHUB_REPOSITORY_OWNER` is added there. Leave it out and
     only bots pass.

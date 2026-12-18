@@ -81,7 +81,7 @@ describe("AI toasts", () => {
       dismissible: true,
     });
     expect(t[0].title).toBe("Claude is nearly out");
-    expect(t[1].action).toEqual({ label: "Top up", url: "https://portal.nousresearch.com/manage-subscription" });
+    expect(t[1].action).toEqual({ label: "Top up", url: "https://nous.example" });
     expect(t[0].action).toBeUndefined();
   });
 
@@ -102,7 +102,7 @@ describe("AI toasts", () => {
   it("gives Claude's toast Check for reset only when a limit is used up", () => {
     const out = aiToasts([row("anthropic", true, { left: "40%", out: true })])[0];
     expect(out.title).toBe("Claude is out");
-    expect(out.action).toEqual({ label: "Check for reset", url: "https://claude.ai/settings/usage" });
+    expect(out.action).toEqual({ label: "Check for reset", url: "https://anthropic.example" });
     const low = aiToasts([row("anthropic", true, { left: "40%", out: false })])[0];
     expect(low.title).toBe("Claude is nearly out");
     expect(low.action).toBeUndefined();
@@ -170,7 +170,7 @@ describe("the Nous plan limits and their on-top-up bar", () => {
     provider: "nous",
     profiles: 3,
     kind: "usage",
-    link: "https://portal.nousresearch.com",
+    link: "https://nous.example",
     ...nousReading({
       logged_in: true,
       plan: "Hermes Plus",
@@ -210,14 +210,14 @@ describe("the Nous plan limits and their on-top-up bar", () => {
   it("shows Top up once the top-up itself is used up, limit or no limit", () => {
     const [t] = aiToasts([nous(10000, true, 0)], now);
     expect(t.title).toBe("Nous credits are out");
-    expect(t.action).toEqual({ label: "Top up", url: "https://portal.nousresearch.com/manage-subscription" });
+    expect(t.action).toEqual({ label: "Top up", url: "https://nous.example" });
   });
 
   it("shows the Top up toast again when a limit locks Hermes out after the credits-out toast was closed (the owner, 2026-11-30)", () => {
     const [closed] = aiToasts([nous(1000, true, 0)], now);
     const [lockedOut] = aiToasts([nous(10000, true, 0)], now);
     expect(lockedOut.title).toBe("Nous credits are out");
-    expect(lockedOut.action).toEqual({ label: "Top up", url: "https://portal.nousresearch.com/manage-subscription" });
+    expect(lockedOut.action).toEqual({ label: "Top up", url: "https://nous.example" });
     expect(visibleToasts([lockedOut], { [closed.key]: closed.state })).toEqual([lockedOut]);
   });
 
@@ -230,7 +230,7 @@ describe("the Nous plan limits and their on-top-up bar", () => {
   it("says the credits are out only when they are at 0", () => {
     const [t] = aiToasts([nous(1000, false, 0)], now);
     expect(t.title).toBe("Nous credits are out");
-    expect(t.action).toEqual({ label: "Top up", url: "https://portal.nousresearch.com/manage-subscription" });
+    expect(t.action).toEqual({ label: "Top up", url: "https://nous.example" });
   });
 
   it("gives a low limit a title about the limit, not the credits", () => {
@@ -271,7 +271,7 @@ describe("the Nous plan limits and their on-top-up bar", () => {
     expect(creditBar([on], now)).toEqual({
       text: "Nous: on top-up credits until the daily limit resets at 11:05 AM. $25.07 left.",
       short: "Nous: top-up until 11:05 AM. $25.07 left.",
-      href: "https://portal.nousresearch.com",
+      href: "https://nous.example",
     });
   });
 
