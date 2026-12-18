@@ -97,7 +97,12 @@ function frameWorld(
   args: string[] = [],
   input = "",
   existing?: string,
-  tools: { kiri?: boolean; brew?: boolean; brewInstallsKiri?: boolean } = { kiri: true, brew: true },
+  tools: {
+    kiri?: boolean;
+    brew?: boolean;
+    brewInstallsKiri?: boolean;
+    engine?: "running" | "stopped" | "never";
+  } = { kiri: true, brew: true },
 ) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "collector-frame-")));
   const home = path.join(dir, "home");
@@ -117,8 +122,13 @@ function frameWorld(
     fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}`);
     fs.chmodSync(path.join(bin, name), 0o755);
   };
+  const engine = path.join(dir, "engine");
+  if ((tools.engine ?? "running") === "running") fs.writeFileSync(engine, "on");
   const kiriBody =
-    `printf 'args=%s\\n' "$*" >> ${kiriLog}\n` + `printf 'port=%s\\n' "\${COLLECTOR_HOST_PORT:-}" >> ${kiriLog}\n`;
+    `if [ "$1" = "engine" ] && [ "$2" = "status" ]; then [ -f ${engine} ]; exit $?; fi\n` +
+    `printf 'args=%s\\n' "$*" >> ${kiriLog}\n` +
+    `printf 'port=%s\\n' "\${COLLECTOR_HOST_PORT:-}" >> ${kiriLog}\n`;
+  const startsEngine = tools.engine === "never" ? "" : `[ "$1" = "-a" ] && [ "$2" = "Kiri" ] && : > ${engine}\n`;
   script(
     "bun",
     `printf '%s\\n' "$*" >> ${bunLog}
@@ -133,7 +143,8 @@ exit 0
 `,
   );
   script("launchctl", `printf '%s\\n' "$*" >> ${launchctlLog}\n`);
-  script("open", `printf '%s\\n' "$*" >> ${openLog}\n`);
+  script("open", `printf '%s\\n' "$*" >> ${openLog}\n${startsEngine}`);
+  script("sleep", "exit 0\n");
   script("uname", "printf 'Darwin\\n'\n");
   script("xcode-select", "exit 0\n");
   if (tools.kiri !== false) script("kiri", kiriBody);
@@ -284,6 +295,32 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
     expect(w.cfg()).toEqual({ container: "yes", start_at_login: "no" });
     expect(w.stdout).toContain("[x] Run Collector in a container: yes (Kiri, installed with Homebrew)");
     expect(w.opened.trim()).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  });
+
+  it("with Kiri installed by Homebrew and its engine stopped: opens Kiri, waits for the engine, then runs Collector in Kiri", () => {
+    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "", undefined, {
+      kiri: false,
+      brew: true,
+      engine: "stopped",
+    });
+    expect(w.code).toBe(0);
+    expect(w.brew).toContain("install kiri");
+    expect(w.opened).toContain("-a Kiri");
+    expect(w.kiri).toContain("args=compose up -d --build collector");
+    expect(w.stdout).toContain("Collector is running in Kiri at http://127.0.0.1:");
+  });
+
+  it("with Kiri's engine that never starts: says so and runs Collector from the folder", () => {
+    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "", undefined, {
+      kiri: true,
+      brew: true,
+      engine: "never",
+    });
+    expect(w.code).toBe(0);
+    expect(w.kiri).not.toContain("args=compose");
+    expect(w.stdout).toContain("Kiri's engine did not start");
+    expect(w.bun).toMatch(/^start$/m);
+    expect(w.stdout).toContain("Collector is running from the folder at http://127.0.0.1:");
   });
 
   it("with --container yes, no Kiri and no Homebrew: shows runkiri.com and runs Collector from the folder", () => {

@@ -25,7 +25,9 @@ packages and builds it. Then it asks two questions, `Run Collector in a containe
 `Start Collector when you log in? [Y/n]`, shows a summary with a tick you can change, saves the answers in
 `~/.collector/config.json`, starts Collector on http://127.0.0.1:4000 and opens the dashboard in your browser. A yes
 to the container question runs Collector in [Kiri](https://runkiri.com/); a missing Kiri is installed with Homebrew,
-and with no Homebrew the install shows https://runkiri.com/ and runs from the folder, the way a no does. In Kiri a
+and with no Homebrew the install shows https://runkiri.com/ and runs from the folder, the way a no does. When Kiri's
+engine is stopped, the install opens Kiri and waits up to 60 seconds for it; an engine that does not start runs
+Collector from the folder instead, and the install says so. In Kiri a
 yes on a Mac installs the container job with `scripts/launchd.ts --container`, so the container stays on `main`; a no
 to the container question runs the app itself, and a yes on a Mac installs the login job with `scripts/launchd.ts`,
 so Collector starts at every login, while a no runs it in this terminal and Ctrl-C stops it. `--container yes` or

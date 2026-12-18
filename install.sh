@@ -334,6 +334,31 @@ if [ "$container" = yes ]; then
   esac
 fi
 
+kiri_engine_runs() { "$(find_kiri)" engine status >/dev/null 2>&1; }
+
+start_kiri_engine() {
+  if [ "$(uname -s 2>/dev/null)" = Darwin ] && command -v open >/dev/null 2>&1; then
+    open -a Kiri >/dev/null 2>&1 || true
+  else
+    nohup "$(find_kiri)" daemon >/dev/null 2>&1 &
+  fi
+  waited=0
+  while [ "$waited" -lt 60 ]; do
+    kiri_engine_runs && return 0
+    waited=$((waited + 1))
+    sleep 1
+  done
+  kiri_engine_runs
+}
+
+if [ "$mode" = kiri ] && ! kiri_engine_runs; then
+  say "Starting Kiri's engine"
+  if ! start_kiri_engine; then
+    say "Kiri's engine did not start in 60 seconds: open Kiri and run this again to use the container. Running Collector from the folder."
+    mode=folder
+  fi
+fi
+
 port_free() {
   command -v python3 >/dev/null 2>&1 || return 0
   python3 -c 'import socket, sys
@@ -406,7 +431,7 @@ if [ "$mode" = kiri ]; then
     fi
   fi
   say ""
-  say "Collector is running at http://127.0.0.1:$port"
+  say "Collector is running in Kiri at http://127.0.0.1:$port"
   open_dashboard
 else
   login_job=0
@@ -420,7 +445,7 @@ else
   fi
 
   say ""
-  say "Collector is running at http://127.0.0.1:$port"
+  say "Collector is running from the folder at http://127.0.0.1:$port"
   if [ "$login_job" = 1 ]; then
     open_dashboard
   else
