@@ -32,6 +32,14 @@
   .brief-body a {
     color: var(--blue-2);
   }
+  .brief-body img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 8px 0;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
   .brief-body .tick-n {
     color: var(--muted);
     font-variant-numeric: tabular-nums;
