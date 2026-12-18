@@ -134,8 +134,8 @@ What to look at — read-only, and only what exists on this machine
     own skill uses that login; leave it out and the Grok alerts name no skill.
   - `agent_stack_dir`: the folder of the agent stack install that holds the GitHub shim and `comment_kinds.json`.
     Only when the person has that install; leave it out and Collector runs `gh` from the PATH and reads no Ask formats.
-  - `foreman_dir`: the folder a foreman of the person's own keeps its slot locks and run logs in. Only when that
-    folder is not `~/.hermes/foreman`; leave it out and Collector reads `~/.hermes/foreman`.
+  - `foreman_dir`: the folder a foreman of the person's own keeps its slot locks and run logs in. Only when the
+    person has a foreman of their own; leave it out and the Crew panel stays empty.
   - `crew_model`: the model the crew's profiles run by default, for example `"deepseek/deepseek-v4.1-flash-1214"`.
     Only when the person's profiles all name one model; leave it out and the Crew panel reads each profile's own
     `model.default`.

@@ -28,6 +28,7 @@ const Inline = ({ parts }: { parts: Part[] }) => (
       if (p.kind === "text") return <Fragment key={i}>{p.text}</Fragment>;
       if (p.kind === "break") return <br key={i} />;
       if (p.kind === "code") return <code key={i}>{p.text}</code>;
+      if (p.kind === "image") return <img key={i} src={p.src} alt={p.alt} loading="lazy" decoding="async" />;
       if (p.kind === "link")
         return (
           <a

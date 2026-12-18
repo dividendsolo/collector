@@ -1,4 +1,4 @@
-import { linkHref } from "./links";
+import { imageSrc, linkHref } from "./links";
 
 export type Part =
   | { kind: "text"; text: string }
@@ -6,7 +6,8 @@ export type Part =
   | { kind: "code"; text: string }
   | { kind: "bold"; parts: Part[] }
   | { kind: "italic"; parts: Part[] }
-  | { kind: "link"; href: string; parts: Part[] };
+  | { kind: "link"; href: string; parts: Part[] }
+  | { kind: "image"; alt: string; src: string };
 
 export type Align = "left" | "right" | "center" | null;
 
@@ -27,8 +28,17 @@ const linked = (source: string, href: string, parts: Part[]): Part => {
 
 const autolink = (url: string): Part => linked(url, url, [text(url)]);
 
+const imaged = (source: string, alt: string, src: string): Part => {
+  const dest = imageSrc(src);
+  return dest ? { kind: "image", alt, src: dest } : text(source);
+};
+
 const RULES: { re: RegExp; make: (m: RegExpExecArray) => Part; inner?: boolean }[] = [
   { re: /^`([^`\n]+)`/, make: (m) => ({ kind: "code", text: m[1] }) },
+  {
+    re: /^!\[([^\]]*)\]\(\s*([^\s()]+)\s*\)/,
+    make: (m) => imaged(m[0], m[1], m[2]),
+  },
   {
     re: /^\[([^\]]*)\]\(\s*([^\s()]+)\s*\)/,
     make: (m) => linked(m[0], m[2], parseInline(m[1])),

@@ -190,6 +190,61 @@ describe("a brief's inline parts (collector#64)", () => {
   });
 });
 
+describe("a brief's image (collector#1)", () => {
+  it("reads a markdown image as its alt text and its URL", () => {
+    expect(parseInline("![Before](https://example.com/before.png)")).toEqual([
+      { kind: "image", alt: "Before", src: "https://example.com/before.png" },
+    ]);
+    expect(parseInline("![After](data:image/png;base64,iVBORw0KGgo=)")).toEqual([
+      { kind: "image", alt: "After", src: "data:image/png;base64,iVBORw0KGgo=" },
+    ]);
+  });
+
+  it("reads an image and a link on one line", () => {
+    expect(parseInline("![Before](https://example.com/before.png) [the page](https://example.com/x)")).toEqual([
+      { kind: "image", alt: "Before", src: "https://example.com/before.png" },
+      { kind: "text", text: " " },
+      { kind: "link", href: "https://example.com/x", parts: [{ kind: "text", text: "the page" }] },
+    ]);
+  });
+
+  it("reads an image inside a list item, under its bullet", () => {
+    const blocks = parseMarkdown("- What changed\n  ![Before](https://example.com/before.png)\n");
+    expect(kinds(blocks)).toEqual(["list"]);
+    expect((blocks[0] as any).items[0]).toEqual([
+      { kind: "text", text: "What changed" },
+      { kind: "break" },
+      { kind: "image", alt: "Before", src: "https://example.com/before.png" },
+    ]);
+  });
+
+  it("makes an image of nothing but https and data:image", () => {
+    for (const line of [
+      "![x](http://example.com/x.png)",
+      "![x](HTTP://example.com/x.png)",
+      "![x](javascript:alert(1))",
+      "![x](data:text/html,<script>alert(1)</script>)",
+      "![x](file:///etc/passwd)",
+      "![x](/api/collector/admin)",
+      "![x](//evil.example.com/x.png)",
+      "![x](mailto:test-user@example.com)",
+    ]) {
+      expect(
+        parseInline(line).some((p) => p.kind === "image"),
+        line,
+      ).toBe(false);
+    }
+    expect(parseInline("![x](javascript:alert(1))")).toEqual([{ kind: "text", text: "![x](javascript:alert(1))" }]);
+  });
+
+  it("draws the image, alt text and all, and lazy-loads it", () => {
+    const html = renderToStaticMarkup(createElement(Markdown, { text: "![Before](https://example.com/before.png)" }));
+    expect(html).toContain('<img src="https://example.com/before.png" alt="Before" loading="lazy"');
+    const refused = renderToStaticMarkup(createElement(Markdown, { text: "![x](javascript:alert(1))" }));
+    expect(refused).not.toContain("<img");
+  });
+});
+
 describe("a numbered list across blank lines (collector#116)", () => {
   it("keeps one list, and its numbers, when a blank line sits between the items", () => {
     const blocks = parseMarkdown("1. a\n   x\n\n2. b\n\n3. c");
