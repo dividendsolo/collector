@@ -35,7 +35,7 @@ import {
 import { raiseFloor, readFloor } from "./floors";
 import { importCard } from "./import";
 import { authenticate, bearer, type Keys } from "./keys";
-import { addProposal, editProposal, listProposals, removeProposal } from "./proposals";
+import { addProposal, editProposal, hasProposal, listProposals, removeProposal } from "./proposals";
 import { SEARCH_LIMIT_DEFAULT, SEARCH_LIMIT_MAX, searchCards } from "./search";
 
 export const LIMIT_MAX = 1000;
@@ -295,7 +295,9 @@ const addOneProposal = async (db: Store, request: Request): Promise<Response> =>
   if (!given) return json({ error: "the body must be a JSON object" }, 400);
   const parsed = addProposalSchema.safeParse(given);
   if (!parsed.success) return json({ error: issuesOf(parsed.error) }, 400);
-  return json({ proposals: addProposal(db, parsed.data) }, 201);
+  const { id, created_at, ...fields } = parsed.data;
+  if (id && hasProposal(db, id)) return json({ error: `a proposal with the id ${id} already exists` }, 409);
+  return json({ proposals: addProposal(db, fields, id, created_at) }, 201);
 };
 
 const editOneProposal = async (db: Store, id: string, request: Request): Promise<Response> => {

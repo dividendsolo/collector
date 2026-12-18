@@ -131,6 +131,8 @@ export async function projects(force = false) {
   };
 }
 
+export type Projects = Awaited<ReturnType<typeof projects>>;
+
 export function saveProjects(repos: unknown[]) {
   const cfg = configToWrite();
   const before = cfg.projects;

@@ -427,3 +427,5 @@ export async function readAll(): Promise<{ at: number; providers: AiRow[] }> {
 
 export const ai = swr("ai", 300_000, readAll);
 export const lastAi = () => ai.peek()?.providers ?? [];
+
+export type Ai = Awaited<ReturnType<typeof readAll>>;

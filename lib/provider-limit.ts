@@ -29,7 +29,7 @@ export function providerLimit(error: string | null | undefined): string | null {
   return null;
 }
 
-export function providerLimitText(job: { name?: string }, machine: string, why: string, error: string): string {
+export function providerLimitText(job: { name?: string | null }, machine: string, why: string, error: string): string {
   return (
     `${job.name} on ${machine}: the AI provider refused the run, because ${why}. ` +
     `Nothing in our code to fix; the next run goes through when the limit resets. The provider said: ` +

@@ -1,0 +1,42 @@
+@layer components {
+  .theme-toggle {
+    flex: none;
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 32px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background var(--duration-hover) var(--ease-out);
+  }
+  .theme-toggle:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+  .theme-toggle:active {
+    color: var(--text);
+    background: var(--panel-2);
+  }
+
+  .theme-toggle svg.i {
+    width: 16px;
+    height: 16px;
+    color: var(--faint);
+  }
+
+  .theme-toggle:hover svg.i {
+    color: var(--text);
+  }
+
+  .theme-toggle:active svg.i {
+    color: var(--text);
+  }
+}

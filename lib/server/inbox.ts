@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { activeLease, CARD_ROW, HANDLED_BY_PAGE, type InboxMessage, inboxRows, keyOf, toOf, unhandled } from "../inbox";
 import { cardMessages, literalStart } from "../messages";
+import { isRead } from "../snapshot";
 import { cardStore, cardUrl, readStoreComments } from "./card-store";
 import { messagePatterns } from "./comment-kinds";
 import { snapshot } from "./machines";
@@ -93,7 +94,7 @@ function save(state: State): State {
 type Snapshot = Awaited<ReturnType<typeof snapshot.get>>;
 
 function stillHeld(snap: Snapshot) {
-  const read = (snap.machines || []).filter((m) => !m.error && Array.isArray(m.inbox));
+  const read = (snap.machines || []).filter(isRead).filter((m) => !m.error && Array.isArray(m.inbox));
   const held = new Set(
     read.flatMap((m) =>
       (m.inbox || []).map((line: { id?: unknown }) => keyOf({ machine: m.name, id: String(line.id ?? "") })),
@@ -208,7 +209,7 @@ export async function inboxView(): Promise<InboxView> {
   const problems: string[] = why ? [why] : [];
   for (const machine of snap.machines || []) {
     if (machine.error) problems.push(`${machine.name} could not be read: ${machine.error}`);
-    for (const line of machine.inbox || []) {
+    for (const line of isRead(machine) ? machine.inbox : []) {
       const id = String(line.id ?? "");
       if (!id) continue;
       const key = keyOf({ machine: machine.name, id });

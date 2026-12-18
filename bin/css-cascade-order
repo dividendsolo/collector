@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+GLOBALS = "app/globals.css"
+LAYOUT = "app/layout.tsx"
+PANEL_IMPORT = re.compile(r'import\s+"\./(panels/[\w-]+\.css)"')
+BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+KEYFRAME_STEP = re.compile(r"^(from|to|\d+(?:\.\d+)?%)$")
+PSEUDO = re.compile(r"::?[\w-]+(?:\([^)]*\))?")
+
+def git(root, *args):
+    run = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    return run.stdout if run.returncode == 0 else None
+
+
+def repo_root():
+    run = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if run.returncode != 0:
+        sys.exit("css-cascade-order: run this inside the repo (git rev-parse found no worktree)")
+    return Path(run.stdout.strip())
+
+
+def read_at(root, ref, path):
+    if ref is None:
+        file = root / path
+        return file.read_text() if file.is_file() else None
+    return git(root, "show", f"{ref}:{path}")
+
+
+def sheet_paths(layout):
+    return [GLOBALS] + [f"app/{panel}" for panel in PANEL_IMPORT.findall(layout)]
+
+
+def parse(text, source, order):
+    text = BLOCK_COMMENT.sub("", text)
+    stack, rules, start = [], [], 0
+    for index, char in enumerate(text):
+        if char == "{":
+            stack.append(" ".join(text[start:index].split()))
+            start = index + 1
+        elif char == "}":
+            head = stack.pop() if stack else ""
+            body = text[start:index]
+            start = index + 1
+            if not head or head.startswith("@") or KEYFRAME_STEP.match(head):
+                continue
+            context = tuple(head for head in stack if head.startswith("@") and not head.startswith("@layer"))
+            properties = frozenset(part.split(":", 1)[0].strip() for part in body.split(";") if ":" in part)
+            for selector in head.split(","):
+                rules.append((selector.strip(), context, properties, source, order))
+            order += 1
+    return rules, order
+
+
+def side(root, ref, label):
+    layout = read_at(root, ref, LAYOUT)
+    if layout is None:
+        sys.exit(f"css-cascade-order: cannot read {LAYOUT} at {label}")
+    sheets = sheet_paths(layout)
+    rules, order = [], 0
+    for path in sheets:
+        text = read_at(root, ref, path)
+        if text is None:
+            if ref is None:
+                sys.exit(f"css-cascade-order: {path} is imported by {LAYOUT} but not in the working tree")
+            text = ""
+        parsed, order = parse(text, path, order)
+        rules += parsed
+    return rules, sheets
+
+
+def key(rule):
+    return (rule[0], rule[1], rule[2])
+
+
+def classes(selector):
+    return set(re.findall(r"\.([A-Za-z][\w-]*)", selector))
+
+
+def specificity(selector):
+    text = PSEUDO.sub(lambda found: " " if found.group(0).startswith("::") else ".x", selector)
+    return (
+        len(re.findall(r"#[\w-]+", text)),
+        len(re.findall(r"\.[\w-]+|\[", text)),
+        len(re.findall(r"(?:^|[\s>+~])[a-z]+", text)),
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="css-cascade-order", description="List rule-order flips a Panel stylesheet move causes.")
+    parser.add_argument("--base", default="origin/main", help="ref to compare against (default: origin/main)")
+    parser.add_argument("--head", default=None, help="ref to read instead of the working tree (default: the working tree)")
+    args = parser.parse_args()
+
+    root = repo_root()
+    base_rules, base_sheets = side(root, args.base, args.base)
+    head_rules, head_sheets = side(root, args.head, args.head or "the working tree")
+
+    base_by_key = {}
+    for rule in base_rules:
+        base_by_key.setdefault(key(rule), []).append(rule[4])
+
+    seen, pairs, extra = {}, [], []
+    for rule in head_rules:
+        identity = key(rule)
+        positions = base_by_key.get(identity)
+        count = seen.get(identity, 0)
+        seen[identity] = count + 1
+        if positions is None or count >= len(positions):
+            extra.append(rule)
+        else:
+            pairs.append((rule, positions[count]))
+
+    dropped = []
+    for identity, positions in base_by_key.items():
+        used = min(seen.get(identity, 0), len(positions))
+        dropped.extend((identity, position) for position in positions[used:])
+
+    flips = []
+    for first in range(len(pairs)):
+        head_a, base_a = pairs[first]
+        for second in range(first + 1, len(pairs)):
+            head_b, base_b = pairs[second]
+            if head_a[4] == head_b[4] or base_a <= base_b:
+                continue
+            shared_properties = head_a[2] & head_b[2]
+            if not shared_properties or not classes(head_a[0]) & classes(head_b[0]):
+                continue
+            if specificity(head_a[0]) != specificity(head_b[0]):
+                continue
+            flips.append((head_a, head_b, sorted(shared_properties)))
+
+    print(f"base {args.base}: {len(base_rules)} rules in {len(base_sheets)} sheets (app/globals.css + {len(base_sheets) - 1} app/panels/*.css)")
+    print(f"head {args.head or 'the working tree'}: {len(head_rules)} rules in {len(head_sheets)} sheets")
+    print(f"only in base ({len(dropped)}):")
+    for identity, position in dropped:
+        print(f'  - {identity[0]} {list(identity[1])} {sorted(identity[2])} at order {position}')
+    print(f"only in head ({len(extra)}):")
+    for rule in extra:
+        print(f"  + {rule[3]} {rule[0]} {list(rule[1])} {sorted(rule[2])}")
+    print(f"order flips ({len(flips)}):")
+    for head_a, head_b, shared in flips:
+        print(
+            f'  {head_a[3]} "{head_a[0]}" {list(head_a[1])} now loads before {head_b[3]} "{head_b[0]}" {list(head_b[1])}; '
+            f'the base had "{head_b[0]}" first; shared properties: {", ".join(shared)}'
+        )
+
+    findings = len(dropped) + len(extra) + len(flips)
+    if findings:
+        print(f"css-cascade-order: {findings} finding(s)")
+        return 1
+    print("css-cascade-order: ok, no rule moved relative to another rule that can style the same element")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

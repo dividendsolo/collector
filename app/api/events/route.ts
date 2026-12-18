@@ -1,12 +1,10 @@
 import { subscribe } from "@/lib/server/board";
-import { guard } from "@/lib/server/guard";
 import { openStream } from "@/lib/server/lifecycle";
+import { route } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
 
-export function GET(req: Request) {
-  const refusal = guard(req);
-  if (refusal) return refusal;
+export const GET = route((req) => {
   const enc = new TextEncoder();
   let stop = () => {};
   const stream = new ReadableStream({
@@ -46,9 +44,7 @@ export function GET(req: Request) {
   return new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive",
       "X-Accel-Buffering": "no",
     },
   });
-}
+});

@@ -1,27 +1,28 @@
 import { ConfigFileError } from "@/lib/server/config";
-import { guard, refusePhone } from "@/lib/server/guard";
 import { projects, saveProjects } from "@/lib/server/projects";
 import { json } from "@/lib/server/respond";
+import { route } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
-export const GET = async (req: Request) => guard(req) ?? json(await projects());
+export const GET = route(async () => projects());
 
-export async function POST(req: Request) {
-  const refusal = guard(req) ?? refusePhone(req);
-  if (refusal) return refusal;
-  if (req.headers.get("content-type") !== "application/json") return new Response("Not found", { status: 404 });
-  let repos: unknown;
-  try {
-    repos = (await req.json()).repos;
-  } catch {
-    return new Response("Bad request", { status: 400 });
-  }
-  if (!Array.isArray(repos)) return new Response("Bad request", { status: 400 });
-  try {
-    saveProjects(repos);
-  } catch (e) {
-    if (e instanceof ConfigFileError) return json({ why: e.message }, 409);
-    throw e;
-  }
-  return json(await projects(true));
-}
+export const POST = route(
+  async (req: Request) => {
+    if (req.headers.get("content-type") !== "application/json") return new Response("Not found", { status: 404 });
+    let repos: unknown;
+    try {
+      repos = (await req.json()).repos;
+    } catch {
+      return new Response("Bad request", { status: 400 });
+    }
+    if (!Array.isArray(repos)) return new Response("Bad request", { status: 400 });
+    try {
+      saveProjects(repos);
+    } catch (e) {
+      if (e instanceof ConfigFileError) return json({ why: e.message }, 409);
+      throw e;
+    }
+    return json(await projects(true));
+  },
+  { phone: true },
+);

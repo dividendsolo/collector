@@ -254,3 +254,5 @@ export const lastVendors = () => {
 
 export const vendors = () =>
   cache.get({ key: (config().vendors || []).map((v) => `${v.name}:${v.criticality || ""}`).join(",") });
+
+export type Vendors = Awaited<ReturnType<typeof vendors>>;

@@ -3,6 +3,7 @@ import { ackKey, money } from "../format";
 import { webUrl } from "../links";
 import { type PriorityAction, type PrioritySourceRow, priorityOrder, type RowTip } from "../priority";
 import { providerLimit, providerLimitText } from "../provider-limit";
+import { isRead, type Job, type MachineRecord } from "../snapshot";
 import type { AiRow } from "./ai";
 import { AI_LOW_USD, unknownProviders } from "./ai";
 import { commentKindsError } from "./comment-kinds";
@@ -45,7 +46,7 @@ export function renewalDays(renews: unknown, now = Date.now()): number | null {
 }
 
 export interface WarningInputs {
-  machines: any[];
+  machines: MachineRecord[];
   github: GithubLimit;
   cfg: Config;
   services: Checked[];
@@ -168,12 +169,12 @@ const STOP_LINE_CHARS = 240;
 const SAID_LINES = 3;
 const SAID_LINE_CHARS = 120;
 
-function jobWhat(j: any): string {
+function jobWhat(j: Job): string {
   const what = typeof j.what === "string" ? j.what.trim().replace(/\.$/, "") : "";
   return what && what !== j.script ? what : String(j.name || "a job");
 }
 
-function jobSaid(j: any): string {
+function jobSaid(j: Job): string {
   const lines = String(j.last_output || "")
     .split("\n")
     .map((line) => line.replace(/\s+/g, " ").trim())
@@ -186,7 +187,7 @@ function jobSaid(j: any): string {
   return once.slice(-SAID_LINES).join("; ");
 }
 
-function jobStopped(j: any): string {
+function jobStopped(j: Job): string {
   const stops = String(j.last_output || "")
     .split("\n")
     .map((line) => line.replace(/\s+/g, " ").trim())
@@ -196,7 +197,7 @@ function jobStopped(j: any): string {
   return `${stop[0].toUpperCase()}${stop.slice(1)}${/[.!?]$/.test(stop) ? "" : "."}`;
 }
 
-export function failedJobText(j: any, machine: string): string {
+export function failedJobText(j: Job, machine: string): string {
   const head = `${jobWhat(j)} on ${machine}: last run ${j.last_status}`;
   const stopped = jobStopped(j);
   if (stopped) return `${head}. ${stopped}`;
@@ -210,7 +211,7 @@ export function failedJobText(j: any, machine: string): string {
 
 export const JOB_FAILS_TO_RAISE = 2;
 
-function oneOff(j: { failure_streak?: number | null }): boolean {
+function oneOff(j: Pick<Job, "failure_streak">): boolean {
   return typeof j.failure_streak === "number" && j.failure_streak < JOB_FAILS_TO_RAISE;
 }
 
@@ -256,7 +257,11 @@ export function warnings(w: WarningInputs): Warning[] {
   const workLabel = work.label || "The work script";
   const actionsDown = githubActionsDown(w);
   const waitingOnGithub = new Map<string, string[]>();
+  const here = w.machines.find((m) => m.local);
+  const hereTail = here && isRead(here) ? here.tailscale : null;
+  const hereDown = !!hereTail && hereTail !== "Running";
   for (const m of w.machines) {
+    if (!isRead(m)) continue;
     for (const b of m.host_broken || []) {
       if (!b?.repo) continue;
       if (NO_RUN_LOG.test(b.error || "")) {
@@ -298,7 +303,7 @@ export function warnings(w: WarningInputs): Warning[] {
     const tailnetDown = !!m.tailscale && m.tailscale !== "Running";
     if (
       tailnetDown &&
-      !(m.jobs || []).some((j: any) => j.enabled && j.ssh_host && j.last_status && !j.last_status.startsWith("ok"))
+      !(m.jobs || []).some((j) => j.enabled && j.ssh_host && j.last_status && !j.last_status.startsWith("ok"))
     )
       out.push({
         group: "cant-work",
@@ -334,7 +339,7 @@ export function warnings(w: WarningInputs): Warning[] {
     }
     for (const j of m.jobs || []) {
       j.machine = m.name;
-      j.what = what[j.name] ?? (j.script || "");
+      j.what = what[String(j.name)] ?? (j.script || "");
       if (!j.enabled) continue;
       const why = providerLimit(j.last_error);
       if (j.last_status && !j.last_status.startsWith("ok") && (why || !oneOff(j))) {
@@ -363,10 +368,10 @@ export function warnings(w: WarningInputs): Warning[] {
           ...(j.id ? { debug: { machine: m.name, id: String(j.id) } } : {}),
           since: due,
         });
-      const key = j.scheduler === "docker" ? null : workJobs.has(j.name) ? workLabel : j.script;
+      const key = j.scheduler === "docker" ? null : j.name !== null && workJobs.has(j.name) ? workLabel : j.script;
       if (key) {
         const k = JSON.stringify([key, m.name]);
-        byScript.set(k, [...(byScript.get(k) || []), j.name]);
+        byScript.set(k, [...(byScript.get(k) || []), j.name ?? ""]);
       }
     }
     for (const x of m.watch || [])
@@ -495,14 +500,12 @@ export function warnings(w: WarningInputs): Warning[] {
   for (const x of w.services)
     if (x.status === "down")
       out.push({ group: "cant-work", level: "error", text: `${x.name} is down: ${x.error} (${x.url})` });
-  const here = w.machines.find((m) => m.local);
-  const hereDown = !!here?.tailscale && here.tailscale !== "Running";
   for (const m of w.machines)
     if (m.error)
       out.push({
         group: "cant-work",
         level: "error",
-        text: `Could not read ${m.name}: ${m.error}${!m.local && hereDown ? ` (Tailscale is ${String(here.tailscale).toLowerCase()} on ${here.name})` : ""}`,
+        text: `Could not read ${m.name}: ${m.error}${!m.local && hereDown ? ` (Tailscale is ${String(hereTail).toLowerCase()} on ${here?.name})` : ""}`,
         ...(!m.local && hereDown ? { act: START_TAILSCALE } : {}),
       });
   if (w.ticketsError)

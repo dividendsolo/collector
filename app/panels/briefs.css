@@ -1,0 +1,62 @@
+@layer components {
+  .brief-skel {
+    padding: 14px 16px 20px;
+    max-width: 940px;
+  }
+
+  .briefs-panel .seg {
+    flex-wrap: wrap;
+  }
+
+  .seg .seg-n {
+    margin-left: 6px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .briefs tr.brief-archived {
+    transition: opacity var(--duration-glide) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .brief-skel .skel {
+    height: 10px;
+    margin: 0 0 11px;
+  }
+
+  .brief-skel .skel + .skel {
+    margin-top: 0;
+  }
+
+  .brief-skel .skel.h {
+    width: 42%;
+    height: 16px;
+    margin-bottom: 18px;
+  }
+
+  .brief-skel .skel.l {
+    width: 96%;
+  }
+
+  .brief-skel .skel.m {
+    width: 78%;
+  }
+
+  .brief-skel .skel.s {
+    width: 46%;
+  }
+
+  .brief-skel .gap {
+    display: block;
+    height: 10px;
+  }
+
+  .briefs tr.unread td.name a {
+    font-weight: 600;
+  }
+  .briefs tr.read td {
+    opacity: 0.6;
+  }
+}

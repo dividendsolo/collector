@@ -1,3 +1,5 @@
+import { isRead, type MachineRecord } from "./snapshot";
+
 export const CARD_START_ACTIONS = ["session", "hermes"] as const;
 
 export type CardStartAction = (typeof CARD_START_ACTIONS)[number];
@@ -92,19 +94,19 @@ export const activeCardSessionCards = (
   activeCardSessions(sessions, opens).map(({ session }) => ({ repo: session.repo, number: session.number }));
 
 export function withCardSessions(
-  machines: any[],
+  machines: MachineRecord[],
   sessions: Record<string, CardSession>,
   opens: Record<string, { pane?: string }>,
   at: number,
-): any[] {
+): MachineRecord[] {
   const live = activeCardSessions(sessions, opens);
   if (!live.length || !machines.length) return machines;
   const target = machines.find((m) => m.local) ?? machines[0];
   return machines.map((machine) => {
-    if (machine !== target) return machine;
+    if (machine !== target || !isRead(machine)) return machine;
     const running = Array.isArray(machine.running) ? [...machine.running] : [];
     for (const { pane, session } of live) {
-      const found = running.findIndex((row: any) => row?.pane === pane);
+      const found = running.findIndex((row) => row?.pane === pane);
       if (found >= 0) {
         running[found] = { ...running[found], repo: session.repo, card: session.number, kind: "session" };
       } else {

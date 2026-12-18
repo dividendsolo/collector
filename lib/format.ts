@@ -76,10 +76,10 @@ export function schedule(raw: string | null | undefined, zone?: string, firstZon
 export type JobStatus = "OK" | "Failed" | "Warning" | "Acknowledged" | "Paused" | "Done";
 type JobLike = {
   enabled?: boolean;
-  state?: string;
+  state?: string | null;
   last_status?: string | null;
-  machine?: string;
-  name?: string;
+  machine?: string | null;
+  name?: string | null;
   last_run_at?: string | null;
 };
 

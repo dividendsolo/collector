@@ -1,9 +1,9 @@
 import { typeLabel } from "@/lib/card-store";
 import { poll, readStatusRepos } from "@/lib/server/board";
 import { cardStoreFailure, cardUrl, createStoreCard, storeRepoSet } from "@/lib/server/card-store";
-import { guard, refusePhone } from "@/lib/server/guard";
 import { expandHome } from "@/lib/server/paths";
 import { json } from "@/lib/server/respond";
+import { route } from "@/lib/server/route";
 import { runText } from "@/lib/server/run";
 import {
   cardFailed,
@@ -21,25 +21,24 @@ const STATUS = () => expandHome("~/.local/bin/status");
 const said = (r: { error: string | null; stdout: string }, fallback: string) =>
   (r.error || r.stdout || fallback).trim().slice(0, 300);
 
-export async function GET(req: Request) {
-  const refusal = guard(req);
-  if (refusal) return refusal;
+export const GET = route(async () => {
   const repos = (await readStatusRepos()) || [];
   const held = await storeRepoSet().catch(() => null);
-  return json({ repos, storeRepos: [...(held ?? [])] });
-}
+  return { repos, storeRepos: [...(held ?? [])] };
+});
 
-export async function POST(req: Request) {
-  const refusal = guard(req) ?? refusePhone(req);
-  if (refusal) return refusal;
-  const input = await req.json().catch(() => ({}));
-  const roster = (await readStatusRepos()) || [];
-  const picked = await targetOf(input, roster);
-  if (!picked.ok) return json({ ok: false, why: cardFailed("store", picked.why) }, 502);
-  const check = checkTicket(input, roster, picked.target);
-  if (!check.ok) return json({ ok: false, why: check.why }, 400);
-  return picked.target === "store" ? madeInStore(check.ticket) : madeOnGitHub(check.ticket);
-}
+export const POST = route(
+  async (req: Request) => {
+    const input = await req.json().catch(() => ({}));
+    const roster = (await readStatusRepos()) || [];
+    const picked = await targetOf(input, roster);
+    if (!picked.ok) return json({ ok: false, why: cardFailed("store", picked.why) }, 502);
+    const check = checkTicket(input, roster, picked.target);
+    if (!check.ok) return json({ ok: false, why: check.why }, 400);
+    return picked.target === "store" ? madeInStore(check.ticket) : madeOnGitHub(check.ticket);
+  },
+  { phone: true },
+);
 
 type Picked = { ok: true; target: TicketTarget } | { ok: false; why: string };
 

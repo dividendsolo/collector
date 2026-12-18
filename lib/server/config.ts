@@ -474,8 +474,8 @@ export function agentStackDirOf(cfg: Config): string {
   return typeof cfg.agent_stack_dir === "string" ? cfg.agent_stack_dir.trim() : "";
 }
 
-export function foremanDirOf(cfg: Config): string {
-  return typeof cfg.foreman_dir === "string" && cfg.foreman_dir.trim() ? cfg.foreman_dir.trim() : "~/.hermes/foreman";
+export function foremanDirOf(cfg: Config): string | null {
+  return typeof cfg.foreman_dir === "string" && cfg.foreman_dir.trim() ? cfg.foreman_dir.trim() : null;
 }
 
 export function crewModelOf(cfg: Config): string | undefined {

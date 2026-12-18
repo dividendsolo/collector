@@ -6,6 +6,7 @@ import { dateTime } from "@/lib/clock";
 import { duration, runDoing } from "@/lib/format";
 import { cardRowId } from "@/lib/jump";
 import { cardKey, kindClass } from "@/lib/kinds";
+import { isRead } from "@/lib/snapshot";
 import { statusPill } from "@/lib/status-colors";
 import {
   BLOCKED,
@@ -316,12 +317,13 @@ export function CurrentWork() {
   const kinds = useKinds();
   const { state, board } = useLive();
   const mac = useSide() === "mac";
-  const foremanRuns = (state?.machines || []).some((m: any) => m?.crew?.foreman);
+  const machines = (state?.machines || []).filter(isRead);
+  const foremanRuns = machines.some((m) => m.crew?.foreman);
   const [all, setAll] = useState(false);
   const runs = useRunning();
   const work = board?.work;
   const onCrew = new Set([
-    ...crewCards(state?.machines || []),
+    ...crewCards(machines),
     ...((state?.card_sessions as { repo: string; number: number }[]) || []).map((s) => `${s.repo}#${s.number}`),
   ]);
   const rows =

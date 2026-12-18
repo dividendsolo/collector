@@ -1,0 +1,9 @@
+@layer components {
+  .journey-row.hot {
+    background: var(--hover);
+  }
+
+  .journey-row.hot .pill {
+    border-color: var(--line-2);
+  }
+}

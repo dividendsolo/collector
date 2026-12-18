@@ -1,0 +1,44 @@
+@layer components {
+  .spinner {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    border-right-color: transparent;
+    animation: spin 0.7s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spinner {
+      animation-duration: var(--duration-jump);
+    }
+  }
+
+  .open-pane.stalled,
+  .open-pane.waiting {
+    color: var(--amber);
+  }
+
+  .alert .act .open-pane {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .alert .act .open-pane .spinner {
+    display: inline-block;
+    flex: none;
+  }
+  .alert .act .open-pane .open-step {
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .alert .act .open-pane .crew-gate {
+    align-items: flex-start;
+  }
+  .alert .act .open-pane .crew-segs {
+    width: 96px;
+  }
+}

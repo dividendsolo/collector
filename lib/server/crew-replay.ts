@@ -41,7 +41,10 @@ async function readRuns(
   const { cmd, input } = pythonOver(machine, COLLECT, [remote, "crew-runs", String(from), String(to)]);
   const [data, error] = await run<Listing>(cmd, { input, timeout: 40 });
   if (!data) return { why: reason(error), runs: [] };
-  if (!data.present) return { why: `no ${foremanDirOf(cfg)} folder`, runs: [] };
+  if (!data.present) {
+    const dir = foremanDirOf(cfg);
+    return { why: dir ? `no ${dir} folder` : "no foreman_dir set", runs: [] };
+  }
   const offset = typeof data.offset === "number" ? data.offset : -new Date(from * 1000).getTimezoneOffset() * 60;
   const runs: ReplayRun[] = [];
   for (const file of Array.isArray(data.files) ? data.files : []) {

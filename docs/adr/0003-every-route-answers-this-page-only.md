@@ -9,5 +9,7 @@ user header is the one other caller allowed. That name is deliberate: a page tha
 127.0.0.1 can set a header, but it cannot set its `Host` to a name under Tailscale's domain.
 
 **Consequences**: hiding a button is not a boundary, so the routes that act on a machine refuse the phone as well
-as leaving the button off the page. Every write route calls the shared guard first, and a test lists the
-state-changing routes by hand, so a new one has to be guarded on purpose.
+as leaving the button off the page. Every route module goes through the seam in `lib/server/route.ts`, which runs
+the guard before the handler and sends every answer with `no-store`, so a handler that skips the guard is not
+representable. Each write states in its seam options who may post there, and a test walks the tree for that
+statement rather than holding a list of routes kept by hand.

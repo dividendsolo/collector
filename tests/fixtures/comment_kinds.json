@@ -1,0 +1,89 @@
+{
+  "ask": {
+    "posted_by": "status set (status.ask_comment), the one action a parked card waits on the owner for",
+    "read_by": "Collector's Waiting panel, foreman gate_failures (a park resets the count), board-housekeeping ask_of",
+    "marker": "^\\*\\*Ask \\(",
+    "fields": {
+      "kind": {
+        "pattern": "^\\*\\*Ask \\((decision|account|money|physical|copy)\\):\\*\\*",
+        "means": "the Ask's kind in parentheses: decision, account, money, physical or copy"
+      },
+      "action": {
+        "pattern": "^\\*\\*Ask \\([a-z]+\\):\\*\\*[ \\t]*(\\S[^\\n]*)",
+        "means": "the one action for the owner, on the same line as the kind"
+      }
+    }
+  },
+  "gate-failed": {
+    "posted_by": "the foreman (foreman.gate_failed_comment), when the verify gate fails on a builder's commit",
+    "read_by": "foreman gate_failures (the third failure parks the card)",
+    "marker": "^Foreman on [\\w.-]+: the verify gate did not pass \\(try ",
+    "fields": {
+      "try": {
+        "pattern": "^Foreman on [\\w.-]+: the verify gate did not pass \\(try \\d+ of \\d+\\)",
+        "means": "the first line, with the try number and the number of tries"
+      },
+      "branch": {
+        "pattern": "branch `[^`\\n]+-wip`",
+        "means": "the `<branch>-wip` branch that keeps the work"
+      },
+      "gate": {
+        "pattern": "^## Verify gate: FAILED",
+        "means": "the gate's own `## Verify gate: FAILED` section"
+      },
+      "log": {
+        "pattern": "^Builder log on [\\w.-]+: \\S",
+        "means": "the `Builder log on <host>: <path>` line"
+      }
+    }
+  },
+  "run-report": {
+    "posted_by": "the foreman (foreman.run_report), when a build stops early or moves to workmac",
+    "read_by": "foreman last_progress (the next build continues from it)",
+    "marker": "^The builder's own plan and progress, from `",
+    "fields": {
+      "record": {
+        "pattern": "^## (Plan|Progress)\\n\\n\\S",
+        "means": "the builder's `## Plan` or `## Progress` section, with text under it"
+      },
+      "log": {
+        "pattern": "^Builder log on [\\w.-]+: \\S",
+        "means": "the `Builder log on <host>: <path>` line"
+      }
+    }
+  },
+  "message": {
+    "posted_by": "status inbox send (agent_messages.send), one agent messaging another or the owner on a card",
+    "read_by": "status inbox --mine (agent_messages.on_card), the foreman's builder and reviewer prompts, Collector's card thread",
+    "marker": "^\\*\\*Message from `",
+    "fields": {
+      "from": {
+        "pattern": "^\\*\\*Message from `([^`\\n]+)` to `[^`\\n]+`\\*\\* \\(reply to ",
+        "means": "the sender's profile name, on a card comment either machine writes"
+      },
+      "to": {
+        "pattern": "^\\*\\*Message from `[^`\\n]+` to `([^`\\n]+)`\\*\\*",
+        "means": "the recipient's profile name, or owner; the queue is the messages addressed to one name"
+      },
+      "reply-to": {
+        "pattern": "^\\*\\*Message from `[^`\\n]+` to `[^`\\n]+`\\*\\* \\(reply to (none|[^\\s`#]+#[0-9]+/[0-9]+)\\)$",
+        "means": "the message this one answers as `<repo>#<n>/<id>`, or `none`; a reply goes back to its sender"
+      }
+    }
+  },
+  "message-read": {
+    "posted_by": "status inbox handle (agent_messages.handle), the recipient taking a message off its queue",
+    "read_by": "status inbox --mine (agent_messages.on_card), which drops a message a read comment names",
+    "marker": "^\\*\\*Message read\\*\\* by `",
+    "fields": {
+      "by": {
+        "pattern": "^\\*\\*Message read\\*\\* by `([^`\\n]+)`:",
+        "means": "the profile that read the message, and what it did with it after the reference"
+      },
+      "ref": {
+        "pattern": "^\\*\\*Message read\\*\\* by `[^`\\n]+`: `([^\\s`#]+#[0-9]+/[0-9]+)`",
+        "means": "the message this comment marks read, as `<repo>#<n>/<id>`"
+      }
+    }
+  }
+}

@@ -72,7 +72,7 @@ export const leftoverKey = (l: { machine: string; repo: string; card: number }) 
 
 export function leftoverPrompt(
   m: DebugMachine,
-  l: { repo: string; card: number; name?: string; port?: number; seconds?: number },
+  l: { repo: string; card: number; name?: string | null; port?: number; seconds?: number },
   skills: FixSkills = fixSkillsOf(config()),
 ): string {
   if (!/^[\w.-]+$/.test(l.repo)) throw new Error(`not a repo: ${l.repo}`);

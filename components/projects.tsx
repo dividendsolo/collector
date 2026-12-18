@@ -5,12 +5,13 @@ import { mutate } from "swr";
 import { clockDateTime } from "@/lib/clock";
 import { ago, dayText, money, monthly, plural, runLabel } from "@/lib/format";
 import { liveSite, reposToSave } from "@/lib/repos";
+import type { Projects } from "@/lib/server/projects";
 import { useApi, useLive } from "./data";
 import { SVC_LABEL, type Svc, useServices } from "./services";
 import { useSide } from "./side";
 import { BlurToggle, Icon, Money, PanelHead, SkelRows } from "./ui";
 
-export const useProjects = () => useApi("/api/projects");
+export const useProjects = () => useApi<Projects>("/api/projects");
 
 const ciLabel = (c: any): [string, string] =>
   !c
@@ -612,7 +613,7 @@ function keySteps(k: any): React.ReactNode[] {
 export function KeysPage() {
   const { data } = useProjects();
   const [copied, setCopied] = useState(false);
-  const d = data || {};
+  const keys = data?.keys ?? [];
   return (
     <div className="page">
       <div className="page-head">
@@ -629,13 +630,13 @@ export function KeysPage() {
           Paste each key after its name in this file, then save it. Collector reads the file at once. The file stays out
           of git, and Collector never shows a key on this page.
           <div className="path">
-            <code>{d.env_path || ".env"}</code>
+            <code>{data?.env_path || ".env"}</code>
             <button
               className="btn"
               type="button"
               onClick={async () => {
                 try {
-                  await navigator.clipboard.writeText(d.env_path || ".env");
+                  await navigator.clipboard.writeText(data?.env_path || ".env");
                   setCopied(true);
                 } catch {}
               }}
@@ -646,8 +647,8 @@ export function KeysPage() {
         </div>
       </section>
       <div id="key-cards">
-        {(d.keys || []).length ? (
-          d.keys.map((k: any) => (
+        {keys.length ? (
+          keys.map((k: any) => (
             <section className="panel" key={`${k.repo}/${k.key}`}>
               <PanelHead icon="receipt" title={`${k.project} · ${k.provider === "stripe" ? "Stripe" : "Polar"}`}>
                 <span className="sub mono">{k.key}</span>

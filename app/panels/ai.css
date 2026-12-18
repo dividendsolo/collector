@@ -1,0 +1,299 @@
+@layer components {
+  .provider-x {
+    margin-left: auto;
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--faint);
+    cursor: pointer;
+    transition:
+      transform var(--duration-press) var(--ease-out),
+      background var(--duration-press) ease,
+      color var(--duration-press) ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .provider-x:hover {
+      color: var(--text);
+      background: var(--hover);
+    }
+  }
+  .provider-x:active {
+    transform: scale(0.97);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .provider-x:active {
+      transform: scale(0.99);
+    }
+  }
+  .provider-x[aria-expanded="true"] {
+    color: var(--text);
+    background: var(--hover);
+  }
+  .provider-confirm {
+    display: grid;
+    gap: 6px;
+    width: min(420px, 100%);
+    margin-left: auto;
+    padding: 10px 16px 14px;
+    border-top: 1px solid var(--line);
+    background: var(--panel-2);
+    transform-origin: top right;
+    transition:
+      opacity var(--duration-glide) var(--ease-out),
+      transform var(--duration-glide) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .provider-confirm {
+      @starting-style {
+        transform: none;
+      }
+    }
+  }
+  .provider-confirm p {
+    margin: 0;
+  }
+  tr.confirm-row > td {
+    padding: 0;
+  }
+  .fallback-groups {
+    display: grid;
+    gap: 16px;
+    padding: 12px 16px 16px;
+  }
+  .fallback-group {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+  }
+  .fallback-group .machine-name {
+    margin: 0;
+    font-weight: 500;
+  }
+  .fallback-chain {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  .fallback-chain ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fallback-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel-2);
+    color: var(--text);
+    cursor: grab;
+    user-select: none;
+    transition:
+      transform var(--duration-press) var(--ease-out),
+      background var(--duration-press) ease,
+      border-color var(--duration-press) ease;
+  }
+  .fallback-item .grip {
+    color: var(--faint);
+    letter-spacing: -2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .fallback-item:hover {
+      background: var(--hover);
+    }
+  }
+  .fallback-item:active {
+    cursor: grabbing;
+    transform: scale(0.97);
+  }
+  .fallback-item:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+  .fallback-item.dragging {
+    opacity: 0.5;
+  }
+  .fallback-item.drag-over {
+    border-color: var(--text);
+    background: var(--hover);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fallback-item:active {
+      transform: none;
+    }
+  }
+
+  .bar.anthropic span {
+    background: var(--claude);
+    box-shadow: 0 0 8px var(--claude);
+  }
+
+  .bar.nous span {
+    background: var(--nous);
+    box-shadow: 0 0 8px var(--nous);
+  }
+
+  .bar.kimi-coding span {
+    background: var(--kimi);
+    box-shadow: 0 0 8px var(--kimi);
+  }
+
+  .bar.minimax span {
+    background: var(--minimax);
+    box-shadow: 0 0 8px var(--minimax);
+  }
+
+  .plans .plan {
+    border-top: 1px solid var(--line);
+  }
+
+  .plans .plan:first-child {
+    border-top: 0;
+  }
+
+  .plans .plan-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 12px 16px 0;
+  }
+
+  .plans .plan-head .name {
+    font-weight: 500;
+  }
+
+  .plans .stats .stat:last-child {
+    border-right: 0;
+  }
+
+  .plans .stats.four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .plans .stats.four .stat {
+    border-right: 0;
+    border-left: 1px solid var(--line);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plans .stats.four .bar {
+    width: auto;
+    max-width: 160px;
+  }
+
+  .plans .stats.four .stat:nth-child(2n + 1) {
+    border-left: 0;
+  }
+
+  @media (min-width: 900px) {
+    .plans .stats.four {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .plans .stats.four .stat:nth-child(2n + 1) {
+      border-left: 1px solid var(--line);
+    }
+    .plans .stats.four .stat:first-child {
+      border-left: 0;
+    }
+  }
+
+  .provider-confirm .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 4px;
+  }
+
+  .provider-confirm .btn.danger:disabled {
+    opacity: 1;
+    border-color: var(--line-2);
+    background: transparent;
+    color: var(--faint);
+  }
+
+  td.actions .provider-x {
+    margin-left: 0;
+  }
+
+  .panel-head .fetched {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  @media (max-width: 480px) {
+    .panel-head:has(.fetched) {
+      flex-wrap: wrap;
+      row-gap: 2px;
+    }
+    .panel-head .fetched {
+      order: 1;
+      flex-basis: 100%;
+      padding-left: 26px;
+    }
+  }
+  .fallback-chains .panel-head {
+    flex-wrap: wrap;
+  }
+
+  .ai-usage .panel-head {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .ai-usage .panel-head .tools {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 6px;
+  }
+
+  .told {
+    transition:
+      opacity var(--duration-glide) var(--ease-out),
+      transform var(--duration-glide) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .told {
+      @starting-style {
+        transform: none;
+      }
+    }
+  }
+
+  .fields.provider-show,
+  .fields.provider-fallback {
+    transform-origin: top right;
+    transition:
+      opacity var(--duration-glide) var(--ease-out),
+      transform var(--duration-glide) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fields.provider-show,
+    .fields.provider-fallback {
+      @starting-style {
+        transform: none;
+      }
+    }
+  }
+}

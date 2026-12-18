@@ -1,10 +1,8 @@
-import { guard } from "@/lib/server/guard";
+import { route } from "@/lib/server/route";
 import { readWindowPlaces } from "@/lib/server/window-place";
 
 export const dynamic = "force-dynamic";
-export async function GET(req: Request) {
-  const refusal = guard(req);
-  if (refusal) return refusal;
+export const GET = route(async () => {
   const places = await readWindowPlaces().catch(() => null);
-  return Response.json(places ?? { screens: [], windows: [] }, { headers: { "Cache-Control": "no-store" } });
-}
+  return Response.json(places ?? { screens: [], windows: [] });
+});

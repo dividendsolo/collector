@@ -72,6 +72,10 @@
     {
       "name": "My API",
       "url": "https://api.example.com/health"
+    },
+    {
+      "name": "My counter",
+      "url": "http://counter.tail000000.ts.net:3300/up"
     }
   ],
   "vendors": [

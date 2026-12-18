@@ -1,10 +1,6 @@
-import { guard, refusePhone } from "@/lib/server/guard";
 import { sendProposalRequest } from "@/lib/server/proposal-send";
+import { route } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
 
-export const POST = async (req: Request) => {
-  const refused = guard(req) ?? refusePhone(req);
-  if (refused) return refused;
-  return sendProposalRequest(req);
-};
+export const POST = route(async (req: Request) => sendProposalRequest(req), { phone: true });

@@ -1,6 +1,5 @@
-import { guard } from "@/lib/server/guard";
 import { network } from "@/lib/server/network";
-import { json } from "@/lib/server/respond";
+import { route } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
-export const GET = async (req: Request) => guard(req) ?? json(await network());
+export const GET = route(async () => network());

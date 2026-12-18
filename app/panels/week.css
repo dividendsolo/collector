@@ -1,0 +1,11 @@
+@layer components {
+  .week-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .week-why {
+    font-size: 12px;
+    color: var(--red);
+  }
+}

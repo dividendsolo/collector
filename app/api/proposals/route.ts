@@ -1,6 +1,5 @@
 import type { z } from "zod";
 import { addProposalSchema, editProposalSchema } from "@/lib/proposal-schema";
-import { guard, refusePhone } from "@/lib/server/guard";
 import { leadsWhy } from "@/lib/server/leads";
 import {
   addProposal,
@@ -11,6 +10,7 @@ import {
   proposalsView,
 } from "@/lib/server/proposals";
 import { json } from "@/lib/server/respond";
+import { route } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
 
@@ -27,48 +27,49 @@ async function body(req: Request): Promise<unknown> {
   }
 }
 
-export const GET = async (req: Request) => {
-  const refused = guard(req);
-  if (refused) return refused;
+export const GET = route(async () => {
   const read = await proposalsRead();
   const why = leadsWhy();
-  return json(why && !read.why ? { ...read, why } : read);
-};
+  return why && !read.why ? { ...read, why } : read;
+});
 
-export async function POST(req: Request) {
-  const refused = guard(req) ?? refusePhone(req);
-  if (refused) return refused;
-  const parsed = addProposalSchema.safeParse(await body(req));
-  if (!parsed.success) return json({ why: issue(parsed.error) }, 400);
-  try {
-    return json(proposalsView(await addProposal(parsed.data)));
-  } catch (e) {
-    return proposalRefusal(e);
-  }
-}
+export const POST = route(
+  async (req: Request) => {
+    const parsed = addProposalSchema.safeParse(await body(req));
+    if (!parsed.success) return json({ why: issue(parsed.error) }, 400);
+    try {
+      return json(proposalsView(await addProposal(parsed.data)));
+    } catch (e) {
+      return proposalRefusal(e);
+    }
+  },
+  { phone: true },
+);
 
-export async function PUT(req: Request) {
-  const refused = guard(req) ?? refusePhone(req);
-  if (refused) return refused;
-  const parsed = editProposalSchema.safeParse(await body(req));
-  if (!parsed.success) return json({ why: issue(parsed.error) }, 400);
-  const { id, ...input } = parsed.data;
-  try {
-    const next = await editProposal(id, input);
-    return next ? json(proposalsView(next)) : json({ why: `no proposal with the id ${id}` }, 404);
-  } catch (e) {
-    return proposalRefusal(e);
-  }
-}
+export const PUT = route(
+  async (req: Request) => {
+    const parsed = editProposalSchema.safeParse(await body(req));
+    if (!parsed.success) return json({ why: issue(parsed.error) }, 400);
+    const { id, ...input } = parsed.data;
+    try {
+      const next = await editProposal(id, input);
+      return next ? json(proposalsView(next)) : json({ why: `no proposal with the id ${id}` }, 404);
+    } catch (e) {
+      return proposalRefusal(e);
+    }
+  },
+  { phone: true },
+);
 
-export async function DELETE(req: Request) {
-  const refused = guard(req) ?? refusePhone(req);
-  if (refused) return refused;
-  const id = new URL(req.url).searchParams.get("id") || "";
-  try {
-    const next = await deleteProposal(id);
-    return next ? json(proposalsView(next)) : json({ why: `no proposal with the id ${id}` }, 404);
-  } catch (e) {
-    return proposalRefusal(e);
-  }
-}
+export const DELETE = route(
+  async (req: Request) => {
+    const id = new URL(req.url).searchParams.get("id") || "";
+    try {
+      const next = await deleteProposal(id);
+      return next ? json(proposalsView(next)) : json({ why: `no proposal with the id ${id}` }, 404);
+    } catch (e) {
+      return proposalRefusal(e);
+    }
+  },
+  { phone: true },
+);

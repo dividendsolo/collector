@@ -1,12 +1,9 @@
 import { config, projectRepos } from "@/lib/server/config";
-import { guard } from "@/lib/server/guard";
 import { allRepos } from "@/lib/server/projects";
-import { json } from "@/lib/server/respond";
+import { route } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
-export const GET = async (req: Request) =>
-  guard(req) ??
-  json({
-    repos: await allRepos.get({ force: new URL(req.url).searchParams.has("fresh"), wait: true }),
-    chosen: projectRepos(config()),
-  });
+export const GET = route(async (req) => ({
+  repos: await allRepos.get({ force: new URL(req.url).searchParams.has("fresh"), wait: true }),
+  chosen: projectRepos(config()),
+}));

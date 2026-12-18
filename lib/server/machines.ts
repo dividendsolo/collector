@@ -1,4 +1,5 @@
 import { type GithubRefusal, recentRefusal, refusalKind, retryAfterSeconds } from "../github-limit";
+import type { MachineRead, MachineRecord } from "../snapshot";
 import { swr } from "./cache";
 import { type Config, config, type Machine, type Watch } from "./config";
 import { hostSsh, overSsh, shellQuote } from "./host";
@@ -61,10 +62,22 @@ export interface ActionsUsage {
   reset?: number;
 }
 
-export function actionsBilled(sum: any): number {
-  const net = (sum?.usageItems || [])
-    .filter((x: any) => String(x.product ?? "").toLowerCase() === "actions")
-    .reduce((t: number, x: any) => t + (x.netAmount || 0), 0);
+export interface UsageSummary {
+  usageItems?: UsageItem[];
+}
+
+export interface UsageItem {
+  product?: string;
+  sku?: string;
+  unitType?: string;
+  grossQuantity?: number;
+  netAmount?: number;
+}
+
+export function actionsBilled(sum: UsageSummary | null | undefined): number {
+  const net = (sum?.usageItems ?? [])
+    .filter((x) => String(x.product ?? "").toLowerCase() === "actions")
+    .reduce((t, x) => t + (x.netAmount || 0), 0);
   return Math.round(net * 100) / 100;
 }
 
@@ -73,11 +86,13 @@ const PLAN_MINUTES: Record<string, number> = { free: 2000, pro: 3000, team: 3000
 const actionsUsage = swr<ActionsUsage>("actions-usage", 5 * 60_000, async () => {
   const [user, err] = await run(["gh", "api", "user"], { timeout: 10 });
   if (!user) return { error: err };
-  const [sum, err2] = await run(["gh", "api", `users/${user.login}/settings/billing/usage/summary`], { timeout: 15 });
+  const [sum, err2] = await run<UsageSummary>(["gh", "api", `users/${user.login}/settings/billing/usage/summary`], {
+    timeout: 15,
+  });
   if (!sum) return { error: err2 };
-  const used = (sum.usageItems || [])
-    .filter((x: any) => x.product === "Actions" && x.unitType === "minutes")
-    .reduce((t: number, x: any) => t + x.grossQuantity, 0);
+  const used = (sum.usageItems ?? [])
+    .filter((x) => x.product === "Actions" && x.unitType === "minutes")
+    .reduce((t, x) => t + (x.grossQuantity || 0), 0);
   const now = new Date();
   return {
     used: Math.round(used),
@@ -127,17 +142,17 @@ export async function githubLimit(): Promise<GithubLimit> {
 
 export interface Snapshot {
   at: number;
-  machines: any[];
+  machines: MachineRecord[];
   github: GithubLimit;
   jog: JogUsage;
 }
 
 export const READ_SECONDS = 10;
 
-export function mergeMachines(prev: any[] | undefined, next: any[], at: number): any[] {
-  return next.map((m) => {
-    if (!m.error) return { ...m, read_at: at, stale: false };
-    const last = prev?.find((p) => p.name === m.name && p.read_at);
+export function mergeMachines(prev: MachineRecord[] | undefined, next: MachineRead[], at: number): MachineRecord[] {
+  return next.map((m): MachineRecord => {
+    if (m.error === null) return { ...m, read_at: at, stale: false };
+    const last = prev?.find((p) => p.name === m.name && p.read_at !== null);
     return last ? { ...last, error: m.error, stale: true } : { ...m, read_at: null, stale: true };
   });
 }

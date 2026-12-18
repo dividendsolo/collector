@@ -1,0 +1,52 @@
+@layer components {
+  .focus-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 10px 16px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font-size: 12px;
+  }
+  .focus-bar .focus-title {
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .focus-bar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--faint);
+  }
+  .focus-bar select {
+    font: 12px var(--sans);
+    height: 28px;
+    padding: 0 10px;
+    border-radius: var(--radius);
+    border: 1px solid var(--line-2);
+    background: var(--bg);
+    color: var(--text);
+  }
+  .focus-bar select:focus {
+    outline: none;
+    border-color: var(--blue-line);
+    box-shadow: var(--glow);
+  }
+  .focus-bar .focus-set {
+    color: var(--faint);
+    white-space: nowrap;
+  }
+  .focus-bar .why {
+    color: var(--red);
+  }
+  .focus-bar .btn {
+    margin-left: auto;
+  }
+  @media (pointer: coarse) {
+    .focus-bar select {
+      font-size: 16px;
+    }
+  }
+}

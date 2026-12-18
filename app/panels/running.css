@@ -1,0 +1,102 @@
+@layer components {
+  .card-start {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    vertical-align: middle;
+  }
+  @media (max-width: 600px) {
+    .card-start {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      margin: 6px 0 0;
+    }
+  }
+  #current-work td.status {
+    max-width: 320px;
+    white-space: normal;
+  }
+  #running td.task,
+  #current-work td.task {
+    max-width: 420px;
+    white-space: normal;
+  }
+  #current-work tr[class*="kind-"] > td.task::after {
+    content: none;
+  }
+
+  table td.mono:has(.card-start) {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .card-start .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  .card-start .btn svg.i {
+    width: 12px;
+    height: 12px;
+  }
+
+  @media (max-width: 600px) {
+    .card-start .btn {
+      width: 24px;
+      padding: 0;
+      justify-content: center;
+    }
+    .card-start .btn .label {
+      display: none;
+    }
+  }
+
+  .pill.waiting {
+    color: var(--amber);
+    background: var(--amber-bg);
+    border-color: var(--amber-line);
+  }
+
+  .sub.on-deck,
+  .pill.deck {
+    color: var(--blue);
+  }
+
+  .sub.on-deck .plain.moving {
+    color: var(--blue);
+    font-weight: 500;
+  }
+
+  .pill.deck {
+    background: var(--blue-bg);
+    border-color: var(--blue-line);
+  }
+
+  #current-work tr.done td {
+    opacity: 0.6;
+  }
+  #current-work td.status .pill {
+    white-space: nowrap;
+  }
+  #current-work td.status .sub .card-tip {
+    white-space: nowrap;
+  }
+
+  @media (max-width: 600px) {
+    .card-start .why {
+      white-space: normal;
+    }
+  }
+  .count.waiting {
+    color: var(--amber);
+    background: var(--amber-bg);
+    border-color: var(--amber-line);
+  }
+}

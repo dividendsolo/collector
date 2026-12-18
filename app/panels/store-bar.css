@@ -1,0 +1,22 @@
+@layer components {
+  .store-bar {
+    position: sticky;
+    top: calc(48px + var(--inset-top));
+    z-index: 1;
+    padding: 7px 24px;
+    padding-right: calc(24px + var(--inset-right));
+    background: var(--red-bg);
+    border-bottom: 1px solid var(--red-line);
+    backdrop-filter: blur(8px);
+    color: var(--red);
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: center;
+  }
+  @media (max-width: 600px) {
+    .store-bar {
+      padding: 7px 16px;
+      padding-right: calc(16px + var(--inset-right));
+    }
+  }
+}

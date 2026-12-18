@@ -1,0 +1,77 @@
+@layer components {
+  .crew-dots {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .crew-dot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+    border-radius: 50%;
+    background: var(--blue);
+    box-shadow: 0 0 6px var(--blue);
+    opacity: 0;
+    animation: crew-handoff var(--duration-handoff) var(--ease-in-out) var(--handoff-delay, 0ms) both;
+  }
+  .crew-out {
+    display: inline-block;
+    animation: crew-out var(--duration-handoff) var(--ease-out) forwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .crew-dot {
+      animation-duration: 1ms;
+      animation-delay: 0ms;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .crew-out {
+      animation-duration: 1ms;
+    }
+  }
+  .crew-floor {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 12px;
+    padding: 16px;
+  }
+  .crew-figure {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: 14px 12px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel-2);
+    text-align: center;
+  }
+  .crew-figure-art {
+    display: grid;
+    place-items: center;
+    height: 52px;
+  }
+  .crew-figure-name {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .crew-figure-note {
+    color: var(--faint);
+    font: 11px var(--mono);
+  }
+  .crew-figure:focus-visible {
+    outline: 2px solid var(--blue-line);
+    outline-offset: 2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .crew-figure:hover {
+      border-color: var(--line-2);
+    }
+  }
+  .crew-figure:active {
+    border-color: var(--line-2);
+  }
+}

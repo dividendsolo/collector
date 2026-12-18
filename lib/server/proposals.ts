@@ -62,6 +62,8 @@ export async function deleteProposal(id: string): Promise<Proposal[] | null> {
   return next;
 }
 
+export type ProposalsRead = Awaited<ReturnType<typeof proposalsRead>>;
+
 export function proposalRefusal(e: unknown): Response {
   if (e instanceof ProposalSourceError) return json({ why: e.message }, e.code);
   if (e instanceof ProposalsFileError) return json({ why: e.message }, e.code);

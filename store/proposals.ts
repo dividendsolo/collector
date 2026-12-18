@@ -54,7 +54,12 @@ const find = (db: Store, id: string): Row | undefined => db.select().from(propos
 
 export const hasProposal = (db: Store, id: string): boolean => find(db, id) !== undefined;
 
-export const addProposal = (db: Store, input: ProposalFields, id = randomUUID(), at = Date.now()): Proposal[] => {
+export const addProposal = (
+  db: Store,
+  input: ProposalFields,
+  id: string = randomUUID(),
+  at = Date.now(),
+): Proposal[] => {
   db.insert(proposals)
     .values({ id, ...valuesOf(input), createdAt: at, updatedAt: at })
     .onConflictDoNothing()

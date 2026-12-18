@@ -1,0 +1,74 @@
+@layer components {
+  .wc {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 28px 16px 36px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .wc-head {
+    padding: 0 4px 24px;
+  }
+  .wc-period {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--blue-2);
+  }
+  .wc-head .wc-title {
+    margin: 6px 0 0;
+    font-size: 28px;
+    line-height: 1.2;
+    font-weight: 700;
+  }
+  .wc-lede {
+    margin: 10px 0 0;
+    color: var(--muted);
+  }
+  .wc-app {
+    margin: 0 0 16px;
+    padding: 22px 26px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .wc-app h3 {
+    margin: 0;
+    font-size: 20px;
+    line-height: 1.3;
+    font-weight: 600;
+  }
+  .wc-app ul {
+    margin: 12px 0 0;
+    padding-left: 20px;
+  }
+  .wc-app li {
+    margin: 0 0 10px;
+  }
+  .wc-app li:last-child {
+    margin-bottom: 0;
+  }
+  .wc-hood,
+  .wc-quiet {
+    margin: 14px 0 0;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--faint);
+  }
+  .wc-quiet {
+    padding: 0 4px;
+  }
+  @media (max-width: 480px) {
+    .wc {
+      padding: 20px 8px 28px;
+    }
+    .wc-app {
+      padding: 18px 18px;
+    }
+    .wc-head .wc-title {
+      font-size: 24px;
+    }
+  }
+}
