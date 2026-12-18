@@ -20,6 +20,7 @@ describe("install.sh", () => {
     expect(piped.stdout).toContain(ONE_COMMAND);
     expect(piped.stdout).toContain("--no-install-bun");
     expect(piped.stdout).toContain("--start-at-login");
+    expect(piped.stdout).toContain("--container");
   });
   it("refuses an option it does not know, with the help, and exits non-zero", () => {
     const bad = spawnSync("sh", [path.join(ROOT, "install.sh"), "--nonsense"], { cwd: ROOT, encoding: "utf8" });
@@ -92,7 +93,17 @@ describe("install.sh", () => {
 
 const BUN = fs.realpathSync(spawnSync("which", ["bun"], { encoding: "utf8" }).stdout.trim());
 
-function frameWorld(args: string[] = [], input = "", existing?: string) {
+function frameWorld(
+  args: string[] = [],
+  input = "",
+  existing?: string,
+  tools: {
+    kiri?: boolean;
+    brew?: boolean;
+    brewInstallsKiri?: boolean;
+    engine?: "running" | "stopped" | "never";
+  } = { kiri: true, brew: true },
+) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "collector-frame-")));
   const home = path.join(dir, "home");
   const bin = path.join(dir, "bin");
@@ -103,12 +114,21 @@ function frameWorld(args: string[] = [], input = "", existing?: string) {
   const bunLog = path.join(logs, "bun.txt");
   const launchctlLog = path.join(logs, "launchctl.txt");
   const openLog = path.join(logs, "open.txt");
+  const kiriLog = path.join(logs, "kiri.txt");
+  const brewLog = path.join(logs, "brew.txt");
   const config = path.join(dir, "config.json");
   if (existing !== undefined) fs.writeFileSync(config, existing);
   const script = (name: string, body: string) => {
     fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}`);
     fs.chmodSync(path.join(bin, name), 0o755);
   };
+  const engine = path.join(dir, "engine");
+  if ((tools.engine ?? "running") === "running") fs.writeFileSync(engine, "on");
+  const kiriBody =
+    `if [ "$1" = "engine" ] && [ "$2" = "status" ]; then [ -f ${engine} ]; exit $?; fi\n` +
+    `printf 'args=%s\\n' "$*" >> ${kiriLog}\n` +
+    `printf 'port=%s\\n' "\${COLLECTOR_HOST_PORT:-}" >> ${kiriLog}\n`;
+  const startsEngine = tools.engine === "never" ? "" : `[ "$1" = "-a" ] && [ "$2" = "Kiri" ] && : > ${engine}\n`;
   script(
     "bun",
     `printf '%s\\n' "$*" >> ${bunLog}
@@ -123,14 +143,34 @@ exit 0
 `,
   );
   script("launchctl", `printf '%s\\n' "$*" >> ${launchctlLog}\n`);
-  script("open", `printf '%s\\n' "$*" >> ${openLog}\n`);
+  script("open", `printf '%s\\n' "$*" >> ${openLog}\n${startsEngine}`);
+  script("sleep", "exit 0\n");
   script("uname", "printf 'Darwin\\n'\n");
   script("xcode-select", "exit 0\n");
+  if (tools.kiri !== false) script("kiri", kiriBody);
+  if (tools.brew !== false) {
+    const template = path.join(bin, "kiri.template");
+    fs.writeFileSync(template, `#!/bin/sh\n${kiriBody}`);
+    const installKiri =
+      tools.brewInstallsKiri === false
+        ? ""
+        : `if [ "$1" = "install" ] && [ "$2" = "kiri" ]; then
+  cp ${template} ${bin}/kiri
+  chmod +x ${bin}/kiri
+fi
+`;
+    script(
+      "brew",
+      `printf '%s\\n' "$*" >> ${brewLog}
+${installKiri}exit 0
+`,
+    );
+  }
   const r = spawnSync("/bin/sh", [path.join(ROOT, "install.sh"), ...args], {
     cwd: ROOT,
     encoding: "utf8",
     input,
-    env: { ...process.env, HOME: home, COLLECTOR_CONFIG: config, PATH: `${bin}:${process.env.PATH}` },
+    env: { ...process.env, HOME: home, COLLECTOR_CONFIG: config, PATH: `${bin}:/usr/bin:/bin` },
   });
   const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
   const cfg = () => (fs.existsSync(config) ? JSON.parse(fs.readFileSync(config, "utf8")) : null);
@@ -144,15 +184,17 @@ exit 0
     bun: read(bunLog),
     launchctl: read(launchctlLog),
     opened: read(openLog),
+    kiri: read(kiriLog),
+    brew: read(brewLog),
     cfg,
   };
 }
 
 describe("install.sh asks about login, shows a summary, and opens the dashboard (collector#9)", () => {
   it("with --start-at-login yes: asks nothing, saves yes, installs the serving job, prints the summary and opens the dashboard", () => {
-    const w = frameWorld(["--start-at-login", "yes"]);
+    const w = frameWorld(["--container", "no", "--start-at-login", "yes"]);
     expect(w.code).toBe(0);
-    expect(w.cfg()).toEqual({ start_at_login: "yes" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "yes" });
     expect(w.launchctl).toContain("bootstrap");
     expect(w.launchctl).toContain(path.join(w.home, "Library", "LaunchAgents", "com.example.collector.plist"));
     expect(w.stdout).toContain("Summary:");
@@ -162,24 +204,24 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
   });
 
   it("with --start-at-login no: saves no, calls no launchctl, starts Collector in the terminal and opens the dashboard", () => {
-    const w = frameWorld(["--start-at-login", "no"]);
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"]);
     expect(w.code).toBe(0);
-    expect(w.cfg()).toEqual({ start_at_login: "no" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no" });
     expect(w.launchctl).toBe("");
     expect(w.bun).toContain("start");
     expect(w.stdout).toContain("[ ] Start Collector when you log in: no");
     expect(w.opened.trim()).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
   });
 
-  it("keeps the other keys of an existing config when it saves the answer", () => {
-    const w = frameWorld(["--start-at-login", "no"], "", '{"machines":[{"name":"laptop"}]}\n');
+  it("keeps the other keys of an existing config when it saves the answers", () => {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "", '{"machines":[{"name":"laptop"}]}\n');
     expect(w.code).toBe(0);
-    expect(w.cfg()).toEqual({ machines: [{ name: "laptop" }], start_at_login: "no" });
+    expect(w.cfg()).toEqual({ machines: [{ name: "laptop" }], container: "no", start_at_login: "no" });
   });
 
   it("stops with the file named, and leaves a config that does not parse as it was", () => {
     const broken = '{"machines":[{"name":"laptop"}],}\n';
-    const w = frameWorld(["--start-at-login", "yes"], "", broken);
+    const w = frameWorld(["--container", "no", "--start-at-login", "yes"], "", broken);
     expect(w.code).not.toBe(0);
     expect(w.out).toContain(w.config);
     expect(w.raw()).toBe(broken);
@@ -188,32 +230,149 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
   });
 
   it("reads an answer from a piped run, and an empty answer takes yes without waiting", () => {
-    const no = frameWorld([], "n\n");
+    const no = frameWorld([], "n\nn\n");
     expect(no.code).toBe(0);
-    expect(no.cfg()).toEqual({ start_at_login: "no" });
+    expect(no.cfg()).toEqual({ container: "no", start_at_login: "no" });
     expect(no.launchctl).toBe("");
     expect(no.opened.trim()).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     const yes = frameWorld([], "");
     expect(yes.code).toBe(0);
-    expect(yes.cfg()).toEqual({ start_at_login: "yes" });
+    expect(yes.cfg()).toEqual({ container: "yes", start_at_login: "yes" });
     expect(yes.launchctl).toContain("bootstrap");
   });
 
   it("shows a summary whose tick the user can change before starting", () => {
-    const w = frameWorld([], "n\n1\ny\n\n");
+    const w = frameWorld([], "n\nn\n2\ny\n\n");
     expect(w.code).toBe(0);
-    expect(w.cfg()).toEqual({ start_at_login: "yes" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "yes" });
     expect(w.launchctl).toContain("bootstrap");
     expect(w.stdout).toContain("[ ] Start Collector when you log in: no");
     expect(w.stdout).toContain("[x] Start Collector when you log in: yes");
   });
 
   it("refuses an unknown --start-at-login value with the help, and changes nothing", () => {
-    const w = frameWorld(["--start-at-login", "maybe"]);
+    const w = frameWorld(["--container", "no", "--start-at-login", "maybe"]);
     expect(w.code).not.toBe(0);
     expect(w.out).toContain("Options:");
     expect(w.cfg()).toBeNull();
     expect(w.launchctl).toBe("");
+    expect(w.opened).toBe("");
+  });
+});
+
+describe("install.sh asks about a container and runs it in Kiri (collector#10)", () => {
+  it("with --container yes and Kiri running: answers with no prompt, builds and starts Collector in Kiri, and the summary says Kiri", () => {
+    const w = frameWorld(["--container", "yes", "--start-at-login", "no"]);
+    expect(w.code).toBe(0);
+    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "no" });
+    expect(w.kiri).toContain("args=compose up -d --build collector");
+    expect(w.kiri).toMatch(/port=4\d{3}/);
+    expect(w.bun).not.toMatch(/^start$/m);
+    expect(w.stdout).not.toContain("[Y/n]");
+    expect(w.stdout).toContain("[x] Run Collector in a container: yes (Kiri)");
+    expect(w.opened.trim()).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  });
+
+  it("with --start-at-login yes in Kiri: installs the container job, not the serving job", () => {
+    const w = frameWorld(["--container", "yes", "--start-at-login", "yes"]);
+    expect(w.code).toBe(0);
+    expect(w.kiri).toContain("args=compose up -d --build collector");
+    expect(w.launchctl).toContain("com.example.collector-container.plist");
+    expect(w.launchctl).not.toContain("com.example.collector.plist ");
+    expect(w.stdout).toContain("[x] Run Collector in a container: yes (Kiri)");
+    expect(w.stdout).toContain("[x] Start Collector when you log in: yes");
+  });
+
+  it("with --container yes and Kiri missing but Homebrew present: installs Kiri with Homebrew, then runs Collector in Kiri", () => {
+    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "", undefined, {
+      kiri: false,
+      brew: true,
+      brewInstallsKiri: true,
+    });
+    expect(w.code).toBe(0);
+    expect(w.brew).toContain("install kiri");
+    expect(w.kiri).toContain("args=compose up -d --build collector");
+    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "no" });
+    expect(w.stdout).toContain("[x] Run Collector in a container: yes (Kiri, installed with Homebrew)");
+    expect(w.opened.trim()).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  });
+
+  it("with Kiri installed by Homebrew and its engine stopped: opens Kiri, waits for the engine, then runs Collector in Kiri", () => {
+    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "", undefined, {
+      kiri: false,
+      brew: true,
+      engine: "stopped",
+    });
+    expect(w.code).toBe(0);
+    expect(w.brew).toContain("install kiri");
+    expect(w.opened).toContain("-a Kiri");
+    expect(w.kiri).toContain("args=compose up -d --build collector");
+    expect(w.stdout).toContain("Collector is running in Kiri at http://127.0.0.1:");
+  });
+
+  it("with Kiri's engine that never starts: says so and runs Collector from the folder", () => {
+    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "", undefined, {
+      kiri: true,
+      brew: true,
+      engine: "never",
+    });
+    expect(w.code).toBe(0);
+    expect(w.kiri).not.toContain("args=compose");
+    expect(w.stdout).toContain("Kiri's engine did not start");
+    expect(w.bun).toMatch(/^start$/m);
+    expect(w.stdout).toContain("Collector is running from the folder at http://127.0.0.1:");
+  });
+
+  it("with --container yes, no Kiri and no Homebrew: shows runkiri.com and runs Collector from the folder", () => {
+    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "", undefined, {
+      kiri: false,
+      brew: false,
+    });
+    expect(w.code).toBe(0);
+    expect(w.kiri).toBe("");
+    expect(w.stdout).toContain("https://runkiri.com/");
+    expect(w.bun).toContain("start");
+    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "no" });
+    expect(w.stdout).toContain(
+      "[ ] Run Collector in a container: no (from the folder; Kiri is not installed: https://runkiri.com/)",
+    );
+    expect(w.opened.trim()).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  });
+
+  it("with --container no: asks nothing, runs Collector from the folder, and the summary says so", () => {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"]);
+    expect(w.code).toBe(0);
+    expect(w.kiri).toBe("");
+    expect(w.brew).toBe("");
+    expect(w.bun).toContain("start");
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no" });
+    expect(w.stdout).toContain("[ ] Run Collector in a container: no (from the folder)");
+    expect(w.stdout).not.toContain("[Y/n]");
+  });
+
+  it("asks the container question first, and an empty answer takes yes", () => {
+    const w = frameWorld([], "\ny\n");
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("Run Collector in a container? [Y/n]");
+    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "yes" });
+    expect(w.kiri).toContain("args=compose up -d --build collector");
+  });
+
+  it("lets the summary tick change the container answer, then run in Kiri", () => {
+    const w = frameWorld([], "n\nn\n1\ny\n\n");
+    expect(w.code).toBe(0);
+    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "no" });
+    expect(w.kiri).toContain("args=compose up -d --build collector");
+    expect(w.stdout).toContain("[ ] Run Collector in a container: no (from the folder)");
+    expect(w.stdout).toContain("[x] Run Collector in a container: yes (Kiri)");
+  });
+
+  it("refuses an unknown --container value with the help, and changes nothing", () => {
+    const w = frameWorld(["--container", "maybe", "--start-at-login", "no"]);
+    expect(w.code).not.toBe(0);
+    expect(w.out).toContain("Options:");
+    expect(w.cfg()).toBeNull();
+    expect(w.kiri).toBe("");
     expect(w.opened).toBe("");
   });
 });

@@ -21,11 +21,18 @@ curl -fsSL https://raw.githubusercontent.com/dividendsolo/collector/main/install
 ```
 
 It clones Collector into `~/collector`, installs [Bun](https://bun.sh) when you do not have it, installs the app's
-packages and builds it. Then it asks one question, `Start Collector when you log in? [Y/n]`, shows a summary with a
-tick you can change, saves the answer in `~/.collector/config.json`, starts Collector on http://127.0.0.1:4000 and
-opens the dashboard in your browser. A yes on a Mac installs the login job with `scripts/launchd.ts`, so Collector
-starts at every login; a no runs it in this terminal, and Ctrl-C stops it. `--start-at-login yes` or
-`--start-at-login no` answers the question with no prompt. Another folder or port: `COLLECTOR_DIR` and
+packages and builds it. Then it asks two questions, `Run Collector in a container? [Y/n]` and
+`Start Collector when you log in? [Y/n]`, shows a summary with a tick you can change, saves the answers in
+`~/.collector/config.json`, starts Collector on http://127.0.0.1:4000 and opens the dashboard in your browser. A yes
+to the container question runs Collector in [Kiri](https://runkiri.com/); a missing Kiri is installed with Homebrew,
+and with no Homebrew the install shows https://runkiri.com/ and runs from the folder, the way a no does. When Kiri's
+engine is stopped, the install opens Kiri and waits up to 60 seconds for it; an engine that does not start runs
+Collector from the folder instead, and the install says so. In Kiri a
+yes on a Mac installs the container job with `scripts/launchd.ts --container`, so the container stays on `main`; a no
+to the container question runs the app itself, and a yes on a Mac installs the login job with `scripts/launchd.ts`,
+so Collector starts at every login, while a no runs it in this terminal and Ctrl-C stops it. `--container yes` or
+`--container no` answers the container question with no prompt, and `--start-at-login yes` or
+`--start-at-login no` answers the login question. Another folder or port: `COLLECTOR_DIR` and
 `COLLECTOR_PORT`, or `install.sh --help`. When it installs Bun, Bun goes into `~/.bun`, and `install.sh` runs it from
 there for the whole install. Bun's own installer adds it to your `PATH` only where your shell already has a startup
 file to edit; on an account that has none — which is what a new Mac account is — it prints the line instead, and the
@@ -51,7 +58,7 @@ In a checkout you already have, the same script is in the folder:
 With no settings at all it shows what it finds on its own: the Hermes cron jobs, the launchd jobs and the running
 coding-agent sessions of the machine it runs on.
 
-Settings are optional and live in `~/.collector/config.json`: the install writes the one answer it asks there, and
+Settings are optional and live in `~/.collector/config.json`: the install writes the two answers it asks there, and
 for the rest run `mkdir -p ~/.collector && cp config.example.json ~/.collector/config.json` and edit it by hand.
 [Settings](#settings) below covers the two keys worth knowing on the first day; [Configure it](#configure-it) has
 all of them.
@@ -325,6 +332,7 @@ never read, so a typo cannot hide.
 | `actions_minutes` | The Actions minutes a month your GitHub plan includes. Left out, the plan's own numbers are used; set it when the page reads your plan wrong. |
 | `JOG_TOKEN` (`.env`) | Optional: the [Jog](https://usejog.com) runners your GitHub Actions jobs moved to. `JOG_TOKEN` is a Jog personal access token (7, 30 or 90 days, access `advice`, made at usejog.com/account/-/tokens). The APIs page then shows this month's Jog runner minutes against the 5,000 free minutes a month each account includes. A token reads Jog's advice and its runs, nothing else on Jog, so the accounts are the ones it answers for — no login is set in `.env` (`JOG_ACCOUNT` still names one if you want only that account read). |
 | `repos_dir` | The folder that holds your repos (default `~/code`). |
+| `container` | Whether Collector runs in a container, `"yes"` or `"no"`, as the install's answer to "Run Collector in a container?"; a `"yes"` runs it in Kiri, installing Kiri with Homebrew when it is missing. |
 | `start_at_login` | Whether Collector starts when you log in, `"yes"` or `"no"`, as the install's answer to "Start Collector when you log in?"; a `"yes"` installs the login job with `scripts/launchd.ts`. |
 | `foreman_dir` | The folder your foreman keeps its slot locks, `foreman.log` and run logs in. Set it to the folder your orchestrator uses; left out, the Crew panel stays empty. |
 | `crew_model` | The model the crew's profiles run by default: `"deepseek/deepseek-v4.1-flash-1214"`. The Crew panel's "Why this model" line compares a run's model with this to say whether the run is on the crew's default; left out, the panel trusts the profile's own `model.default` that `collect.py` reads, and a run with no reason names no default model. |
