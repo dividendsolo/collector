@@ -21,7 +21,11 @@ curl -fsSL https://raw.githubusercontent.com/dividendsolo/collector/main/install
 ```
 
 It clones Collector into `~/collector`, installs [Bun](https://bun.sh) when you do not have it, installs the app's
-packages, builds it and starts it on http://127.0.0.1:4000. Another folder or port: `COLLECTOR_DIR` and
+packages and builds it. Then it asks one question, `Start Collector when you log in? [Y/n]`, shows a summary with a
+tick you can change, saves the answer in `~/.collector/config.json`, starts Collector on http://127.0.0.1:4000 and
+opens the dashboard in your browser. A yes on a Mac installs the login job with `scripts/launchd.ts`, so Collector
+starts at every login; a no runs it in this terminal, and Ctrl-C stops it. `--start-at-login yes` or
+`--start-at-login no` answers the question with no prompt. Another folder or port: `COLLECTOR_DIR` and
 `COLLECTOR_PORT`, or `install.sh --help`. When it installs Bun, Bun goes into `~/.bun`, and `install.sh` runs it from
 there for the whole install. Bun's own installer adds it to your `PATH` only where your shell already has a startup
 file to edit; on an account that has none — which is what a new Mac account is — it prints the line instead, and the
@@ -31,25 +35,26 @@ next terminal needs it:
 export PATH="$HOME/.bun/bin:$PATH"
 ```
 
-Apart from that it writes nothing outside the Collector folder (only `node_modules` and `.next` inside it): no settings
-file, no `.env`, and nothing at all on the machines it reads.
+Apart from that the install writes `~/.collector/config.json` (`COLLECTOR_CONFIG` moves it) and, with a yes on a Mac,
+the login job under `~/Library/LaunchAgents`: nothing else outside the Collector folder (only `node_modules` and
+`.next` inside it), no `.env`, and nothing at all on the machines it reads.
 
 In a checkout you already have, the same script is in the folder:
 
 ```bash
-./install.sh              # install, build and start it here
-./install.sh --port 4001  # on another port
-./install.sh --help       # every option
+./install.sh                       # install, build, ask, start and open it here
+./install.sh --port 4001           # on another port
+./install.sh --start-at-login no   # answer the login question with no prompt
+./install.sh --help                # every option
 ```
 
-Then open http://127.0.0.1:4000. With no settings at all it shows what it finds on its own: the Hermes cron jobs,
-the launchd jobs and the running coding-agent sessions of the machine it runs on.
+With no settings at all it shows what it finds on its own: the Hermes cron jobs, the launchd jobs and the running
+coding-agent sessions of the machine it runs on.
 
-Settings are optional and live in `~/.collector/config.json`: [SETUP.md](SETUP.md) holds one prompt for your coding agent
-(Claude Code, Codex, Hermes) that reads your machine read-only, writes the file from what it finds and reports what
-it skipped, or `mkdir -p ~/.collector && cp config.example.json ~/.collector/config.json` and edit it by hand.
-[Settings](#settings) below covers the two
-keys worth knowing on the first day; [Configure it](#configure-it) has all of them.
+Settings are optional and live in `~/.collector/config.json`: the install writes the one answer it asks there, and
+for the rest run `mkdir -p ~/.collector && cp config.example.json ~/.collector/config.json` and edit it by hand.
+[Settings](#settings) below covers the two keys worth knowing on the first day; [Configure it](#configure-it) has
+all of them.
 
 `bun dev` runs it with hot reload while you change the code. `COLLECTOR_OWNER` is the name the page and the agents
 use for you: the Inbox counts the messages addressed to it, and a card you move from the page is written as that
@@ -78,14 +83,12 @@ command, one dialog, a few minutes:
 xcode-select --install
 ```
 
-**1. Install it.** The [one command](#install) above clones Collector into `~/collector`, installs Bun, builds it and
-serves it at http://127.0.0.1:4000. It runs in the foreground: press Ctrl-C once the page has answered, since the last
-step starts it as a login job instead of in a terminal.
+**1. Install it.** The [one command](#install) above clones Collector into `~/collector`, installs Bun, builds it,
+asks whether to start it at login, starts it at http://127.0.0.1:4000 and opens the dashboard.
 
 **2. Write its settings file.** `~/.collector/config.json` is optional: with none, Collector reads the Hermes cron jobs, the
-launchd jobs, the coding-agent sessions and the network of this Mac by itself. [SETUP.md](SETUP.md) holds one prompt
-for a coding agent — Claude Code, Codex, Hermes — that reads your machine read-only and writes the file from what it
-finds. Do not copy [config.example.json](config.example.json) as it stands: it is one person's file, so its two
+launchd jobs, the coding-agent sessions and the network of this Mac by itself. The install writes the one answer it
+asks there. Do not copy [config.example.json](config.example.json) as it stands: it is one person's file, so its two
 machines, its `example.com` sites and its subscription land on your page as rows that are not yours. Copy it only to
 edit it down to something you have.
 
@@ -322,6 +325,7 @@ never read, so a typo cannot hide.
 | `actions_minutes` | The Actions minutes a month your GitHub plan includes. Left out, the plan's own numbers are used; set it when the page reads your plan wrong. |
 | `JOG_TOKEN` (`.env`) | Optional: the [Jog](https://usejog.com) runners your GitHub Actions jobs moved to. `JOG_TOKEN` is a Jog personal access token (7, 30 or 90 days, access `advice`, made at usejog.com/account/-/tokens). The APIs page then shows this month's Jog runner minutes against the 5,000 free minutes a month each account includes. A token reads Jog's advice and its runs, nothing else on Jog, so the accounts are the ones it answers for — no login is set in `.env` (`JOG_ACCOUNT` still names one if you want only that account read). |
 | `repos_dir` | The folder that holds your repos (default `~/code`). |
+| `start_at_login` | Whether Collector starts when you log in, `"yes"` or `"no"`, as the install's answer to "Start Collector when you log in?"; a `"yes"` installs the login job with `scripts/launchd.ts`. |
 | `foreman_dir` | The folder your foreman keeps its slot locks, `foreman.log` and run logs in. Set it to the folder your orchestrator uses; left out, the Crew panel stays empty. |
 | `crew_model` | The model the crew's profiles run by default: `"deepseek/deepseek-v4.1-flash-1214"`. The Crew panel's "Why this model" line compares a run's model with this to say whether the run is on the crew's default; left out, the panel trusts the profile's own `model.default` that `collect.py` reads, and a run with no reason names no default model. |
 | `proposal_checks` | The two rules the Proposals page marks a proposal against: `{"minimum_budget": 2000, "takes": ["website", "web-app"]}`. `minimum_budget` is the least a proposal can be worth and still qualify, in dollars; the budget range a client picks qualifies when its top reaches it. `takes` is the kinds of work you take, from `website`, `web-app`, `agent-crew` and `other`; a proposal whose answer is not in the list carries a flag. Left out, there is no minimum and you take everything but `other`. Each proposal then shows one badge ("Qualified", "1 flag", "2 missing") and, opened, its four checks with the line that says why. |

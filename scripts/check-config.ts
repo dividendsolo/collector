@@ -9,7 +9,7 @@ let raw: string;
 try {
   raw = fs.readFileSync(where, "utf8");
 } catch {
-  console.error(`could not read ${where}: write it first (SETUP.md), or copy config.example.json`);
+  console.error(`could not read ${where}: copy config.example.json there, or write it first`);
   process.exit(1);
 }
 

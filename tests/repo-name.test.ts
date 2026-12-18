@@ -10,7 +10,7 @@ const OWNER = "dividendsolo";
 const PUBLIC_REPO = `${OWNER}/collector`;
 const PRIVATE_REPO = `${PUBLIC_REPO}-private`;
 
-const PUBLIC_FILES = new Set(["install.sh", "SETUP.md", "README.md"]);
+const PUBLIC_FILES = new Set(["install.sh", "README.md"]);
 
 const RENAMER = "lib/rename-repo.ts";
 
@@ -66,7 +66,7 @@ describe("the private repo's name", () => {
     expect(named(`https://github.com/${PRIVATE_REPO}/issues/605`)).toBe(0);
   });
 
-  it("stays the public name in the three files a stranger installs from", () => {
+  it("stays the public name in the files a stranger installs from", () => {
     for (const file of PUBLIC_FILES) expect(textOf(file), file).toContain(PUBLIC_REPO);
   });
 });

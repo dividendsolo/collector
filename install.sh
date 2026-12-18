@@ -7,6 +7,7 @@ REF="${COLLECTOR_REF:-main}"
 DIR=""
 PORT="${COLLECTOR_PORT:-}"
 INSTALL_BUN=1
+START_AT_LOGIN=""
 
 say() { printf '%s\n' "$*"; }
 die() {
@@ -24,12 +25,15 @@ usage() {
     "Options:" \
     "  --dir <path>      clone the repo here (ignored when this runs in a checkout)" \
     "  --port <n>        serve on this port" \
+    "  --start-at-login <yes|no>" \
+    "                    answer \"Start Collector when you log in?\" with no prompt" \
     "  --no-install-bun  fail instead of installing bun when it is missing" \
     "  -h, --help        this text" \
     "" \
     "Environment (every one optional):" \
     "  COLLECTOR_DIR       where to put the repo when this runs outside a checkout (default \$HOME/collector)" \
     "  COLLECTOR_PORT      the port to serve on (default 4000, or the first free port above it)" \
+    "  COLLECTOR_CONFIG    the settings file the login answer goes in (default \$HOME/.collector/config.json)" \
     "  COLLECTOR_REPO_URL  the repo to clone (default https://github.com/dividendsolo/collector.git)" \
     "  COLLECTOR_REF       the branch or tag to clone (default main)"
 }
@@ -48,6 +52,15 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --port=*) PORT="${1#*=}" ;;
+    --start-at-login)
+      [ $# -ge 2 ] || {
+        usage >&2
+        die "--start-at-login needs yes or no"
+      }
+      START_AT_LOGIN="$2"
+      shift
+      ;;
+    --start-at-login=*) START_AT_LOGIN="${1#*=}" ;;
     --no-install-bun) INSTALL_BUN=0 ;;
     -h | --help | help)
       usage
@@ -57,6 +70,24 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+
+case "$START_AT_LOGIN" in
+  "" | yes | no) ;;
+  *)
+    usage >&2
+    die "--start-at-login needs yes or no: $START_AT_LOGIN"
+    ;;
+esac
+
+CONFIG_PATH="${COLLECTOR_CONFIG:-$HOME/.collector/config.json}"
+case "$CONFIG_PATH" in
+  "~/"*) CONFIG_PATH="$HOME/${CONFIG_PATH#??}" ;;
+esac
+
+script_on_stdin=1
+if [ -f "$0" ] && [ "$(head -c 2 "$0" 2>/dev/null)" = "#!" ]; then
+  script_on_stdin=0
+fi
 
 here=""
 case "$0" in
@@ -152,10 +183,142 @@ else
   port_free "$port" || die "ports 4000 to 4020 are all in use: pick another with --port"
 fi
 
-say ""
-say "Collector is running at http://127.0.0.1:$port"
-say "It shows what it finds on its own; settings are optional and live in config.json (see SETUP.md)."
-say "Press Ctrl-C to stop it."
+ask_start_at_login() {
+  while :; do
+    printf 'Start Collector when you log in? [Y/n] '
+    reply=""
+    if [ "$script_on_stdin" = 0 ]; then
+      IFS= read -r reply || reply=""
+    fi
+    if [ -t 0 ]; then :; else printf '\n'; fi
+    case "$reply" in
+      "" | y | Y | yes | YES | Yes) start_at_login=yes; return ;;
+      n | N | no | NO | No) start_at_login=no; return ;;
+      *) say "please answer y or n" ;;
+    esac
+  done
+}
+
+show_summary() {
+  say ""
+  say "Summary:"
+  if [ "$start_at_login" = yes ]; then
+    say "  1. [x] Start Collector when you log in: yes"
+  else
+    say "  1. [ ] Start Collector when you log in: no"
+  fi
+}
+
+save_answer() {
+  mkdir -p "$(dirname "$CONFIG_PATH")"
+  bun -e 'const fs = require("node:fs");
+const file = process.argv[1];
+let text = null;
+try {
+  text = fs.readFileSync(file, "utf8");
+} catch (e) {
+  if (e.code !== "ENOENT") {
+    console.error(`collector install: cannot read ${file}: ${e.message}`);
+    process.exit(1);
+  }
+}
+let cfg = {};
+if (text !== null) {
+  try {
+    cfg = JSON.parse(text);
+  } catch (e) {
+    console.error(`collector install: ${file} is not valid JSON: ${e.message}`);
+    process.exit(1);
+  }
+  if (!cfg || typeof cfg !== "object" || Array.isArray(cfg)) {
+    console.error(`collector install: ${file} must hold a JSON object`);
+    process.exit(1);
+  }
+}
+cfg.start_at_login = process.argv[2];
+fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
+' "$CONFIG_PATH" "$start_at_login" || die "could not save start_at_login in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+}
+
+port_answers() {
+  command -v python3 >/dev/null 2>&1 || return 1
+  python3 -c 'import socket, sys
+s = socket.socket()
+s.settimeout(0.2)
+try:
+  s.connect(("127.0.0.1", int(sys.argv[1])))
+except OSError:
+  sys.exit(1)
+sys.exit(0)' "$1"
+}
+
+open_dashboard() {
+  [ "$(uname -s 2>/dev/null)" = Darwin ] || return 0
+  command -v open >/dev/null 2>&1 || return 0
+  if command -v python3 >/dev/null 2>&1; then
+    waited=0
+    while [ "$waited" -lt 15 ]; do
+      if [ -n "${server_pid:-}" ] && ! kill -0 "$server_pid" 2>/dev/null; then
+        break
+      fi
+      port_answers "$port" && break
+      waited=$((waited + 1))
+      sleep 0.2 2>/dev/null || sleep 1
+    done
+  fi
+  open "http://127.0.0.1:$port" || true
+}
+
+if [ -n "$START_AT_LOGIN" ]; then
+  start_at_login="$START_AT_LOGIN"
+elif [ "$script_on_stdin" = 1 ]; then
+  start_at_login=yes
+else
+  ask_start_at_login
+fi
+
+if [ -n "$START_AT_LOGIN" ] || [ "$script_on_stdin" = 1 ]; then
+  show_summary
+else
+  while :; do
+    show_summary
+    printf 'Type 1 to change Start Collector when you log in, or press Enter to start: '
+    choice=""
+    IFS= read -r choice || choice=""
+    if [ -t 0 ]; then :; else printf '\n'; fi
+    case "$choice" in
+      "") break ;;
+      1) ask_start_at_login ;;
+      *) say "no answer is numbered $choice" ;;
+    esac
+  done
+fi
+
+save_answer
+say "Saved start_at_login: $start_at_login in $CONFIG_PATH"
+
+login_job=0
+if [ "$start_at_login" = yes ]; then
+  if [ "$(uname -s 2>/dev/null)" = Darwin ]; then
+    bun scripts/launchd.ts --dir "$src" --port "$port" || die "could not install the login job"
+    login_job=1
+  else
+    say "note: start at login is set up on macOS only; Collector starts in this terminal."
+  fi
+fi
+
 COLLECTOR_PORT="$port"
 export COLLECTOR_PORT
-exec bun start
+
+say ""
+say "Collector is running at http://127.0.0.1:$port"
+if [ "$login_job" = 1 ]; then
+  open_dashboard
+else
+  say "Press Ctrl-C to stop it."
+  bun start &
+  server_pid=$!
+  trap 'kill "$server_pid" 2>/dev/null || true' INT TERM
+  open_dashboard
+  wait "$server_pid"
+fi
