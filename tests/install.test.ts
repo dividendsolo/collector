@@ -19,6 +19,7 @@ describe("install.sh", () => {
     expect(piped.status).toBe(0);
     expect(piped.stdout).toContain(ONE_COMMAND);
     expect(piped.stdout).toContain("--no-install-bun");
+    expect(piped.stdout).toContain("--start-at-login");
   });
   it("refuses an option it does not know, with the help, and exits non-zero", () => {
     const bad = spawnSync("sh", [path.join(ROOT, "install.sh"), "--nonsense"], { cwd: ROOT, encoding: "utf8" });
@@ -86,6 +87,122 @@ describe("install.sh", () => {
     expect(out.stdout).toContain("no Command Line Tools");
     expect(out.stdout).toContain("xcode-select --install");
     expect(INSTALL).toContain("xcode-select --install");
+  });
+});
+
+const BUN = fs.realpathSync(spawnSync("which", ["bun"], { encoding: "utf8" }).stdout.trim());
+
+function frameWorld(args: string[] = [], input = "", existing?: string) {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "collector-frame-")));
+  const home = path.join(dir, "home");
+  const bin = path.join(dir, "bin");
+  const logs = path.join(dir, "logs");
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(bin, { recursive: true });
+  fs.mkdirSync(logs, { recursive: true });
+  const bunLog = path.join(logs, "bun.txt");
+  const launchctlLog = path.join(logs, "launchctl.txt");
+  const openLog = path.join(logs, "open.txt");
+  const config = path.join(dir, "config.json");
+  if (existing !== undefined) fs.writeFileSync(config, existing);
+  const script = (name: string, body: string) => {
+    fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}`);
+    fs.chmodSync(path.join(bin, name), 0o755);
+  };
+  script(
+    "bun",
+    `printf '%s\\n' "$*" >> ${bunLog}
+if [ "$1" = "scripts/launchd.ts" ]; then
+  shift
+  exec ${BUN} scripts/launchd.ts "$@"
+fi
+if [ "$1" = "-e" ]; then
+  exec ${BUN} "$@"
+fi
+exit 0
+`,
+  );
+  script("launchctl", `printf '%s\\n' "$*" >> ${launchctlLog}\n`);
+  script("open", `printf '%s\\n' "$*" >> ${openLog}\n`);
+  script("uname", "printf 'Darwin\\n'\n");
+  script("xcode-select", "exit 0\n");
+  const r = spawnSync("/bin/sh", [path.join(ROOT, "install.sh"), ...args], {
+    cwd: ROOT,
+    encoding: "utf8",
+    input,
+    env: { ...process.env, HOME: home, COLLECTOR_CONFIG: config, PATH: `${bin}:${process.env.PATH}` },
+  });
+  const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
+  const cfg = () => (fs.existsSync(config) ? JSON.parse(fs.readFileSync(config, "utf8")) : null);
+  return {
+    home,
+    code: r.status,
+    out: `${r.stdout}${r.stderr}`,
+    stdout: r.stdout,
+    bun: read(bunLog),
+    launchctl: read(launchctlLog),
+    opened: read(openLog),
+    cfg,
+  };
+}
+
+describe("install.sh asks about login, shows a summary, and opens the dashboard (collector#9)", () => {
+  it("with --start-at-login yes: asks nothing, saves yes, installs the serving job, prints the summary and opens the dashboard", () => {
+    const w = frameWorld(["--start-at-login", "yes"]);
+    expect(w.code).toBe(0);
+    expect(w.cfg()).toEqual({ start_at_login: "yes" });
+    expect(w.launchctl).toContain("bootstrap");
+    expect(w.launchctl).toContain(path.join(w.home, "Library", "LaunchAgents", "com.example.collector.plist"));
+    expect(w.stdout).toContain("Summary:");
+    expect(w.stdout).toContain("[x] Start Collector when you log in: yes");
+    expect(w.stdout).not.toContain("[Y/n]");
+    expect(w.opened.trim()).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  });
+
+  it("with --start-at-login no: saves no, calls no launchctl, starts Collector in the terminal and opens the dashboard", () => {
+    const w = frameWorld(["--start-at-login", "no"]);
+    expect(w.code).toBe(0);
+    expect(w.cfg()).toEqual({ start_at_login: "no" });
+    expect(w.launchctl).toBe("");
+    expect(w.bun).toContain("start");
+    expect(w.stdout).toContain("[ ] Start Collector when you log in: no");
+    expect(w.opened.trim()).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  });
+
+  it("keeps the other keys of an existing config when it saves the answer", () => {
+    const w = frameWorld(["--start-at-login", "no"], "", '{"machines":[{"name":"laptop"}]}\n');
+    expect(w.code).toBe(0);
+    expect(w.cfg()).toEqual({ machines: [{ name: "laptop" }], start_at_login: "no" });
+  });
+
+  it("reads an answer from a piped run, and an empty answer takes yes without waiting", () => {
+    const no = frameWorld([], "n\n");
+    expect(no.code).toBe(0);
+    expect(no.cfg()).toEqual({ start_at_login: "no" });
+    expect(no.launchctl).toBe("");
+    expect(no.opened.trim()).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    const yes = frameWorld([], "");
+    expect(yes.code).toBe(0);
+    expect(yes.cfg()).toEqual({ start_at_login: "yes" });
+    expect(yes.launchctl).toContain("bootstrap");
+  });
+
+  it("shows a summary whose tick the user can change before starting", () => {
+    const w = frameWorld([], "n\n1\ny\n\n");
+    expect(w.code).toBe(0);
+    expect(w.cfg()).toEqual({ start_at_login: "yes" });
+    expect(w.launchctl).toContain("bootstrap");
+    expect(w.stdout).toContain("[ ] Start Collector when you log in: no");
+    expect(w.stdout).toContain("[x] Start Collector when you log in: yes");
+  });
+
+  it("refuses an unknown --start-at-login value with the help, and changes nothing", () => {
+    const w = frameWorld(["--start-at-login", "maybe"]);
+    expect(w.code).not.toBe(0);
+    expect(w.out).toContain("Options:");
+    expect(w.cfg()).toBeNull();
+    expect(w.launchctl).toBe("");
+    expect(w.opened).toBe("");
   });
 });
 

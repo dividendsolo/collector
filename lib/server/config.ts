@@ -152,6 +152,7 @@ export interface Config {
   aiProviders?: string[];
   cla_allowlist?: string[];
   fix_skills?: FixSkills;
+  start_at_login?: "yes" | "no";
   [key: string]: unknown;
 }
 
@@ -192,6 +193,7 @@ export const CONFIG_KEYS = [
   "aiProviders",
   "cla_allowlist",
   "fix_skills",
+  "start_at_login",
 ] as const;
 
 const KNOWN_KEYS = new Set<string>(CONFIG_KEYS);
@@ -299,6 +301,8 @@ export function badConfigValues(cfg: unknown): string[] {
     if (repo != null && (typeof repo !== "string" || !/^[\w.-]+\/[\w.-]+$/.test(repo)))
       out.push(`services[${i}] (${who(name)}).repo ${JSON.stringify(repo)} is not owner/name`);
   }
+  if (c.start_at_login != null && c.start_at_login !== "yes" && c.start_at_login !== "no")
+    out.push(`start_at_login ${JSON.stringify(c.start_at_login)} is not yes or no`);
   if (c.card_start != null && !cardStartOf(c.card_start)) {
     const start = object(c.card_start);
     if (!start) out.push(`card_start ${JSON.stringify(c.card_start)} is not an object with action, profile and yolo`);
