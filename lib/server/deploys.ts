@@ -162,6 +162,14 @@ const empty = (): Record<Period, { key: string; count: number }[]> => ({ days: [
 
 const emptyRepos = (): Record<Period, { repo: string; n: number }[]> => ({ days: [], weeks: [], months: [] });
 
+export async function readDeployRows(repos: string[], machine: MachineDeploy[], start: Date): Promise<DeployRow[]> {
+  const reads = await Promise.all(repos.map((repo) => repoDeploys(repo, start)));
+  return deployRows(
+    reads.flatMap((r) => r.rows),
+    machine,
+  );
+}
+
 export async function readDeployHistory(
   repos: string[],
   machine: MachineDeploy[],

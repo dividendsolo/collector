@@ -12,4 +12,6 @@ export async function register() {
   watchLifecycle(build);
   const { warm } = await import("./lib/server/warm");
   warm();
+  const { startReroast } = await import("./lib/server/reroast");
+  startReroast();
 }
