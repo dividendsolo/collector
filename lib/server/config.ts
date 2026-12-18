@@ -154,6 +154,7 @@ export interface Config {
   waiting_profile?: string;
   cla_allowlist?: string[];
   fix_skills?: FixSkills;
+  container?: "yes" | "no";
   start_at_login?: "yes" | "no";
   [key: string]: unknown;
 }
@@ -197,6 +198,7 @@ export const CONFIG_KEYS = [
   "waiting_profile",
   "cla_allowlist",
   "fix_skills",
+  "container",
   "start_at_login",
 ] as const;
 
@@ -305,6 +307,8 @@ export function badConfigValues(cfg: unknown): string[] {
     if (repo != null && (typeof repo !== "string" || !/^[\w.-]+\/[\w.-]+$/.test(repo)))
       out.push(`services[${i}] (${who(name)}).repo ${JSON.stringify(repo)} is not owner/name`);
   }
+  if (c.container != null && c.container !== "yes" && c.container !== "no")
+    out.push(`container ${JSON.stringify(c.container)} is not yes or no`);
   if (c.start_at_login != null && c.start_at_login !== "yes" && c.start_at_login !== "no")
     out.push(`start_at_login ${JSON.stringify(c.start_at_login)} is not yes or no`);
   if (c.card_start != null && !cardStartOf(c.card_start)) {

@@ -48,6 +48,15 @@ describe("start_at_login", () => {
   });
 });
 
+describe("container", () => {
+  it("takes yes or no, and refuses anything else", () => {
+    expect(badConfigValues({ container: "yes" })).toEqual([]);
+    expect(badConfigValues({ container: "no" })).toEqual([]);
+    expect(badConfigValues({ container: true })).toEqual(["container true is not yes or no"]);
+    expect(badConfigValues({ container: "maybe" })).toEqual(['container "maybe" is not yes or no']);
+  });
+});
+
 describe("Needs attention", () => {
   it("names a config.json key Collector does not read, so a typo is not silent", () => {
     const w = warnings({

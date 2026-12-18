@@ -7,6 +7,7 @@ REF="${COLLECTOR_REF:-main}"
 DIR=""
 PORT="${COLLECTOR_PORT:-}"
 INSTALL_BUN=1
+CONTAINER=""
 START_AT_LOGIN=""
 
 say() { printf '%s\n' "$*"; }
@@ -25,6 +26,8 @@ usage() {
     "Options:" \
     "  --dir <path>      clone the repo here (ignored when this runs in a checkout)" \
     "  --port <n>        serve on this port" \
+    "  --container <yes|no>" \
+    "                    answer \"Run Collector in a container?\" with no prompt" \
     "  --start-at-login <yes|no>" \
     "                    answer \"Start Collector when you log in?\" with no prompt" \
     "  --no-install-bun  fail instead of installing bun when it is missing" \
@@ -33,7 +36,7 @@ usage() {
     "Environment (every one optional):" \
     "  COLLECTOR_DIR       where to put the repo when this runs outside a checkout (default \$HOME/collector)" \
     "  COLLECTOR_PORT      the port to serve on (default 4000, or the first free port above it)" \
-    "  COLLECTOR_CONFIG    the settings file the login answer goes in (default \$HOME/.collector/config.json)" \
+    "  COLLECTOR_CONFIG    the settings file the answers go in (default \$HOME/.collector/config.json)" \
     "  COLLECTOR_REPO_URL  the repo to clone (default https://github.com/dividendsolo/collector.git)" \
     "  COLLECTOR_REF       the branch or tag to clone (default main)"
 }
@@ -52,6 +55,15 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --port=*) PORT="${1#*=}" ;;
+    --container)
+      [ $# -ge 2 ] || {
+        usage >&2
+        die "--container needs yes or no"
+      }
+      CONTAINER="$2"
+      shift
+      ;;
+    --container=*) CONTAINER="${1#*=}" ;;
     --start-at-login)
       [ $# -ge 2 ] || {
         usage >&2
@@ -70,6 +82,14 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+
+case "$CONTAINER" in
+  "" | yes | no) ;;
+  *)
+    usage >&2
+    die "--container needs yes or no: $CONTAINER"
+    ;;
+esac
 
 case "$START_AT_LOGIN" in
   "" | yes | no) ;;
@@ -159,53 +179,68 @@ say "bun $(bun --version)"
 command -v python3 >/dev/null 2>&1 ||
   say "note: python3 is not installed. Collector reads every machine with it (collect.py), so its job and agent rows stay empty until it is: https://www.python.org/downloads/"
 
-cd "$src"
-say "Installing packages"
-bun install || die "bun install failed"
-say "Building"
-bun run build || die "bun run build failed"
-
-port_free() {
-  command -v python3 >/dev/null 2>&1 || return 0
-  python3 -c 'import socket, sys
-s = socket.socket()
-s.settimeout(0.2)
-sys.exit(0 if s.connect_ex(("127.0.0.1", int(sys.argv[1]))) != 0 else 1)' "$1"
-}
-if [ -n "$PORT" ]; then
-  port_free "$PORT" || die "port $PORT is already in use: pick another with --port"
-  port="$PORT"
-else
-  port=4000
-  while [ "$port" -lt 4020 ] && ! port_free "$port"; do
-    port=$((port + 1))
-  done
-  port_free "$port" || die "ports 4000 to 4020 are all in use: pick another with --port"
-fi
-
-ask_start_at_login() {
+ask_yes_no() {
+  prompt="$1"
+  target="$2"
   while :; do
-    printf 'Start Collector when you log in? [Y/n] '
+    printf '%s [Y/n] ' "$prompt"
     reply=""
     if [ "$script_on_stdin" = 0 ]; then
       IFS= read -r reply || reply=""
     fi
     if [ -t 0 ]; then :; else printf '\n'; fi
     case "$reply" in
-      "" | y | Y | yes | YES | Yes) start_at_login=yes; return ;;
-      n | N | no | NO | No) start_at_login=no; return ;;
+      "" | y | Y | yes | YES | Yes) eval "$target=yes"; return ;;
+      n | N | no | NO | No) eval "$target=no"; return ;;
       *) say "please answer y or n" ;;
     esac
   done
 }
 
+ask_container() { ask_yes_no "Run Collector in a container?" container; }
+ask_start_at_login() { ask_yes_no "Start Collector when you log in?" start_at_login; }
+
+find_kiri() {
+  if command -v kiri >/dev/null 2>&1; then
+    command -v kiri
+    return 0
+  fi
+  if [ -x "$HOME/.kiri/bin/kiri" ]; then
+    printf '%s\n' "$HOME/.kiri/bin/kiri"
+    return 0
+  fi
+  return 1
+}
+
+container_way() {
+  if [ "$container" != yes ]; then
+    printf 'folder\n'
+    return
+  fi
+  if find_kiri >/dev/null 2>&1; then
+    printf 'kiri\n'
+    return
+  fi
+  if command -v brew >/dev/null 2>&1; then
+    printf 'brew\n'
+    return
+  fi
+  printf 'missing\n'
+}
+
 show_summary() {
   say ""
   say "Summary:"
+  case "$(container_way)" in
+    kiri) say "  1. [x] Run Collector in a container: yes (Kiri)" ;;
+    brew) say "  1. [x] Run Collector in a container: yes (Kiri, installed with Homebrew)" ;;
+    missing) say "  1. [ ] Run Collector in a container: no (from the folder; Kiri is not installed: https://runkiri.com/)" ;;
+    *) say "  1. [ ] Run Collector in a container: no (from the folder)" ;;
+  esac
   if [ "$start_at_login" = yes ]; then
-    say "  1. [x] Start Collector when you log in: yes"
+    say "  2. [x] Start Collector when you log in: yes"
   else
-    say "  1. [ ] Start Collector when you log in: no"
+    say "  2. [ ] Start Collector when you log in: no"
   fi
 }
 
@@ -235,10 +270,95 @@ if (text !== null) {
     process.exit(1);
   }
 }
-cfg.start_at_login = process.argv[2];
+cfg.container = process.argv[2];
+cfg.start_at_login = process.argv[3];
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$start_at_login" || die "could not save start_at_login in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+' "$CONFIG_PATH" "$container" "$start_at_login" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
+
+if [ -n "$CONTAINER" ]; then
+  container="$CONTAINER"
+elif [ "$script_on_stdin" = 1 ]; then
+  container=yes
+else
+  ask_container
+fi
+
+if [ -n "$START_AT_LOGIN" ]; then
+  start_at_login="$START_AT_LOGIN"
+elif [ "$script_on_stdin" = 1 ]; then
+  start_at_login=yes
+else
+  ask_start_at_login
+fi
+
+if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ "$script_on_stdin" = 1 ]; then
+  show_summary
+else
+  while :; do
+    show_summary
+    printf 'Type 1 to change Run Collector in a container, 2 to change Start Collector when you log in, or press Enter to start: '
+    choice=""
+    IFS= read -r choice || choice=""
+    if [ -t 0 ]; then :; else printf '\n'; fi
+    case "$choice" in
+      "") break ;;
+      1) ask_container ;;
+      2) ask_start_at_login ;;
+      *) say "no answer is numbered $choice" ;;
+    esac
+  done
+fi
+
+save_answer
+say "Saved container: $container and start_at_login: $start_at_login in $CONFIG_PATH"
+
+mode=folder
+if [ "$container" = yes ]; then
+  case "$(container_way)" in
+    kiri) mode=kiri ;;
+    brew)
+      say "Installing Kiri with Homebrew"
+      brew install kiri || say "could not install Kiri with Homebrew"
+      if find_kiri >/dev/null 2>&1; then
+        mode=kiri
+      else
+        say "Kiri is still not installed: install it from https://runkiri.com/. Running Collector from the folder."
+        mode=folder
+      fi
+      ;;
+    missing)
+      say "Kiri is not installed: install it from https://runkiri.com/, or install Homebrew and run this again. Running Collector from the folder."
+      mode=folder
+      ;;
+  esac
+fi
+
+port_free() {
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 -c 'import socket, sys
+s = socket.socket()
+s.settimeout(0.2)
+sys.exit(0 if s.connect_ex(("127.0.0.1", int(sys.argv[1]))) != 0 else 1)' "$1"
+}
+if [ -n "$PORT" ]; then
+  port_free "$PORT" || die "port $PORT is already in use: pick another with --port"
+  port="$PORT"
+else
+  port=4000
+  while [ "$port" -lt 4020 ] && ! port_free "$port"; do
+    port=$((port + 1))
+  done
+  port_free "$port" || die "ports 4000 to 4020 are all in use: pick another with --port"
+fi
+
+cd "$src"
+if [ "$mode" = folder ]; then
+  say "Installing packages"
+  bun install || die "bun install failed"
+  say "Building"
+  bun run build || die "bun run build failed"
+fi
 
 port_answers() {
   command -v python3 >/dev/null 2>&1 || return 1
@@ -269,56 +389,46 @@ open_dashboard() {
   open "http://127.0.0.1:$port" || true
 }
 
-if [ -n "$START_AT_LOGIN" ]; then
-  start_at_login="$START_AT_LOGIN"
-elif [ "$script_on_stdin" = 1 ]; then
-  start_at_login=yes
-else
-  ask_start_at_login
-fi
-
-if [ -n "$START_AT_LOGIN" ] || [ "$script_on_stdin" = 1 ]; then
-  show_summary
-else
-  while :; do
-    show_summary
-    printf 'Type 1 to change Start Collector when you log in, or press Enter to start: '
-    choice=""
-    IFS= read -r choice || choice=""
-    if [ -t 0 ]; then :; else printf '\n'; fi
-    case "$choice" in
-      "") break ;;
-      1) ask_start_at_login ;;
-      *) say "no answer is numbered $choice" ;;
-    esac
-  done
-fi
-
-save_answer
-say "Saved start_at_login: $start_at_login in $CONFIG_PATH"
-
-login_job=0
-if [ "$start_at_login" = yes ]; then
-  if [ "$(uname -s 2>/dev/null)" = Darwin ]; then
-    bun scripts/launchd.ts --dir "$src" --port "$port" || die "could not install the login job"
-    login_job=1
-  else
-    say "note: start at login is set up on macOS only; Collector starts in this terminal."
-  fi
-fi
-
 COLLECTOR_PORT="$port"
 export COLLECTOR_PORT
+COLLECTOR_HOST_PORT="$port"
+export COLLECTOR_HOST_PORT
 
-say ""
-say "Collector is running at http://127.0.0.1:$port"
-if [ "$login_job" = 1 ]; then
+if [ "$mode" = kiri ]; then
+  kiri_bin="$(find_kiri)"
+  say "Building and starting Collector in Kiri"
+  "$kiri_bin" compose up -d --build collector || die "could not start Collector in Kiri"
+  if [ "$start_at_login" = yes ]; then
+    if [ "$(uname -s 2>/dev/null)" = Darwin ]; then
+      bun scripts/launchd.ts --dir "$src" --port "$port" --container || die "could not install the login job"
+    else
+      say "note: start at login is set up on macOS only; Collector runs in Kiri now."
+    fi
+  fi
+  say ""
+  say "Collector is running at http://127.0.0.1:$port"
   open_dashboard
 else
-  say "Press Ctrl-C to stop it."
-  bun start &
-  server_pid=$!
-  trap 'kill "$server_pid" 2>/dev/null || true' INT TERM
-  open_dashboard
-  wait "$server_pid"
+  login_job=0
+  if [ "$start_at_login" = yes ]; then
+    if [ "$(uname -s 2>/dev/null)" = Darwin ]; then
+      bun scripts/launchd.ts --dir "$src" --port "$port" || die "could not install the login job"
+      login_job=1
+    else
+      say "note: start at login is set up on macOS only; Collector starts in this terminal."
+    fi
+  fi
+
+  say ""
+  say "Collector is running at http://127.0.0.1:$port"
+  if [ "$login_job" = 1 ]; then
+    open_dashboard
+  else
+    say "Press Ctrl-C to stop it."
+    bun start &
+    server_pid=$!
+    trap 'kill "$server_pid" 2>/dev/null || true' INT TERM
+    open_dashboard
+    wait "$server_pid"
+  fi
 fi
