@@ -1,0 +1,108 @@
+@layer components {
+  .crew-art {
+    --crew-part: var(--blue);
+    --crew-stroke: var(--muted);
+    position: relative;
+    display: block;
+    width: 36px;
+    height: 36px;
+    fill: none;
+    stroke: var(--crew-stroke);
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    overflow: visible;
+  }
+  .crew-art .crew-accent {
+    fill: var(--crew-part);
+    stroke: none;
+  }
+  .crew-art .crew-gear {
+    fill: none;
+    stroke: var(--crew-part);
+  }
+  .crew-art .crew-brim,
+  .crew-art .crew-peak {
+    stroke: var(--crew-part);
+    stroke-width: 2;
+  }
+  .crew-art .crew-glasses {
+    stroke-width: 1.2;
+  }
+  .crew-art .crew-b1,
+  .crew-art .crew-b2,
+  .crew-art .crew-b3,
+  .crew-art .crew-scan {
+    fill: var(--crew-part);
+    stroke: none;
+  }
+  .crew-art .crew-page {
+    fill: none;
+    stroke: var(--crew-stroke);
+  }
+  .crew-page .crew-line {
+    stroke: var(--crew-stroke);
+    stroke-width: 1;
+  }
+  .crew-page .crew-read {
+    fill: var(--crew-part);
+    stroke: none;
+    opacity: 0.85;
+  }
+
+  .crew-figure.free {
+    border-style: dashed;
+    background: transparent;
+  }
+
+  .crew-figure.waiting {
+    border-style: dashed;
+  }
+
+  .crew-figure.paused,
+  .crew-figure.unreachable {
+    opacity: 0.45;
+  }
+
+  .crew-figure.paused .crew-art,
+  .crew-figure.unreachable .crew-art {
+    --crew-part: var(--line-2);
+    --crew-stroke: var(--line-2);
+  }
+  .crew-figure.free .crew-art {
+    --crew-part: var(--line-2);
+    --crew-stroke: var(--line-2);
+  }
+  .crew-figure.working .crew-art-builder .crew-b1 {
+    animation: crew-build-1 4s var(--ease-out) infinite;
+  }
+  .crew-figure.working .crew-art-builder .crew-b2 {
+    animation: crew-build-2 4s var(--ease-out) infinite;
+  }
+  .crew-figure.working .crew-art-builder .crew-b3 {
+    animation: crew-build-3 4s var(--ease-out) infinite;
+  }
+  .crew-figure.working .crew-scan {
+    animation: crew-scan 3.4s var(--ease-in-out) infinite;
+  }
+  .crew-figure.waiting .crew-scan {
+    animation: crew-scan 3.4s var(--ease-in-out) infinite;
+  }
+  .crew-figure.working .crew-read {
+    animation: crew-read 4.4s var(--ease-in-out) infinite;
+  }
+  .crew-figure.waiting .crew-art {
+    --crew-part: var(--line-2);
+    --crew-stroke: var(--line-2);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .crew-figure.working .crew-art-builder .crew-b1,
+    .crew-figure.working .crew-art-builder .crew-b2,
+    .crew-figure.working .crew-art-builder .crew-b3,
+    .crew-figure.working .crew-scan,
+    .crew-figure.waiting .crew-scan,
+    .crew-figure.working .crew-read {
+      animation: none;
+    }
+  }
+}

@@ -1,7 +1,11 @@
 import { clockTime } from "./clock";
+import type { ReplayMachine } from "./crew-replay";
 import { duration, schedule } from "./format";
 import { providerIcon } from "./providers";
+import type { Crew, CrewSlot, Gate, Job, JobRun, MachineRecord, ModelFallback, ModelSwitch, Running } from "./snapshot";
 import { isSession, runName, SESSION_TIME } from "./work";
+
+export type { ModelFallback, ModelSwitch } from "./snapshot";
 
 export type PositionIcon = "builder" | "reviewer" | "foreman" | "crew" | "gate" | "bot" | "term";
 export type CrewFigure = "builder" | "reviewer" | "verify" | "foreman";
@@ -57,20 +61,6 @@ const MODEL_REASONS: Record<string, string> = {
 };
 
 export const PROFILE_DEFAULT_REASON = "profile default";
-
-export interface ModelSwitch {
-  from: string;
-  to: string;
-  cause: string;
-  at?: number;
-  detail?: string;
-}
-
-export interface ModelFallback {
-  default: string;
-  log: string | null;
-  steps: ModelSwitch[];
-}
 
 const SWITCH_WORDS: Record<string, string> = {
   login: "refused the login",
@@ -148,18 +138,28 @@ export const gateItems = (gate: GateProgress): [string, string][] => {
   ]);
 };
 
-const partsOf = (p: any): GateParts | undefined => {
-  if (!p || !Number.isInteger(p.done) || !Number.isInteger(p.total)) return undefined;
-  return p.total >= 1 && p.done >= 0 && p.done <= p.total ? { done: p.done, total: p.total } : undefined;
+type GateSource = Partial<
+  Pick<Gate, "checks" | "doing" | "at" | "groups" | "also" | "parts" | "repo" | "card" | "waitingForGate">
+>;
+
+const partsOf = (p: GateSource["parts"]): GateParts | undefined => {
+  const done = p?.done;
+  const total = p?.total;
+  if (typeof done !== "number" || typeof total !== "number" || !Number.isInteger(done) || !Number.isInteger(total))
+    return undefined;
+  return total >= 1 && done >= 0 && done <= total ? { done, total } : undefined;
 };
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((c): c is string => typeof c === "string") : []);
 
-function gateOf(s: any): GateProgress | undefined {
+function gateOf(s: GateSource | undefined): GateProgress | undefined {
   if (!s) return undefined;
   const checks = strings(s.checks);
   if (!checks.length || typeof s.doing !== "string" || !s.doing) return undefined;
-  const at = Number.isInteger(s.at) ? Math.min(Math.max(s.at, 0), checks.length) : checks.indexOf(s.doing);
+  const at =
+    typeof s.at === "number" && Number.isInteger(s.at)
+      ? Math.min(Math.max(s.at, 0), checks.length)
+      : checks.indexOf(s.doing);
   const named = s.groups && typeof s.groups === "object" ? [strings(s.groups.code), strings(s.groups.features)] : [];
   const groups = named.filter((g) => g.length);
   const parts = partsOf(s.parts);
@@ -173,21 +173,26 @@ function gateOf(s: any): GateProgress | undefined {
   };
 }
 
-const batchCard = (s: any): { repo: string; number: number } | undefined =>
-  typeof s?.repo === "string" && s.repo && Number.isInteger(s?.card) ? { repo: s.repo, number: s.card } : undefined;
+const batchCard = (s: GateSource | undefined): { repo: string; number: number } | undefined => {
+  const repo = s?.repo;
+  const card = s?.card;
+  return typeof repo === "string" && repo && typeof card === "number" && Number.isInteger(card)
+    ? { repo, number: card }
+    : undefined;
+};
 
-const batchSeconds = (at: unknown, nowMs: number): number | undefined =>
+const batchSeconds = (at: number | undefined, nowMs: number): number | undefined =>
   typeof at === "number" ? Math.max(0, nowMs / 1000 - at) : undefined;
 
 function batchNow(
-  s: any,
+  s: Crew["waiting"] | undefined,
   nowMs: number,
 ): Pick<CrewRow, "now" | "card" | "elapsed" | "seconds" | "step" | "gate" | "batch"> | null {
   const gate = gateOf(s);
   const card = batchCard(s);
   if (!gate || !card) return null;
-  const word = typeof s.step === "string" && s.step ? s.step : gate.doing;
-  const seconds = batchSeconds(s.stepSince ?? s.since, nowMs);
+  const word = typeof s?.step === "string" && s.step ? s.step : gate.doing;
+  const seconds = batchSeconds(s?.stepSince ?? s?.since, nowMs);
   const elapsed = duration(seconds ?? 0);
   return {
     now: `${word} ${card.repo}#${card.number} | ${elapsed}`,
@@ -260,15 +265,15 @@ const TIPS = {
 const FOREMAN_STEPS: Record<string, keyof typeof TIPS> = { verifying: "verify", merging: "merge" };
 const WAITING_PROFILE = "waiting-crew";
 
-const cadence = (job: any) =>
+const cadence = (job: Job) =>
   /^every 60m$/i.test(job.schedule_raw || "") ? "hourly" : schedule(job.schedule_raw || job.schedule);
-const filled = (job: any) => `${job.agent ? "agent" : "script"}, ${cadence(job)}`;
+const filled = (job: Job) => `${job.agent ? "agent" : "script"}, ${cadence(job)}`;
 const clock = (when: string) => clockTime(when, { hour: "numeric", minute: "2-digit" });
-const times = (job: any): Pick<CrewRow, "last" | "next"> => ({
+const times = (job: Job | undefined): Pick<CrewRow, "last" | "next"> => ({
   ...(job?.last_run_at ? { last: clock(job.last_run_at) } : {}),
   ...(job?.next_run_at ? { next: clock(job.next_run_at) } : {}),
 });
-const lastNext = (job: any) => {
+const lastNext = (job: Job | undefined) => {
   const parts = [
     job?.last_run_at ? `last ${clock(job.last_run_at)}` : null,
     job?.next_run_at ? `next ${clock(job.next_run_at)}` : null,
@@ -277,13 +282,13 @@ const lastNext = (job: any) => {
   return job?.schedule ? `runs ${job.schedule}` : "no run yet";
 };
 
-const liveRun = (job: any): any => {
-  const run = Array.isArray(job?.runs) ? job.runs[0] : null;
+const liveRun = (job: Job): JobRun | null => {
+  const run = Array.isArray(job.runs) ? job.runs[0] : null;
   return run && !run.finished && (run.status === "running" || run.status === "claimed") ? run : null;
 };
 
-const runElapsed = (run: any, nowMs: number): string | null => {
-  const at = Date.parse(run?.at ?? "");
+const runElapsed = (run: JobRun, nowMs: number): string | null => {
+  const at = Date.parse(run.at ?? "");
   return Number.isFinite(at) ? duration(Math.max(0, (nowMs - at) / 1000)) : null;
 };
 
@@ -322,7 +327,10 @@ export const saidNote = (said: string): string => {
   );
 };
 
-function foremanSaid(foreman: any, nowMs: number): { now: string; quiet: boolean; doing?: string } | null {
+function foremanSaid(
+  foreman: Crew["foreman"] | undefined,
+  nowMs: number,
+): { now: string; quiet: boolean; doing?: string } | null {
   if (typeof foreman?.at !== "number") return null;
   const doing = typeof foreman.now === "string" && foreman.now ? foreman.now : undefined;
   if (nowMs / 1000 - foreman.at > FOREMAN_QUIET_S)
@@ -330,12 +338,12 @@ function foremanSaid(foreman: any, nowMs: number): { now: string; quiet: boolean
   return { now: foreman.doing || "working", quiet: false, ...(doing ? { doing } : {}) };
 }
 
-function ghWait(pauses: any, nowMs: number): string | null {
+function ghWait(pauses: Crew["gh"] | undefined, nowMs: number): string | null {
   const live = (Array.isArray(pauses) ? pauses : []).filter(
-    (p: any) => typeof p?.until === "number" && p.until * 1000 > nowMs,
+    (p) => typeof p?.until === "number" && p.until * 1000 > nowMs,
   );
   if (!live.length) return null;
-  const until = Math.max(...live.map((p: any) => p.until));
+  const until = Math.max(...live.map((p) => p.until));
   return `waiting on GitHub (rate limit), back at ${clock(new Date(until * 1000).toISOString())}`;
 }
 
@@ -362,7 +370,7 @@ export function tickingShort(seconds: number, since: number): string {
 const SLOT_WORDS: Record<string, string> = { build: "building", review: "reviewing", triage: "triaging" };
 
 function slotNow(
-  s: any,
+  s: CrewSlot,
   paused: boolean,
 ): Pick<CrewRow, "now" | "nowTitle" | "card" | "elapsed" | "step" | "seconds" | "gate"> {
   if (paused) return { now: "paused" };
@@ -390,9 +398,9 @@ export interface QueuedGate {
   elapsed: string;
 }
 
-export const waitingForGate = (g: any): boolean => !gateOf(g) && g?.waitingForGate === true;
+export const waitingForGate = (g: GateSource): boolean => !gateOf(g) && g?.waitingForGate === true;
 
-export const queuedGate = (machine: string, g: any): QueuedGate => {
+export const queuedGate = (machine: string, g: Gate): QueuedGate => {
   const seconds = typeof g.seconds === "number" ? Math.max(0, g.seconds) : 0;
   return {
     key: `${machine}-queued-${g.repo}-${g.card}`,
@@ -414,7 +422,7 @@ export const queuedNow = (queued: QueuedGate[]): Pick<CrewRow, "now" | "card" | 
   };
 };
 
-function gateNow(g: any): Pick<CrewRow, "now" | "card" | "elapsed" | "seconds" | "step" | "gate"> {
+function gateNow(g: Gate): Pick<CrewRow, "now" | "card" | "elapsed" | "seconds" | "step" | "gate"> {
   const gate = gateOf(g);
   const seconds = typeof g.seconds === "number" ? Math.max(0, g.seconds) : 0;
   const elapsed = duration(seconds);
@@ -429,11 +437,18 @@ function gateNow(g: any): Pick<CrewRow, "now" | "card" | "elapsed" | "seconds" |
   };
 }
 
-function machineRows(m: any, nowMs: number): CrewRow[] {
-  const down = Boolean(m.error);
-  if (!m.crew && !down) return [];
-  const jobs: any[] = m.jobs || [];
-  const launchd = (j: any) => j.scheduler === "launchd";
+type CrewLike = Pick<Crew, "paused" | "slots"> & Partial<Omit<Crew, "paused" | "slots">>;
+export type CrewMachine = MachineRecord | ReplayMachine;
+
+function machineRows(m: CrewMachine, nowMs: number): CrewRow[] {
+  const replay = "replay" in m && m.replay === true;
+  const error = "error" in m ? m.error : null;
+  const down = Boolean(error);
+  const crew: CrewLike | null | undefined = "crew" in m ? m.crew : undefined;
+  if (!crew && !down) return [];
+  const jobs: Job[] = "jobs" in m && Array.isArray(m.jobs) ? m.jobs : [];
+  const name = m.name;
+  const launchd = (j: Job) => j.scheduler === "launchd";
   const foreman = jobs.find((j) => j.name === "foreman" && (j.profile === "default" || launchd(j)));
   const waiting = jobs.find((j) => j.profile === WAITING_PROFILE || (launchd(j) && j.name === WAITING_PROFILE));
   const row = (
@@ -443,94 +458,97 @@ function machineRows(m: any, nowMs: number): CrewRow[] {
     state: CrewState,
     content: Pick<CrewRow, "now" | "nowTitle" | "card" | "elapsed" | "step" | "seconds" | "gate">,
   ): CrewRow => ({
-    key: `${m.name}-${position}`,
-    machine: m.name,
+    key: `${name}-${position}`,
+    machine: name,
     position,
     icon: POSITION_ICONS[position] ?? "bot",
     figure: FIGURES[position] ?? "builder",
     tip,
     filledBy,
     state,
-    ...(down ? { reason: String(m.error) } : {}),
+    ...(down ? { reason: String(error) } : {}),
     ...(down ? { now: "unreachable" } : content),
   });
-  const profileOf = (s: any) => (s.state === "held" && s.profile && !down ? s.profile : undefined);
-  const heldText = (s: any, field: "model" | "provider" | "modelReason") =>
-    s.state === "held" && !down && typeof s[field] === "string" && s[field] ? { [field]: s[field] as string } : {};
-  const rows = (m.crew?.slots || []).map((s: any) => {
+  const profileOf = (s: CrewSlot) => (s.state === "held" && s.profile && !down ? s.profile : undefined);
+  const heldText = (s: CrewSlot, field: "model" | "provider" | "modelReason") =>
+    s.state === "held" && !down && typeof s[field] === "string" && s[field] ? s[field] : undefined;
+  const rows = (crew?.slots || []).map((s) => {
     const position = SLOT_NAMES[s.slot] || s.slot;
-    const paused = Boolean(m.crew?.paused);
+    const paused = Boolean(crew?.paused);
     const held = s.state === "held" && !down;
-    const handedToForeman = held && s.step in FOREMAN_STEPS;
+    const foremanStep = typeof s.step === "string" && s.step in FOREMAN_STEPS ? FOREMAN_STEPS[s.step] : undefined;
+    const handedToForeman = held && foremanStep !== undefined;
     const number = SLOT_NUMBERS[position];
+    const profile = profileOf(s);
+    const model = heldText(s, "model");
+    const provider = heldText(s, "provider");
+    const modelReason = heldText(s, "modelReason");
     return {
       ...row(
         position,
-        handedToForeman ? TIPS[FOREMAN_STEPS[s.step]] : TIPS[s.role === "review" ? "review" : "build"],
+        handedToForeman ? TIPS[foremanStep] : TIPS[s.role === "review" ? "review" : "build"],
         held && s.profile ? `agent, ${s.profile}` : "agent",
         down ? "unreachable" : paused ? "paused" : !held ? "free" : handedToForeman ? "waiting" : "working",
         slotNow(s, paused),
       ),
-      key: `${m.name}-${s.slot}`,
+      key: `${name}-${s.slot}`,
       ...(number ? { number } : {}),
       ...(s.step === "verifying" && !down ? { figure: "verify" as CrewFigure } : {}),
-      ...(profileOf(s) ? { profile: profileOf(s) } : {}),
-      ...heldText(s, "model"),
-      ...heldText(s, "provider"),
-      ...heldText(s, "modelReason"),
-      ...(held && s.modelFallback && typeof s.modelFallback === "object"
-        ? { modelFallback: s.modelFallback as ModelFallback }
-        : {}),
+      ...(profile ? { profile } : {}),
+      ...(model ? { model } : {}),
+      ...(provider ? { provider } : {}),
+      ...(modelReason ? { modelReason } : {}),
+      ...(held && s.modelFallback && typeof s.modelFallback === "object" ? { modelFallback: s.modelFallback } : {}),
       ...(held && s.wait && typeof s.wait.on === "string" && typeof s.wait.until === "number"
         ? { runWait: s.wait }
         : {}),
     };
   });
-  const gh = down ? null : ghWait(m.crew?.gh, nowMs);
+  const gh = down ? null : ghWait(crew?.gh, nowMs);
   const gates =
-    down || !Array.isArray(m.crew?.gates)
+    down || !Array.isArray(crew?.gates)
       ? []
-      : m.crew.gates.filter((g: any) => g && typeof g.repo === "string" && Number.isInteger(g.card));
-  const running = gates.filter((g: any) => !waitingForGate(g));
+      : crew.gates.filter((g) => g && typeof g.repo === "string" && Number.isInteger(g.card));
+  const running = gates.filter((g) => !waitingForGate(g));
   const queued: QueuedGate[] = gates
     .filter(waitingForGate)
-    .map((g: any) => queuedGate(m.name, g))
-    .sort((a: QueuedGate, b: QueuedGate) => b.seconds - a.seconds);
-  running.forEach((g: any, i: number) => {
+    .map((g) => queuedGate(name, g))
+    .sort((a, b) => b.seconds - a.seconds);
+  running.forEach((g, i) => {
     rows.push({
       ...row("gate", TIPS.gate, "script", "working", gateNow(g)),
-      key: `${m.name}-gate-${g.repo}-${g.card}`,
+      key: `${name}-gate-${g.repo}-${g.card}`,
       ...(i === 0 && queued.length ? { queued } : {}),
     });
   });
   if (!running.length && queued.length)
     rows.push({
       ...row("gate", TIPS.queued, "script", "working", queuedNow(queued)),
-      key: `${m.name}-gate-queued`,
+      key: `${name}-gate-queued`,
       wait: true,
       queued,
     });
-  const said = down || gh ? null : foremanSaid(m.crew?.foreman, nowMs);
-  if (foreman || said || m.replay === true || (down && !m.crew))
+  const said = down || gh ? null : foremanSaid(crew?.foreman, nowMs);
+  if (foreman || said || replay || (down && !crew))
     rows.push({
       ...row(
         "foreman",
         TIPS.foreman,
         foreman && !said ? filled(foreman) : "script",
-        down ? "unreachable" : m.crew?.paused ? "paused" : "idle",
-        { now: m.replay === true ? "replay" : (gh ?? said?.now ?? lastNext(foreman)) },
+        down ? "unreachable" : crew?.paused ? "paused" : "idle",
+        { now: replay ? "replay" : (gh ?? said?.now ?? lastNext(foreman)) },
       ),
       ...(gh || said?.quiet ? { wait: true } : {}),
-      ...(said && !said.quiet && typeof m.crew?.foreman?.at === "number"
-        ? { saidAt: Math.max(0, nowMs / 1000 - (m.crew.foreman.at as number)) }
+      ...(said && !said.quiet && typeof crew?.foreman?.at === "number"
+        ? { saidAt: Math.max(0, nowMs / 1000 - crew.foreman.at) }
         : {}),
       ...(said?.doing ? { doing: said.doing } : {}),
-      ...(m.replay === true || gh || (said && !said.quiet) ? {} : times(foreman)),
+      ...(replay || gh || (said && !said.quiet) ? {} : times(foreman)),
     });
   if (waiting) {
     const run = down ? null : liveRun(waiting);
     const elapsed = run ? runElapsed(run, nowMs) : null;
-    const batch = down ? null : batchNow(m.crew?.waiting, nowMs);
+    const batch = down ? null : batchNow(crew?.waiting, nowMs);
     rows.push({
       ...row(
         "waiting crew",
@@ -551,10 +569,11 @@ const SESSION_BAND = 4;
 
 const ROLE_ORDER: Record<string, number> = { foreman: 0, builder: 1, gate: 2, reviewer: 3, crew: 4, term: 5, bot: 6 };
 
-function sessionRows(m: any): CrewRow[] {
-  return (m.running || [])
-    .filter((r: any) => isSession(r))
-    .map((r: any, i: number) => ({
+function sessionRows(m: CrewMachine): CrewRow[] {
+  const running: Running[] = "running" in m && Array.isArray(m.running) ? m.running : [];
+  return running
+    .filter((r) => isSession(r))
+    .map((r, i) => ({
       key: `${m.name}-session-${i}`,
       machine: m.name,
       position: runName(r),
@@ -572,7 +591,7 @@ function sessionRows(m: any): CrewRow[] {
     }));
 }
 
-export const crewRows = (machines: any[], nowMs = Date.now()): CrewRow[] => {
+export const crewRows = (machines: CrewMachine[], nowMs = Date.now()): CrewRow[] => {
   const rows = machines.flatMap((m) => [...machineRows(m, nowMs), ...sessionRows(m)]);
   const band = (r: CrewRow) => {
     if (r.session) return SESSION_BAND;
@@ -594,12 +613,15 @@ export interface CrewHandoff {
   previous: { repo: string; number: number } | null;
 }
 
-const handoffCard = (slot: any): { repo: string; number: number } | null =>
+const handoffCard = (slot: CrewSlot | undefined): { repo: string; number: number } | null =>
   slot?.state === "held" && typeof slot.repo === "string" && slot.repo && typeof slot.card === "number"
     ? { repo: slot.repo, number: slot.card }
     : null;
 
-const handoffSlots = (machine: any): any[] => (Array.isArray(machine?.crew?.slots) ? machine.crew.slots : []);
+const handoffSlots = (machine: CrewMachine | undefined): CrewSlot[] => {
+  const crew = machine && "crew" in machine ? machine.crew : null;
+  return crew && Array.isArray(crew.slots) ? crew.slots : [];
+};
 
 const sameCard = (a: { repo: string; number: number }, b: { repo: string; number: number }) =>
   a.repo === b.repo && a.number === b.number;
@@ -613,18 +635,21 @@ export interface CrewExit {
 
 const cardKey = (card: { repo: string; number: number }) => `${card.repo}#${card.number}`;
 
-const comparable = (machine: any) =>
-  typeof machine?.name === "string" && machine.name && !machine.error && machine.crew;
+const comparable = (machine: CrewMachine | undefined) =>
+  typeof machine?.name === "string" &&
+  Boolean(machine.name) &&
+  !("error" in machine && machine.error) &&
+  Boolean("crew" in machine && machine.crew);
 
 export function crewChanges(
-  previous: any[] | null | undefined,
-  next: any[],
+  previous: CrewMachine[] | null | undefined,
+  next: CrewMachine[],
 ): { handoffs: CrewHandoff[]; exits: CrewExit[] } {
   const handoffs: CrewHandoff[] = [];
   const exits: CrewExit[] = [];
   if (!previous?.length) return { handoffs, exits };
   const machines = Array.isArray(next) ? next : [];
-  const before = new Map<string, any>(previous.map((machine) => [machine?.name, machine]));
+  const before = new Map<string, CrewMachine>(previous.map((machine) => [machine.name, machine]));
   const present = new Set<string>();
   for (const machine of machines)
     for (const slot of handoffSlots(machine)) {
@@ -632,14 +657,14 @@ export function crewChanges(
       if (card) present.add(cardKey(card));
     }
   for (const machine of machines) {
-    const was = before.get(machine?.name);
+    const was = before.get(machine.name);
     if (!comparable(machine) || !comparable(was)) continue;
-    const previousSlots = new Map<string, any>(handoffSlots(was).map((slot) => [slot?.slot, slot]));
-    const nextSlots = new Map<string, any>(handoffSlots(machine).map((slot) => [slot?.slot, slot]));
+    const previousSlots = new Map<string, CrewSlot>(handoffSlots(was).map((slot) => [slot.slot, slot]));
+    const nextSlots = new Map<string, CrewSlot>(handoffSlots(machine).map((slot) => [slot.slot, slot]));
     for (const slot of handoffSlots(machine)) {
       const card = handoffCard(slot);
       if (!card) continue;
-      const previousCard = handoffCard(previousSlots.get(slot?.slot));
+      const previousCard = handoffCard(previousSlots.get(slot.slot));
       if (previousCard && sameCard(previousCard, card)) continue;
       handoffs.push({
         key: `${machine.name}-${slot.slot}`,
@@ -651,7 +676,7 @@ export function crewChanges(
     }
     for (const slot of handoffSlots(was)) {
       const card = handoffCard(slot);
-      if (!card || handoffCard(nextSlots.get(slot?.slot)) || present.has(cardKey(card))) continue;
+      if (!card || handoffCard(nextSlots.get(slot.slot)) || present.has(cardKey(card))) continue;
       exits.push({ key: `${machine.name}-${slot.slot}`, machine: machine.name, slot: slot.slot, card });
     }
   }

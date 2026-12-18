@@ -1,12 +1,10 @@
 import { cardStoreFailure, searchStoreCards } from "@/lib/server/card-store";
-import { guard } from "@/lib/server/guard";
 import { json } from "@/lib/server/respond";
+import { route } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
-  const refusal = guard(req);
-  if (refusal) return refusal;
+export const GET = route(async (req) => {
   const q = (new URL(req.url).searchParams.get("q") || "").trim();
   if (!q) return json({ why: "Type a word to search the cards for." }, 400);
   try {
@@ -15,4 +13,4 @@ export async function GET(req: Request) {
     const failure = cardStoreFailure(error);
     return json({ why: failure.why }, failure.code);
   }
-}
+});

@@ -1,3 +1,4 @@
+import type { Network } from "../snapshot";
 import { snapshot } from "./machines";
 
 export type Reach = "internet" | "firewalled" | "lan" | "tailnet" | "machine";
@@ -76,7 +77,7 @@ export interface MachineNetwork {
   network: NetworkRead | null;
 }
 
-export function exposedSockets(m: { network?: NetworkRead | null } | null | undefined): NetworkSocket[] {
+export function exposedSockets(m: { network?: Network | null } | null | undefined): NetworkSocket[] {
   return (m?.network?.sockets || []).filter((s) => s?.reach === "internet");
 }
 

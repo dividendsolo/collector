@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, type ReactNode } from "react";
+import type { WorkStats } from "@/lib/server/workstats";
 import { useApi, useLive } from "./data";
 import { PanelHead, SkelStat } from "./ui";
 
@@ -91,7 +92,7 @@ export function WorkPanelView({ stats, open }: WorkPanelProps) {
 }
 
 export function WorkPanel() {
-  const { data: d } = useApi("/api/work-stats");
+  const { data: d } = useApi<WorkStats>("/api/work-stats");
   const { board } = useLive();
   const open = board?.work?.loaded ? board.work.cards.length : d?.open;
   return <WorkPanelView stats={d ?? null} open={open} />;

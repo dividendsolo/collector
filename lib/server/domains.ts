@@ -192,3 +192,5 @@ export async function domains() {
 }
 
 export const lastDomains = () => cache.peek()?.list ?? [];
+
+export type Domains = Awaited<ReturnType<typeof domains>>;

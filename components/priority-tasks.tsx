@@ -12,6 +12,7 @@ import {
   type PrioritySourceRow,
   priorityRows,
 } from "@/lib/priority";
+import type { ProposalsRead } from "@/lib/server/proposals";
 import { setAck, useAcks, useAckTimes } from "./acks";
 import { useBriefs } from "./briefs";
 import { useApi, useLive } from "./data";
@@ -312,7 +313,7 @@ export function PriorityTasks() {
   const ackTimes = useAckTimes();
   const waiting = useWaiting();
   const { data: briefs } = useBriefs();
-  const { data: proposals } = useApi("/api/proposals");
+  const { data: proposals } = useApi<ProposalsRead>("/api/proposals");
   const mac = useSide() === "mac";
   const { live: w, acknowledged: done } = priorityRows({
     warnings: state?.warnings || [],

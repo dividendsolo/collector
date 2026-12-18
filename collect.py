@@ -41,7 +41,7 @@ WORK_SCRIPT = WORK.get("name") or "work script"
 WORK_STEPS = os.path.expanduser(WORK["steps"]) if WORK.get("steps") else None
 VERIFY_LABEL = CONFIG.get("verify_label")
 REPOS = os.path.expanduser(CONFIG.get("repos_dir") or "~/code")
-FOREMAN = os.path.expanduser(CONFIG.get("foreman_dir") or os.path.join(HERMES, "foreman"))
+FOREMAN = os.path.expanduser(CONFIG["foreman_dir"]) if CONFIG.get("foreman_dir") else None
 PAUSE_FILE = os.path.join(HERMES, "runs-paused")
 WAITING_STEP = os.path.join(HERMES, "waiting-crew", "step.json")
 GH_BACKOFF = os.path.join(HERMES, "state", "gh-backoff.json")
@@ -2133,6 +2133,8 @@ def host_broken(scratch=FOREMAN):
     gate step and the base SHA). A marker means this machine cannot pass that repo's base checks, so no card
     of that repo builds here. No marker, no row."""
     out = []
+    if not scratch:
+        return out
     for path in sorted(glob.glob(os.path.join(scratch, HOST_BROKEN + "*"))):
         if not os.path.isfile(path) or path.endswith(".tmp"):
             continue
@@ -2216,7 +2218,7 @@ def foreman_runs(profile, directory=FOREMAN, limit=FOREMAN_RUNS):
     (`# <date> <time> <profile> in <path>`), the file's own modification time is the end, and each row keeps the
     run's text so the page can read the agent's report and its `RESULT:` line. With them go the lines
     `foreman.log` wrote about those runs' cards, each with the tick it sits under (the next function)."""
-    if not profile:
+    if not profile or not directory:
         return {"runs": [], "lines": []}
     try:
         found = [(os.path.join(directory, n), os.path.getmtime(os.path.join(directory, n)))
@@ -2250,6 +2252,8 @@ def crew_run_files(start, end, directory=FOREMAN):
     read or parsed here; a file's modification time is the coarse filter, and `lib/crew-replay.ts` reads the name.
     The answer carries this machine's UTC offset, because the name's own date is this machine's wall clock.
     No foreman folder: nothing to replay on this machine, and the caller says so."""
+    if not directory:
+        return {"present": False, "files": []}
     try:
         names = os.listdir(directory)
     except OSError:
@@ -2309,6 +2313,8 @@ def card_runs(directory=FOREMAN, cards=CARD_RUN_CARDS):
     on it in a day, or its newest run failed, so the page needs when each card last moved and how that run ended.
     No log body is read: the name gives the repo, the card and the role, the log's first line the start, and the
     file's own time the end."""
+    if not directory:
+        return {"runs": [], "lines": []}
     try:
         found = sorted(((os.path.getmtime(os.path.join(directory, n)), n) for n in os.listdir(directory)), reverse=True)
     except OSError:
@@ -2346,6 +2352,8 @@ def stuck_reviews(scratch=FOREMAN):
     """The cards the foreman released from a stale `agent-reviewing` claim that still wait in code-review, each
     with the time of that first release, from `stuck-reviews.json` in its scratch dir. No file, or a file that
     does not parse, is no rows."""
+    if not scratch:
+        return []
     try:
         rows = json.loads(read_text(os.path.join(scratch, STUCK_REVIEWS), 200_000) or "[]")
     except ValueError:
@@ -2693,7 +2701,7 @@ def crew_read(running, steps=(), scratch=FOREMAN, pause_file=PAUSE_FILE, gh_file
     done holds no slot while its verify gate runs; the gate is its own `gates` row, from `gate-running/` and
     `gate-queue/` with the gate's step file. `waiting` carries the waiting crew's own step file while its run is
     live. No foreman folder, no crew: null."""
-    if not os.path.isdir(scratch):
+    if not scratch or not os.path.isdir(scratch):
         return None
     now = int(time.time())
     stints = slot_stints(scratch)

@@ -1,0 +1,115 @@
+@layer components {
+  .brief-body {
+    padding: 6px 16px 20px;
+    max-width: 940px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .brief-body h1,
+  .brief-body h2,
+  .brief-body h3 {
+    font-weight: 500;
+    margin: 18px 0 6px;
+  }
+  .brief-body h1 {
+    font-size: 20px;
+  }
+  .brief-body h2 {
+    font-size: 16px;
+  }
+  .brief-body h3 {
+    font-size: 16px;
+    color: var(--muted);
+  }
+  .brief-body p,
+  .brief-body li {
+    margin: 6px 0;
+  }
+  .brief-body ul,
+  .brief-body ol {
+    padding-left: 22px;
+  }
+  .brief-body a {
+    color: var(--blue-2);
+  }
+  .brief-body .tick-n {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .brief-body .tick-body {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    transition: opacity var(--duration-glide) var(--ease-out);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .brief-body .tick-body {
+      transition: none;
+    }
+  }
+  .brief-body code {
+    font-family: var(--mono);
+    font-size: 16px;
+    background: var(--panel-2);
+    padding: 1px 4px;
+    border-radius: 4px;
+  }
+  .brief-body pre {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 10px 12px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .brief-body pre code {
+    background: none;
+    padding: 0;
+  }
+  .brief-body hr {
+    border: 0;
+    border-top: 1px solid var(--line);
+    margin: 16px 0;
+  }
+  .brief-body th,
+  .brief-body td {
+    white-space: normal;
+  }
+  .brief-body th {
+    white-space: nowrap;
+  }
+
+  .brief-body ol.ticks {
+    list-style: none;
+    padding-left: 0;
+    margin: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .brief-body ol.ticks > li {
+    display: grid;
+    grid-template-columns: 20px auto 1fr;
+    gap: 10px;
+    margin: 0;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .brief-body .tick {
+    width: 20px;
+    height: 20px;
+    margin: 3px 0 0;
+    accent-color: var(--blue);
+    cursor: pointer;
+  }
+
+  .brief-body li.done .tick-body {
+    opacity: 0.45;
+    text-decoration: line-through;
+  }
+
+  .brief-body a.btn {
+    margin: 6px 0;
+    height: 34px;
+    font-size: 16px;
+  }
+}

@@ -1,0 +1,31 @@
+@layer components {
+  @media (max-width: 700px) {
+    table.pool tr > :is(th, td):is(:nth-child(3), :nth-child(4), :nth-child(5), :nth-child(7)) {
+      display: none;
+    }
+  }
+  .role-text {
+    padding: 14px 16px;
+    color: var(--muted);
+    max-width: 820px;
+  }
+
+  table.fit td.role {
+    max-width: 420px;
+    color: var(--muted);
+  }
+
+  table.runs td.card {
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  table.runs td.what {
+    white-space: normal;
+    width: 45%;
+  }
+  table.runs td.result {
+    max-width: 280px;
+    white-space: normal;
+  }
+}

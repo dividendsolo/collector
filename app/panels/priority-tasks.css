@@ -1,0 +1,153 @@
+@layer components {
+  .chain {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px 10px;
+    white-space: nowrap;
+  }
+  .chain-arrow {
+    flex: none;
+    color: var(--faint);
+  }
+  .chain-link {
+    flex: none;
+  }
+  .chain-link {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .card-jump {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .acked-rule {
+    margin: 8px 0 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    view-transition-name: var(--view-acked-rule);
+  }
+
+  .alert .kind-col {
+    flex: 1 1 0;
+    min-width: 12px;
+  }
+
+  .card-jump.card-tip {
+    cursor: pointer;
+    border-bottom: 0;
+  }
+
+  .alert:has(.row-link) .act {
+    position: relative;
+    z-index: 1;
+  }
+
+  .alert .aside {
+    margin-left: auto;
+    font: 500 12px / 20px var(--mono);
+    color: var(--faint);
+    white-space: nowrap;
+  }
+
+  .alert .act {
+    margin-left: auto;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-top: -4px;
+  }
+
+  .alert .act .why {
+    color: var(--red);
+  }
+
+  @media (max-width: 600px) {
+    .alert .act,
+    .alert .since {
+      margin-top: 0;
+      margin-left: 44px;
+      min-width: 0;
+      text-align: left;
+    }
+  }
+
+  .alert .aside ~ .since,
+  .alert .act ~ .since {
+    margin-left: 0;
+  }
+
+  @media (max-width: 600px) {
+    .alert .act ~ .since {
+      margin-left: auto;
+    }
+    .alert > :not(.act) + .since {
+      flex: 1 0 100%;
+      margin-left: 0;
+      text-align: right;
+    }
+  }
+
+  .alert.acked {
+    color: var(--faint);
+  }
+
+  .alert.acked .note {
+    display: block;
+  }
+
+  .empty .empty-next {
+    margin-left: auto;
+    color: var(--blue-2);
+  }
+
+  .empty .empty-next:active {
+    text-decoration: underline;
+  }
+
+  .alert:has(+ .acked-rule) {
+    border-bottom: 0;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .empty .empty-next:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .alert > .row-tip,
+  .alert > .chain {
+    flex: none;
+  }
+
+  #attention .alerts {
+    --top-row: 41px;
+    --top-head: 37px;
+    height: calc(var(--top-head) + var(--top-row) * 10);
+    overflow-y: auto;
+    scroll-timeline: --crew-scroll block;
+  }
+
+  #attention .alerts {
+    grid-auto-rows: max-content;
+  }
+
+  .alert > span:not(.n):not(.aside):not(.act):not(.since),
+  .alert > a {
+    flex: 0 1 72ch;
+    max-width: 72ch;
+  }
+
+  @media (max-width: 600px) {
+    .alert > span:not(.n):not(.aside):not(.act):not(.since),
+    .alert > a {
+      flex: 1 1 calc(100% - 60px);
+      max-width: none;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+}

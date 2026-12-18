@@ -82,7 +82,12 @@ const fields = {
 export const proposalId = z.string().min(1).max(100);
 export const leadId = z.string().trim().min(1).max(100);
 
-export const addProposalSchema = z.object({ ...fields, lead_id: leadId.nullable().default(null) });
+export const addProposalSchema = z.object({
+  ...fields,
+  id: proposalId.optional(),
+  created_at: z.number().int().min(0, "created_at is epoch ms").optional(),
+  lead_id: leadId.nullable().default(null),
+});
 export const editProposalSchema = z.object({
   id: proposalId,
   ...fields,

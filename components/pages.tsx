@@ -20,6 +20,10 @@ import {
 import { type Decision, decisionEdit } from "@/lib/proposal-decision";
 import { LETTER_MAX, letterFor, senderName } from "@/lib/proposal-letter";
 import { PROPOSAL_STATUSES, type Proposal, type ProposalStatus, proposalRowId } from "@/lib/proposals";
+import type { Domains } from "@/lib/server/domains";
+import type { ProposalsRead } from "@/lib/server/proposals";
+import type { Vendors } from "@/lib/server/vendors";
+import type { WorkStats } from "@/lib/server/workstats";
 import { statusPill } from "@/lib/status-colors";
 import { vendorOrder } from "@/lib/vendors";
 import { AiPanels } from "./ai";
@@ -39,12 +43,12 @@ function DaysCell({ days, warnAt, failAt }: { days: number | null; warnAt: numbe
 }
 
 export function DomainsPage() {
-  const { data: d } = useApi("/api/domains");
+  const { data: d } = useApi<Domains>("/api/domains");
   const list: any[] = d ? [...d.domains].sort((a, b) => (a.days ?? 1e9) - (b.days ?? 1e9)) : [];
-  const cf = d?.cloudflare || {};
+  const cf = d?.cloudflare;
   const needs = list.some((x) => x.registered && x.renew_source === "Cloudflare");
-  const showKeys = d && needs && !(cf.present && !cf.error);
-  const [cls, word] = cf.error ? ["failed", "Refused"] : cf.present ? ["ok", "Added"] : ["warning", "Missing"];
+  const showKeys = d && needs && !(cf?.present && !cf?.error);
+  const [cls, word] = cf?.error ? ["failed", "Refused"] : cf?.present ? ["ok", "Added"] : ["warning", "Missing"];
   return (
     <div className="page">
       <section className="panel">
@@ -130,7 +134,7 @@ export function DomainsPage() {
           <div className="panel-head">
             <Icon name="globe" />
             <h2>Cloudflare key for auto-renew</h2>
-            <span className="sub mono">{cf.key || "CLOUDFLARE_REGISTRAR_TOKEN"}</span>
+            <span className="sub mono">{cf?.key || "CLOUDFLARE_REGISTRAR_TOKEN"}</span>
             <div className="tools">
               <span className={`pill ${cls}`}>
                 <span className="dot" />
@@ -138,7 +142,7 @@ export function DomainsPage() {
               </span>
             </div>
           </div>
-          {cf.error ? <div className="err">{cf.error}</div> : null}
+          {cf?.error ? <div className="err">{cf?.error}</div> : null}
           <ol className="steps">
             <li>
               Open{" "}
@@ -164,9 +168,9 @@ export function DomainsPage() {
               Click <b>Continue to summary</b>, then <b>Create Token</b>, and copy the token.
             </li>
             <li>
-              Open <code>{d.env_path || ".env"}</code>, paste the token after{" "}
-              <code>{cf.key || "CLOUDFLARE_REGISTRAR_TOKEN"}=</code> on its own line, and save. Collector reads the file
-              at once.
+              Open <code>{d?.env_path || ".env"}</code>, paste the token after{" "}
+              <code>{cf?.key || "CLOUDFLARE_REGISTRAR_TOKEN"}=</code> on its own line, and save. Collector reads the
+              file at once.
             </li>
           </ol>
         </section>
@@ -183,7 +187,7 @@ const VENDOR_PILL: Record<string, [string, string]> = {
 };
 
 export const useVendors = () => {
-  const { data } = useApi("/api/vendors");
+  const { data } = useApi<Vendors>("/api/vendors");
   return data ? (vendorOrder(data.vendors) as any[]) : null;
 };
 
@@ -608,7 +612,7 @@ const LEVEL: Record<string, number> = {
 };
 
 function HeatMap() {
-  const { data: d } = useApi("/api/work-stats");
+  const { data: d } = useApi<WorkStats>("/api/work-stats");
   const c = d?.contributions;
   if (d && !c) return null;
   const months: string[] = c
@@ -660,7 +664,8 @@ const WeekCells = ({ w, pad }: { w: any[]; pad: number }) => (
 export function WorkPage() {
   const { board } = useLive();
   const d = board?.work;
-  const rank = (t: any) => prio(t.priority) * 100 + d.lanes.indexOf(t.lane);
+  const lanes = d?.lanes ?? [];
+  const rank = (t: any) => prio(t.priority) * 100 + lanes.indexOf(t.lane);
   const all: any[] = d?.loaded
     ? [...d.cards].sort((a, b) => rank(a) - rank(b) || (a.created || "").localeCompare(b.created || ""))
     : [];
@@ -989,7 +994,7 @@ export function ProposalForm({
 }
 
 export function ProposalsPage() {
-  const { data, mutate } = useApi("/api/proposals");
+  const { data, mutate } = useApi<ProposalsRead>("/api/proposals");
   const [form, setForm] = useState<Draft | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);

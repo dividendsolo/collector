@@ -1,0 +1,261 @@
+@layer components {
+  .flow-canvas {
+    --xy-background-color-default: transparent;
+    --xy-background-pattern-dots-color-default: var(--line-2);
+    --xy-node-color-default: var(--text);
+    --xy-node-border-default: 1px solid var(--line-2);
+    --xy-node-background-color-default: var(--panel);
+    --xy-node-boxshadow-hover-default: none;
+    --xy-node-boxshadow-selected-default: none;
+    --xy-handle-background-color-default: transparent;
+    --xy-handle-border-color-default: transparent;
+    --xy-attribution-background-color-default: transparent;
+    height: clamp(540px, 130vh, 1240px);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--bg);
+    overflow: hidden;
+  }
+  .flow-canvas .react-flow__handle {
+    opacity: 0;
+    width: 2px;
+    height: 2px;
+    min-width: 0;
+    min-height: 0;
+    border: 0;
+  }
+  .flow-box {
+    --flow-tone: var(--faint);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 168px;
+    height: 54px;
+    border: 1px solid var(--line-2);
+    border-radius: 10px;
+    background: var(--panel-2);
+    color: var(--text);
+    font: 500 11.5px / 1.3 var(--sans);
+    letter-spacing: 0.01em;
+    text-align: center;
+    box-shadow: var(--shadow-raise);
+    transition:
+      opacity var(--duration-hover) ease,
+      border-color var(--duration-hover) ease,
+      box-shadow var(--duration-hover) ease;
+  }
+  .flow-box .flow-label {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .flow-box.dim {
+    opacity: 0.3;
+  }
+  .flow-tip {
+    --tip-bg: transparent;
+    width: 320px;
+    padding: 10px 12px;
+    border: 1px solid var(--line-2);
+    border-radius: 10px;
+    background: linear-gradient(var(--tip-bg), var(--tip-bg)), var(--panel);
+    color: var(--text);
+    font: 400 16px / 1.45 var(--sans);
+    text-align: left;
+    box-shadow: var(--shadow-float);
+    pointer-events: none;
+    animation: flow-tip-in var(--duration-tip) var(--ease-out);
+  }
+  .flow-tip[data-side="top"] {
+    transform-origin: bottom center;
+  }
+  .flow-tip[data-side="bottom"] {
+    transform-origin: top center;
+  }
+  .flow-tip.tone-go {
+    --tip-bg: var(--green-bg);
+    border-color: var(--green-line);
+  }
+  .flow-tip.tone-wait {
+    --tip-bg: var(--amber-bg);
+    border-color: var(--amber-line);
+  }
+  .flow-tip.tone-work {
+    --tip-bg: var(--blue-bg);
+    border-color: var(--blue-line);
+  }
+  .flow-tip.tone-park {
+    --tip-bg: var(--panel-2);
+  }
+  .flow-canvas[data-warm] .flow-tip {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .flow-tip {
+      animation-name: flow-tip-fade;
+    }
+  }
+  .flow-box.flow-start {
+    width: 16px;
+    height: 16px;
+    border: 0;
+    background: transparent;
+    animation: none;
+  }
+  .flow-dot {
+    display: block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--text);
+  }
+  .flow-edge .flow-line {
+    fill: none;
+    stroke: var(--flow-tone);
+    stroke-width: 1.2;
+    opacity: 0.45;
+    transition: opacity var(--duration-hover) ease;
+  }
+  .flow-pulse {
+    opacity: 0.9;
+  }
+  .flow-box .flow-visits {
+    position: absolute;
+    top: 3px;
+    right: 6px;
+    font: 500 10px var(--mono);
+    color: var(--faint);
+  }
+  .flow-box .flow-count {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    font: 600 11px var(--mono);
+    color: var(--text);
+    transform-origin: top right;
+  }
+  .flow-scroll.narrow {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border-radius: 12px;
+  }
+
+  .flow-box.tone-go {
+    --flow-tone: var(--green);
+    border-color: var(--green-line);
+    background: var(--green-bg);
+  }
+
+  .flow-box.tone-wait {
+    --flow-tone: var(--amber);
+    border-color: var(--amber-line);
+    background: var(--amber-bg);
+  }
+
+  .flow-box.tone-work {
+    --flow-tone: var(--blue);
+    border-color: var(--blue-line);
+    background: var(--blue-bg);
+  }
+
+  .flow-box.tone-park {
+    --flow-tone: var(--faint);
+    border-color: var(--line-2);
+    background: var(--panel-2);
+  }
+
+  .flow-box.live,
+  .flow-box.now {
+    border-color: var(--flow-tone);
+    box-shadow:
+      0 0 0 1px var(--flow-tone),
+      0 0 14px oklch(0.76 0.15 var(--hue) / 0.18);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .flow-box:hover {
+      border-color: var(--flow-tone);
+    }
+  }
+
+  .flow-edge.main .flow-line {
+    stroke-width: 1.6;
+    opacity: 0.75;
+  }
+
+  .flow-edge.dim .flow-line {
+    opacity: 0.1;
+  }
+
+  .flow-edge.main .flow-pulse {
+    opacity: 1;
+    filter: drop-shadow(0 0 5px var(--flow-tone));
+  }
+
+  .flow-edge.dim .flow-pulse {
+    opacity: 0;
+  }
+
+  .flow-box.live .flow-count {
+    animation: flow-count-in var(--duration-fade) var(--ease-out);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .flow-box.live .flow-count {
+      animation: none;
+    }
+  }
+
+  .flow-edge.trail .flow-line {
+    stroke-width: 2.2;
+    opacity: 1;
+  }
+
+  .flow-edge.trail .flow-pulse {
+    opacity: 1;
+    filter: drop-shadow(0 0 5px var(--flow-tone));
+  }
+
+  .health.statuses li {
+    flex-wrap: wrap;
+  }
+  .health.statuses li > div:first-child {
+    flex: 1 1 260px;
+  }
+  .health.statuses .right {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+
+@media (pointer: coarse) {
+  .flow-canvas .react-flow,
+  .flow-canvas .react-flow__pane,
+  .flow-canvas .react-flow__node {
+    touch-action: pan-x pan-y;
+  }
+  .flow-canvas .react-flow__pane {
+    cursor: default;
+  }
+}
+
+.flow-canvas .react-flow__attribution {
+  background: transparent;
+}
+
+.flow-canvas .react-flow__attribution a {
+  color: var(--muted);
+}
+
+.flow-scroll.narrow .flow-canvas,
+.flow-scroll.narrow .react-flow,
+.flow-scroll.narrow .react-flow__pane,
+.flow-scroll.narrow .react-flow__node {
+  touch-action: pan-x pan-y;
+}
+
+.flow-scroll.narrow .react-flow__pane {
+  cursor: default;
+}

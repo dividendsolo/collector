@@ -1,0 +1,66 @@
+@layer components {
+  #card-tip .tip-title {
+    display: block;
+  }
+  #card-tip .tip-repo {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+    color: var(--text);
+  }
+  #card-tip .tip-repo-name {
+    color: var(--text);
+    font-weight: 500;
+  }
+  #card-tip .tip-title-text {
+    display: block;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #card-tip .tip-facts {
+    display: grid;
+    gap: 4px;
+    margin-top: 4px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line-2);
+    font-size: 14px;
+  }
+  #card-tip .tip-items {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0 0 0 18px;
+    font-size: 14px;
+  }
+  #card-tip .tip-items li {
+    display: grid;
+    gap: 2px;
+  }
+  #card-tip .tip-item-title {
+    color: var(--text);
+    font-weight: 500;
+  }
+  #card-tip .tip-item-detail {
+    color: var(--muted);
+  }
+  #card-tip .tip-label {
+    color: var(--faint);
+  }
+  #card-tip .tip-value {
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  #card-tip.tone-red .tip-facts,
+  #card-tip.tone-amber .tip-facts,
+  #card-tip.tone-green .tip-facts,
+  #card-tip.tone-blue .tip-facts {
+    border-top-color: color-mix(in oklch, var(--text) 18%, transparent);
+  }
+
+  #card-tip .tip-title .repo-mark {
+    display: inline-block;
+    vertical-align: -3px;
+  }
+}

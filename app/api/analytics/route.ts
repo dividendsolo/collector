@@ -1,7 +1,5 @@
 import { analytics, pickWindow } from "@/lib/server/analytics";
-import { guard } from "@/lib/server/guard";
-import { json } from "@/lib/server/respond";
+import { route } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
-export const GET = async (req: Request) =>
-  guard(req) ?? json(await analytics(pickWindow(new URL(req.url).searchParams.get("days"))));
+export const GET = route(async (req) => analytics(pickWindow(new URL(req.url).searchParams.get("days"))));

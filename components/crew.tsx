@@ -20,6 +20,7 @@ import {
 import { cardKey, kindClass } from "@/lib/kinds";
 import { providerMark } from "@/lib/provider-mark";
 import { shortRepo } from "@/lib/repo-icon";
+import { isRead } from "@/lib/snapshot";
 import { runWait } from "@/lib/work";
 import { useLive } from "./data";
 import { useKinds } from "./kinds-context";
@@ -334,7 +335,7 @@ export function CrewPanel() {
       return next;
     });
   const crewModel = typeof state?.crew_model === "string" ? state.crew_model : undefined;
-  const noCrew = Boolean(state) && !(state.machines || []).some((m: any) => m.crew);
+  const noCrew = state ? !(state.machines || []).some((m) => isRead(m) && m.crew) : false;
   return (
     <section className="panel" id="crew">
       <PanelHead icon="bot" title="Crew">

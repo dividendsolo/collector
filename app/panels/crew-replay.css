@@ -1,0 +1,9 @@
+@layer components {
+  .crew-replay label {
+    max-width: 220px;
+  }
+  .crew-replay-note {
+    margin: 0;
+    align-self: center;
+  }
+}

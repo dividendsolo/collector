@@ -1,0 +1,36 @@
+@layer components {
+  .credit-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-top: auto;
+    display: flex;
+    justify-content: center;
+    padding: 7px 16px;
+    padding-bottom: calc(7px + var(--inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .credit-bar a {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .credit-bar-short {
+    display: none;
+  }
+  @media (max-width: 600px) {
+    .credit-bar-long {
+      display: none;
+    }
+  }
+  @media (max-width: 600px) {
+    .credit-bar-short {
+      display: inline;
+    }
+  }
+}

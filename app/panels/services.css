@@ -1,0 +1,170 @@
+@layer components {
+  .health.cols li.head button:active {
+    color: var(--text);
+  }
+
+  .health .sub a:not(.roast):active {
+    color: var(--text);
+  }
+
+  .health .sub a.roast:active {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .health .sub a.roast {
+    white-space: nowrap;
+  }
+
+  .health .col-roast.sub {
+    font-family: var(--mono);
+  }
+
+  .health .col-roast .roast-day {
+    color: var(--faint);
+  }
+
+  .health .col-roast .roast-after {
+    white-space: nowrap;
+    margin-left: 6px;
+    font-size: 12px;
+  }
+
+  .health .col-roast .roast-after .arrow {
+    color: var(--faint);
+  }
+
+  .health .sub .host {
+    white-space: nowrap;
+  }
+
+  .health.cols li.head {
+    padding-top: 7px;
+    padding-bottom: 7px;
+    font-size: 12px;
+    color: var(--faint);
+    background: var(--panel-2);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  .health.cols li.head button {
+    all: unset;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    color: inherit;
+    border-radius: 4px;
+    transition: color var(--duration-tip) var(--ease-out);
+  }
+
+  .health.cols li.head button.on {
+    color: var(--text);
+  }
+
+  .health.cols li.head button:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .health.cols li.head .dir {
+    display: inline-block;
+    min-width: 0.6em;
+  }
+
+  .health.cols .col-name {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .health.cols .col-name .sub {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .health.cols .col-name .sub a {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .health.cols .col-host,
+  .health.cols .col-roast,
+  .health.cols .col-ms,
+  .health.cols .col-state {
+    white-space: nowrap;
+  }
+
+  .health.cols .col-ms {
+    justify-self: end;
+  }
+
+  .health.cols .faint {
+    color: var(--line-2);
+  }
+
+  .health.scroll {
+    overflow-y: auto;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .health .ms {
+    font: 12px var(--mono);
+    color: var(--faint);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .health.cols li.head button:hover {
+      color: var(--text);
+    }
+    .health .sub a:not(.roast):hover {
+      color: var(--text);
+    }
+    .health .sub a.roast:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+
+  .health .col-roast a.bad {
+    color: var(--red);
+  }
+
+  .health .col-roast a.warn {
+    color: var(--amber);
+  }
+
+  .health .col-roast a.good {
+    color: var(--green);
+  }
+
+  .health .col-roast .roast-after .bad {
+    color: var(--red);
+  }
+
+  .health .col-roast .roast-after .warn {
+    color: var(--amber);
+  }
+
+  .health .col-roast .roast-after .good {
+    color: var(--green);
+  }
+
+  .health.cols li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 110px 150px 72px 92px;
+    align-items: center;
+    column-gap: 16px;
+  }
+
+  .health.cols li.plain,
+  .health.cols li.skel-row {
+    display: block;
+  }
+}

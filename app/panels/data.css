@@ -1,0 +1,6 @@
+@layer components {
+  body.fade-out {
+    opacity: 0;
+    transition: opacity var(--duration-hover) var(--ease-out);
+  }
+}

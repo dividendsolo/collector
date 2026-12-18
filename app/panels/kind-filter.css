@@ -1,0 +1,57 @@
+@layer components {
+  .kind-swatch {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin-right: 2px;
+    background: color-mix(in oklch, var(--kind) 45%, transparent);
+    border: 1px solid var(--kind);
+    border-radius: 3px;
+  }
+
+  .kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .kinds button {
+    display: inline-flex;
+    gap: 4px;
+    white-space: nowrap;
+    align-items: center;
+    height: 26px;
+    padding: 0 8px;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    cursor: pointer;
+    transition:
+      color var(--duration-hover) var(--ease-out),
+      background-color var(--duration-hover) var(--ease-out),
+      transform 120ms var(--ease-out);
+  }
+  .kinds button:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+  .kinds button:active {
+    transform: scale(0.96);
+  }
+  .kinds button[aria-pressed="true"] {
+    color: var(--text);
+    border-color: var(--kind);
+  }
+  .kinds button:focus-visible {
+    outline: none;
+    box-shadow: var(--glow);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .kinds button:active {
+      transform: none;
+    }
+  }
+}

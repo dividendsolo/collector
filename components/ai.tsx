@@ -3,6 +3,7 @@
 import { Fragment, useState } from "react";
 import { resetText } from "@/lib/format";
 import { addQuestion, emptyNote, removalQuestion, removalRefusal } from "@/lib/providers";
+import type { Ai } from "@/lib/server/ai";
 import { useApi, useLive } from "./data";
 import { useSide } from "./side";
 import { BlurText, BlurToggle, Icon, PanelHead, SkelPlans, SkelRows } from "./ui";
@@ -22,7 +23,7 @@ const aiRank = (slug: string) => {
 };
 export const byAiOrder = (a: any, b: any) => aiRank(a.provider) - aiRank(b.provider);
 
-export const useAi = () => useApi("/api/ai");
+export const useAi = () => useApi<Ai>("/api/ai");
 
 const Provider = ({ a }: { a: any }) =>
   a.link ? (

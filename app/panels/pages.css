@@ -1,0 +1,222 @@
+@layer components {
+  .check-badge {
+    font: inherit;
+    font-size: 12px;
+    min-height: 24px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    background: var(--panel-2);
+    color: var(--muted);
+    cursor: pointer;
+    transition: background var(--duration-hover) var(--ease-out);
+  }
+  .check-badge[data-tone="ok"] {
+    color: var(--green);
+    background: var(--green-bg);
+    border-color: var(--green-line);
+  }
+  .check-badge[data-tone="flag"] {
+    color: var(--amber);
+    background: var(--amber-bg);
+    border-color: var(--amber-line);
+  }
+  .check-badge[data-tone="missing"] {
+    border-style: dashed;
+  }
+  .check-badge:active {
+    background: var(--hover);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .check-badge:hover {
+      background: var(--hover);
+    }
+  }
+  tr.checks-row {
+    transition: opacity var(--duration-glide) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  tr.checks-row td {
+    background: var(--panel-2);
+    padding: 0;
+  }
+
+  .panel-head .more {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  .panel-head .more:active {
+    color: var(--text);
+  }
+
+  .panel-head .tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .fields textarea.tall {
+    height: 240px;
+    line-height: 1.5;
+  }
+
+  td.notes .clamp {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: 360px;
+  }
+
+  table.proposals td.actions .btn + .btn {
+    margin-left: 8px;
+  }
+
+  .wrap.proposals {
+    container-type: inline-size;
+  }
+
+  .panel-head .tools {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .alert .since.stuck {
+    color: var(--red);
+  }
+
+  .panel-head:has(.kinds) {
+    flex-wrap: wrap;
+  }
+
+  .panel-head:has(.kinds) .tools {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 6px;
+  }
+
+  .pill.signed {
+    color: var(--green);
+    background: var(--green-bg);
+    border-color: var(--green-line);
+  }
+
+  .pill.signed .dot {
+    background: var(--green);
+  }
+
+  .heat {
+    padding: 14px 16px 16px;
+  }
+
+  .heat .months,
+  .heat .grid {
+    display: grid;
+    grid-template-columns: repeat(var(--weeks), 1fr);
+    gap: 3px;
+  }
+
+  .heat .months {
+    margin-bottom: 6px;
+    font-size: 11px;
+    color: var(--faint);
+  }
+
+  .heat .months span {
+    white-space: nowrap;
+    overflow: visible;
+    width: 0;
+  }
+
+  .heat .grid {
+    grid-auto-flow: column;
+    grid-template-rows: repeat(7, auto);
+  }
+
+  .heat .grid i {
+    aspect-ratio: 1;
+    border-radius: 3px;
+    background: var(--panel-2);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+
+  .heat .grid i[data-l="1"] {
+    background: color-mix(in oklch, var(--blue) 25%, transparent);
+  }
+
+  .heat .grid i[data-l="2"] {
+    background: color-mix(in oklch, var(--blue) 50%, transparent);
+  }
+
+  .heat .grid i[data-l="3"] {
+    background: color-mix(in oklch, var(--blue) 75%, transparent);
+  }
+
+  .heat .grid i[data-l="4"] {
+    background: var(--blue);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .panel-head .more:hover {
+      color: var(--text);
+    }
+  }
+
+  @media (max-width: 700px) {
+    table.subs tr > :is(th, td):is(:nth-child(2), :nth-child(6)) {
+      display: none;
+    }
+
+    table.subs :is(th, td) {
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+  }
+
+  td.notes {
+    white-space: normal;
+  }
+
+  table.proposals td.name {
+    white-space: normal;
+    min-width: 12ch;
+  }
+  table.proposals td.name .sub {
+    display: block;
+  }
+
+  td.checks {
+    white-space: nowrap;
+  }
+
+  tr.total td {
+    font-weight: 600;
+    border-bottom: 0;
+    background: var(--panel-2);
+  }
+
+  #proposal-form {
+    transform-origin: top center;
+    transition:
+      opacity var(--duration-glide) var(--ease-out),
+      transform var(--duration-glide) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #proposal-form {
+      @starting-style {
+        transform: none;
+      }
+    }
+  }
+}

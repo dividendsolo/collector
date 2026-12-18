@@ -3,6 +3,7 @@
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { clockDateTime, clockTimeZone } from "@/lib/clock";
 import { ago, duration, historyless, lastResult, STATUS_RANK, schedule, status } from "@/lib/format";
+import { isRead } from "@/lib/snapshot";
 import { useAcks } from "./acks";
 import { useLive } from "./data";
 import { PanelHead, SkelRows } from "./ui";
@@ -189,7 +190,7 @@ export function JobPage({ machine, id }: { machine: string; id: string }) {
   const { state } = useLive();
   const acks = useAcks();
   const zones = useZones();
-  const m = state?.machines.find((x: any) => x.name === machine);
+  const m = (state?.machines || []).filter(isRead).find((x) => x.name === machine);
   const j = (m?.jobs || []).find((x: any) => x.id === id);
   const setup = useRef<HTMLDListElement>(null);
   useLayoutEffect(() => {
@@ -211,10 +212,10 @@ export function JobPage({ machine, id }: { machine: string; id: string }) {
   const n = (x: unknown) => (x ?? "—") as React.ReactNode;
   const s = j ? status(j, acks) : "";
   const chars = j ? (j.agent ? j.prompt_chars : j.script_chars) : 0;
-  const target = j?.deliver || "local";
+  const target = typeof j?.deliver === "string" && j.deliver ? j.deliver : "local";
   const emails = j ? /email-brief|resend/i.test(`${j.prompt || ""}\n${j.script_body || ""}`) : false;
   const sendsTo = emails && target === "local" ? "email" : emails ? `${target} and email` : target;
-  const prof = (m?.profiles || []).find((p: any) => p.name === j?.profile);
+  const prof = (m?.profiles || []).find((p) => p.name === j?.profile);
   const model = j?.model || prof?.model;
   const runs: any[] = j?.runs || [];
   const dryRuns: any[] = j?.dry_runs || [];

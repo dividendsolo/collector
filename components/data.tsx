@@ -2,11 +2,17 @@
 
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import useSWR from "swr";
-import type { StoreBarIn } from "@/lib/toasts";
+import type { view as boardView } from "@/lib/server/board";
+import type { state as readState } from "@/lib/server/state";
 import { downText, markUpdating, updating } from "@/lib/updating";
 import { KindsContext } from "./kinds-context";
 
 const NO_KINDS: Record<string, string> = {};
+
+export type LiveState = Awaited<ReturnType<typeof readState>>;
+
+type BoardView = ReturnType<typeof boardView>;
+export type LiveBoard = Pick<BoardView, "tickets" | "work" | "kinds"> & { store: BoardView["store"] };
 
 export const fetcher = async (url: string) => {
   const r = await fetch(url, { cache: "no-store" });
@@ -15,17 +21,17 @@ export const fetcher = async (url: string) => {
   throw new Error(typeof body?.why === "string" && body.why ? body.why : `HTTP ${r.status}`);
 };
 
-export function useApi<T = any>(url: string | null, every = 60_000) {
+export function useApi<T = unknown>(url: string | null, every = 60_000) {
   return useSWR<T>(url, fetcher, { refreshInterval: every, revalidateOnFocus: false, dedupingInterval: 2_000 });
 }
 
 export interface Live {
-  state: any | null;
+  state: LiveState | null;
   at: number | null;
   down: string | null;
   liveClass: string;
   tick: () => void;
-  board: { tickets: any; work: any; kinds: Record<string, string>; store: StoreBarIn | null } | null;
+  board: LiveBoard | null;
 }
 
 const LiveContext = createContext<Live | null>(null);
@@ -38,7 +44,7 @@ export function softReload() {
 }
 
 export function LiveProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<any | null>(null);
+  const [state, setState] = useState<LiveState | null>(null);
   const [at, setAt] = useState<number | null>(null);
   const [down, setDown] = useState<string | null>(null);
   const [liveClass, setLiveClass] = useState("live");

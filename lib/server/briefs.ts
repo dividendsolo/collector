@@ -12,6 +12,7 @@ import {
   keyOf,
   walkSkill,
 } from "../briefs";
+import { isRead } from "../snapshot";
 import { BriefsStoreError, briefsSnapshot, importBriefMarks, setBriefItemMark, setBriefMark } from "./briefs-store";
 import { config, machinesOf } from "./config";
 import { collect, snapshot } from "./machines";
@@ -82,7 +83,7 @@ export async function briefsView(): Promise<BriefsView> {
   const problems: string[] = why ? [why] : [];
   for (const machine of snap.machines || []) {
     if (machine.error) problems.push(`${machine.name} could not be read: ${machine.error}`);
-    for (const file of machine.briefs || []) {
+    for (const file of isRead(machine) ? machine.briefs : []) {
       const key = keyOf({ machine: machine.name, file: file.file });
       rows.push({
         machine: machine.name,

@@ -6,6 +6,7 @@ import { clockTime } from "@/lib/clock";
 import { failingJobs } from "@/lib/format";
 import type { Side } from "@/lib/phone";
 import { acked, briefsRow, p0Rows, triageRow } from "@/lib/priority";
+import { isRead } from "@/lib/snapshot";
 import { internetPortCount, securityFix } from "@/lib/toasts";
 import { vendorHit } from "@/lib/vendors";
 import { useAcks } from "./acks";
@@ -19,6 +20,7 @@ import { CrewPage } from "./crew-page";
 import { CronPage, JobPage } from "./cron";
 import { Dashboard, useWaiting } from "./dashboard";
 import { LiveProvider, useLive } from "./data";
+import { Edition } from "./edition";
 import { FlowPage } from "./flow";
 import { HistoryPage, historyPage, historyTitle } from "./history";
 import { InboxPage, useInbox } from "./inbox";
@@ -425,10 +427,7 @@ function Sidebar({ lit }: { lit: string }) {
   return (
     <aside className="sidebar">
       <nav className="rail" aria-label="Pages">
-        <a className="home" href="#/">
-          <Icon name="logo" />
-          <span className="label">Collector</span>
-        </a>
+        <Edition />
         {NAV.map((n) => (
           <RailItem key={n.page} item={n} tag={n.tag ? tags[n.tag] : undefined} lit={lit} />
         ))}
@@ -445,8 +444,9 @@ export function Crumb({ r }: { r: Route }) {
 
 function JobCrumb({ job }: { job: readonly [string, string] }) {
   const { state } = useLive();
-  const j = state?.machines.find((m: any) => m.name === job[0])?.jobs?.find((x: any) => x.id === job[1]);
-  return crumbLine("Cron Jobs", j ? j.name : job[1]);
+  const m = (state?.machines || []).filter(isRead).find((x) => x.name === job[0]);
+  const j = m?.jobs?.find((x) => x.id === job[1]);
+  return crumbLine("Cron Jobs", j?.name || job[1]);
 }
 
 function ProjectCrumb({ repo }: { repo: string }) {

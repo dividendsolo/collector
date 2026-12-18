@@ -1,0 +1,56 @@
+@layer components {
+  .blur-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: transform var(--duration-press) var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .blur-toggle:hover {
+      color: var(--text);
+      background: var(--hover);
+    }
+  }
+  .blur-toggle[aria-pressed="true"] {
+    color: var(--blue-2);
+    border-color: var(--blue-line);
+    background: var(--blue-bg);
+  }
+
+  body.blur-money .money {
+    filter: blur(7px);
+    user-select: none;
+  }
+
+  .panel-head h2 + .blur-toggle {
+    margin-left: auto;
+  }
+
+  .skel.w1 {
+    width: 120px;
+  }
+
+  .skel.w3 {
+    width: 64px;
+  }
+
+  .panel-head .fetched + .blur-toggle {
+    margin-left: 0;
+  }
+  @media (max-width: 480px) {
+    .panel-head .fetched + .blur-toggle {
+      margin-left: auto;
+    }
+  }
+
+  .money {
+    transition: filter var(--duration-hover) ease;
+  }
+}

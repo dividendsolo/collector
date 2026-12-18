@@ -1,0 +1,114 @@
+{
+  "recorded": "2026-12-01",
+  "machine": "workmac",
+  "runs": [
+    {
+      "file": "build-situation-1277-20261130-112427.log",
+      "started": 1796055867,
+      "ended": 1796057004,
+      "text": "# 2026-11-30 11:24:27 situation-builder in /Users/user/code/situation/.worktrees/build-1277\nThose three notices are the exit of the processes I started for the build and the local page-roast/proof runs. All are stopped, the worktree is clean, and nothing changed after the commit.\n\nThe one error in the last notice is the `/desk` 500 on the local instance: `x_wire_state.usage_posts` does not exist in the stale local `situation_qa` database (not migrated since #1229). It is unrelated to this card and is already named as such in the PR body and the card comment.\n\nRESULT: ready\n\nsession_id: 20261130_112432_43dc07\n"
+    },
+    {
+      "file": "build-situation-1277-20261130-134231.log",
+      "started": 1796064151,
+      "ended": 1796064693,
+      "text": "# 2026-11-30 13:42:31 situation-builder in /Users/user/code/situation/.worktrees/build-1277\nBoth notifications are stale: `bun install` already finished before I ran the tests (and the dev server it fed was killed after the page-block extraction). Nothing is running and nothing changed.\n\n- No process listening on 3468 or 3105, no `next dev`, no chromium.\n- Worktree `build-1277` clean; branch `agent/1277` still at `26774a8e`.\n\nRESULT: ready\n\nsession_id: 20261130_134235_31bb64\n"
+    },
+    {
+      "file": "build-beacon-562-20261201-130346.log",
+      "started": 1796148226,
+      "ended": 1796148810,
+      "text": "# 2026-12-01 13:03:46 beacon-builder in /Users/user/code/beacon/.worktrees/build-562\nCard beacon#562 is built and committed on `agent/562` (8c96087, 2 files): `components/share-site.tsx` now starts its shared `ICON_BUTTON` class with the repo's `pressable` token and drops the `transition-colors` that token replaces, so the X anchor presses like the copy button beside it.\n\nEvidence: `components/share-site.test.tsx` fails on main's component (no press token, still `transition-colors`) and passes with the change; `vitest related` 11 files / 83 tests pass; typecheck, lint (biome + `no-comments` + `token-lint`) and `bun run build` pass. Press measured in Chrome headless against the build's own CSS with `:active` forced: this branch computes scale 0.97, translate 0px 1px, brightness(0.95); main computes none; under reduced motion the movement drops and the dim stays.\n\naftermath-sweep, review-animations (approve, no findings) and the scoped security audit (0 confirmed) are done and written in the PR body at /Users/user/.hermes/foreman/pr-body-beacon-562.md. Worktrees build-542 and build-558 were removed (both cards closed); build-548 and build-552 were left in place. Nothing pushed, no PR, no card move.\n\nRESULT: ready\n\nsession_id: 20261201_130350_c0bc58\n"
+    },
+    {
+      "file": "build-northwind-484-014702.log",
+      "started": 1794293222,
+      "ended": 1794300424,
+      "text": "# 2026-11-10 01:47:02 northwind-builder in /Users/user/code/northwind/.worktrees/build-484\n  \u27f3 compacting context\u2026\n  \u27f3 compacting context\u2026\n\nsession_id: 20261110_014706_037004\n"
+    },
+    {
+      "file": "review-docket-35-003950.log",
+      "started": 1794721192,
+      "ended": 1794721192,
+      "text": "# 2026-11-15 00:39:52 docket-reviewer in /Users/user/code/docket/.worktrees/review-35\n"
+    }
+  ],
+  "lines": [
+    {
+      "at": 1794293195,
+      "text": "build northwind#484 (default model) log /Users/user/.hermes/foreman/build-northwind-484-014702.log"
+    },
+    {
+      "at": 1794300395,
+      "text": "build northwind#484: slow build (2 h 0 min), labelled slow-build"
+    },
+    {
+      "at": 1794300395,
+      "text": "split northwind#484 log /Users/user/.hermes/foreman/split-northwind-484-034716.log"
+    },
+    {
+      "at": 1794300515,
+      "text": "build northwind#484 done: over 2 hours; work on agent/484-wip, card split"
+    },
+    {
+      "at": 1794721162,
+      "text": "review docket#35 PR https://github.com/example-org/docket/pull/51 log /Users/user/.hermes/foreman/review-docket-35-003950.log"
+    },
+    {
+      "at": 1796052233,
+      "text": "build situation#1277: claim refused (status set situation#1277 agent-in-progress --expect ready-for-agent -> 2: situation#1277 is not in ready-for-agent; not moved); trying the next card"
+    },
+    {
+      "at": 1796055833,
+      "text": "build situation#1277 (default model) log /Users/user/.hermes/foreman/build-situation-1277-20261130-112427.log"
+    },
+    {
+      "at": 1796057573,
+      "text": "build situation#1277 done: gate FAILED (1/3), card now ready-for-agent"
+    },
+    {
+      "at": 1796057633,
+      "text": "build situation#1277 (default model) log /Users/user/.hermes/foreman/build-situation-1277-20261130-115410.log"
+    },
+    {
+      "at": 1796058533,
+      "text": "build situation#1277 done: gate FAILED (2/3), card now ready-for-agent"
+    },
+    {
+      "at": 1796064116,
+      "text": "build situation#1277 (default model) log /Users/user/.hermes/foreman/build-situation-1277-20261130-134231.log"
+    },
+    {
+      "at": 1796065313,
+      "text": "build situation#1277: PR https://github.com/example-org/situation/pull/1280"
+    },
+    {
+      "at": 1796065313,
+      "text": "build situation#1277 done: exit 0, gate passed, card now code-review"
+    },
+    {
+      "at": 1796065373,
+      "text": "review situation#1277 PR https://github.com/example-org/situation/pull/1280 log /Users/user/.hermes/foreman/review-situation-1277-20261130-140319.log"
+    },
+    {
+      "at": 1796065493,
+      "text": "review situation#1277 done: exit 0, card now ready-to-merge"
+    },
+    {
+      "at": 1796065553,
+      "text": "merge situation#1277: PR https://github.com/example-org/situation/pull/1280 merged, card closed"
+    },
+    {
+      "at": 1796148193,
+      "text": "build beacon#562 (default model) log /Users/user/.hermes/foreman/build-beacon-562-20261201-130346.log"
+    },
+    {
+      "at": 1796149075,
+      "text": "build beacon#562: PR https://github.com/example-org/beacon/pull/647"
+    },
+    {
+      "at": 1796149075,
+      "text": "build beacon#562 done: exit 0, gate passed, card now code-review"
+    }
+  ]
+}

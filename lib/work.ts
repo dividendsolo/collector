@@ -5,7 +5,7 @@ import { AGENT_STACK_STATUSES } from "./statuses";
 
 export interface WorkRun {
   type: string;
-  name?: string;
+  name?: string | null;
   model?: string;
   provider?: string;
   kind: string;
@@ -198,7 +198,9 @@ const deckOf = ({ group, card }: WorkRow, working: Set<string>) =>
         .map((a) => a.ref)
     : [];
 
-export function crewCards(machines: { crew?: { slots?: { state?: string; repo?: string; card?: number }[] } }[]) {
+export function crewCards(
+  machines: { crew?: { slots?: { state?: string; repo?: string; card?: number }[] } | null }[],
+) {
   return new Set(
     machines.flatMap((m) =>
       (m.crew?.slots ?? [])

@@ -1,7 +1,5 @@
-import { guard } from "@/lib/server/guard";
-import { json } from "@/lib/server/respond";
+import { route } from "@/lib/server/route";
 import { weekStats } from "@/lib/server/week";
 
 export const dynamic = "force-dynamic";
-
-export const GET = async (req: Request) => guard(req) ?? json(await weekStats());
+export const GET = route(async () => weekStats());

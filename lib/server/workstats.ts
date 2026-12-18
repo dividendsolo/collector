@@ -168,3 +168,5 @@ export async function workStats() {
   const s = await cache.get();
   return { ...s, open: workView().cards.length };
 }
+
+export type WorkStats = Awaited<ReturnType<typeof workStats>>;

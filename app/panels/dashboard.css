@@ -1,0 +1,8 @@
+@layer components {
+  @media (min-width: 900px) {
+    .pair.fit-first > .panel:last-child {
+      contain: size;
+      min-height: 100%;
+    }
+  }
+}

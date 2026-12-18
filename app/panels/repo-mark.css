@@ -1,0 +1,51 @@
+@layer components {
+  .repo-card {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .repo-name {
+    color: var(--text-2);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .repo-github {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  .repo-card .repo-mark {
+    display: inline-block;
+    margin-right: 8px;
+    vertical-align: -3px;
+  }
+
+  .repo-mark.initial {
+    display: inline-block;
+    overflow: hidden;
+    text-align: center;
+    background: var(--panel-2);
+    border: 1px solid var(--line-2);
+    color: var(--muted);
+    font: 600 9px / 14px var(--sans);
+  }
+
+  .sub .card-tip .repo-mark {
+    display: inline-block;
+    margin-right: 6px;
+    vertical-align: -3px;
+  }
+
+  .repo-mark {
+    flex: none;
+    display: inline-block;
+    vertical-align: middle;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    object-fit: contain;
+  }
+}

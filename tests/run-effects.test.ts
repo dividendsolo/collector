@@ -1,0 +1,256 @@
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const ROOT = process.cwd();
+
+interface Effects {
+  cards: { repo: string | null; card: number | null; action: string }[];
+  emails: { subject: string; to: string }[];
+  commits: { action: string; what: string }[];
+  files: string[];
+}
+
+interface Run {
+  at: string;
+  finished: string | null;
+  status: string;
+  effects?: Effects;
+}
+
+interface Read {
+  effects: Record<string, Effects>;
+  runs: Record<string, Run[]>;
+}
+
+const call = (name: string, args: Record<string, unknown>) => ({
+  id: `call_${name}`,
+  type: "function",
+  function: { name, arguments: JSON.stringify(args) },
+});
+
+const START = new Date(2026, 11, 1, 10, 0, 0);
+const started = START.toISOString();
+
+const read = (caseSpec: unknown): Read =>
+  JSON.parse(
+    execFileSync("python3", [path.join(ROOT, "tests", "run-effects.driver.py")], {
+      cwd: ROOT,
+      input: JSON.stringify(caseSpec),
+      encoding: "utf8",
+    }),
+  ) as Read;
+
+const caseSpec = {
+  sessions: [
+    {
+      id: "cron_job1_20261201_100000",
+      cwd: "/work/repo",
+      started_at: START.getTime() / 1000,
+      tool_calls: [
+        call("terminal", { command: "status set example-project#584 ready-for-agent" }),
+        call("terminal", { command: "inbox-send --source builder --to owner 'The brief is ready'" }),
+        call("terminal", { command: "git commit -m 'Show a finished run its effects'" }),
+        call("write_file", { path: "/work/outside/note.md", content: "outside" }),
+        call("patch", { path: "/work/repo/src/inside.ts", old_string: "a", new_string: "b" }),
+      ],
+    },
+    {
+      id: "cron_job1_20261101_090000",
+      cwd: "/work/empty",
+      started_at: new Date(2026, 10, 1, 9, 0, 0).getTime() / 1000,
+      tool_calls: [],
+    },
+  ],
+  executions: [
+    {
+      job_id: "job1",
+      claimed_at: started,
+      started_at: started,
+      finished_at: new Date(START.getTime() + 60_000).toISOString(),
+      status: "completed",
+    },
+    {
+      job_id: "job2",
+      claimed_at: started,
+      started_at: started,
+      finished_at: new Date(START.getTime() + 60_000).toISOString(),
+      status: "completed",
+    },
+  ],
+};
+
+const readAll = read(caseSpec);
+
+describe("collect.py's run effects, read from a session's tool calls", () => {
+  it("finds the card status change, the email and the commit, and the file outside the workspace", () => {
+    const effects = readAll.effects.cron_job1_20261201_100000;
+    expect(effects.cards).toEqual([{ repo: "example-project", card: 584, action: "set" }]);
+    expect(effects.emails).toEqual([{ subject: "The brief is ready", to: "owner" }]);
+    expect(effects.commits).toEqual([{ action: "commit", what: "Show a finished run its effects" }]);
+    expect(effects.files).toEqual(["/work/outside/note.md"]);
+  });
+
+  it("gives four empty lists for a session with no tool calls", () => {
+    expect(readAll.effects.cron_job1_20261101_090000).toEqual({ cards: [], emails: [], commits: [], files: [] });
+  });
+
+  it("attaches the effects to the matching finished run in recent_runs", () => {
+    const run = readAll.runs.job1[0];
+    expect(run.effects).toEqual({
+      cards: [{ repo: "example-project", card: 584, action: "set" }],
+      emails: [{ subject: "The brief is ready", to: "owner" }],
+      commits: [{ action: "commit", what: "Show a finished run its effects" }],
+      files: ["/work/outside/note.md"],
+    });
+  });
+
+  it("leaves a run with no matching session without effects, so old runs do not break", () => {
+    expect(readAll.runs.job2[0]).not.toHaveProperty("effects");
+  });
+
+  it("leaves out writes under the run's own profile home when the session has no cwd", () => {
+    const out = read({
+      sessions: [
+        {
+          id: "cron_job4_20261201_100000",
+          cwd: "",
+          started_at: START.getTime() / 1000,
+          tool_calls: [
+            call("write_file", { path: "<home>/cache/scratch/count.py", content: "probe" }),
+            call("patch", { path: "<home>/cache/scratch/st.py", old_string: "a", new_string: "b" }),
+            call("write_file", { path: "<home>/profiles/other/notes.md", content: "another profile" }),
+            call("write_file", { path: "/work/outside/report.md", content: "outside" }),
+          ],
+        },
+      ],
+    }).effects.cron_job4_20261201_100000;
+    expect(out.files).toHaveLength(2);
+    expect(out.files[0]).toMatch(/\/profiles\/other\/notes\.md$/);
+    expect(out.files[1]).toBe("/work/outside/report.md");
+  });
+
+  it("matches a current local-<hash> cron session by its run's window, not another job's later session", () => {
+    const at = (s: number) => new Date(START.getTime() + s * 1000);
+    const out = read({
+      prompts: { jobA: "Check the example board", jobB: "Write the example digest" },
+      sessions: [
+        {
+          id: "local-aaaa",
+          cwd: "/work/a",
+          started_at: at(1).getTime() / 1000,
+          prompt: "[scheduled cron job]\n\nCheck the example board",
+          tool_calls: [call("terminal", { command: "status close example-project#7" })],
+        },
+        {
+          id: "local-bbbb",
+          cwd: "/work/b",
+          started_at: at(120).getTime() / 1000,
+          prompt: "[scheduled cron job]\n\nWrite the example digest",
+          tool_calls: [call("terminal", { command: "git commit -m 'Digest'" })],
+        },
+      ],
+      executions: [
+        { job_id: "jobA", started_at: at(0).toISOString(), finished_at: at(60).toISOString() },
+        { job_id: "jobB", started_at: at(119).toISOString(), finished_at: at(180).toISOString() },
+      ],
+    });
+    expect(out.runs.jobA[0].effects).toEqual({
+      cards: [{ repo: "example-project", card: 7, action: "close" }],
+      emails: [],
+      commits: [],
+      files: [],
+    });
+    expect(out.runs.jobB[0].effects?.commits).toEqual([{ action: "commit", what: "Digest" }]);
+  });
+
+  it("picks the session whose first user message holds the job's prompt when two start in one window", () => {
+    const at = (s: number) => new Date(START.getTime() + s * 1000);
+    const spec = (prompts: Record<string, string>) => ({
+      prompts,
+      sessions: [
+        {
+          id: "local-script",
+          cwd: "/work/s",
+          started_at: at(1).getTime() / 1000,
+          prompt: "",
+          tool_calls: [call("terminal", { command: "git push origin main" })],
+        },
+        {
+          id: "local-agent",
+          cwd: "/work/a",
+          started_at: at(2).getTime() / 1000,
+          prompt: "[scheduled cron job]\n\nCheck the example board",
+          tool_calls: [call("terminal", { command: "status set example-project#9 ready-for-agent" })],
+        },
+      ],
+      executions: [
+        { job_id: "jobA", started_at: at(0).toISOString(), finished_at: at(60).toISOString() },
+        { job_id: "jobS", started_at: at(0).toISOString(), finished_at: at(5).toISOString() },
+      ],
+    });
+    const out = read(spec({ jobA: "Check the example board" }));
+    expect(out.runs.jobA[0].effects?.cards).toEqual([{ repo: "example-project", card: 9, action: "set" }]);
+    expect(out.runs.jobS[0]).not.toHaveProperty("effects");
+    const unsure = read(spec({ jobA: "" }));
+    expect(unsure.runs.jobA[0]).not.toHaveProperty("effects");
+  });
+
+  it("counts a write under the user's home as outside when the session's cwd is that home", () => {
+    const out = read({
+      sessions: [
+        {
+          id: "local-home",
+          cwd: "<user>",
+          started_at: START.getTime() / 1000,
+          tool_calls: [
+            call("write_file", { path: "<user>/code/x/report.md", content: "report" }),
+            call("write_file", { path: "<home>/cache/scratch/probe.py", content: "probe" }),
+          ],
+        },
+      ],
+    }).effects["local-home"];
+    expect(out.files).toEqual(["<user>/code/x/report.md"]);
+  });
+
+  it("does not count / as the run's workspace either", () => {
+    const out = read({
+      sessions: [
+        {
+          id: "local-root",
+          cwd: "/",
+          started_at: START.getTime() / 1000,
+          tool_calls: [call("write_file", { path: "/work/outside/report.md", content: "report" })],
+        },
+      ],
+    }).effects["local-root"];
+    expect(out.files).toEqual(["/work/outside/report.md"]);
+  });
+
+  it("reads a gh issue comment, a push, a PR and a Resend payload too", () => {
+    const out = read({
+      sessions: [
+        {
+          id: "cron_job3_20261201_100000",
+          cwd: "/work/repo",
+          started_at: START.getTime() / 1000,
+          tool_calls: [
+            call("terminal", { command: "gh issue comment 42 -R example/project --body 'done'" }),
+            call("terminal", { command: "git push origin agent/584" }),
+            call("terminal", { command: "gh pr create --title 'Show run effects' --body x" }),
+            call("terminal", {
+              command:
+                'curl -X POST https://api.resend.com/emails -d \'{"to":"owner@example.org","subject":"Run done"}\'',
+            }),
+          ],
+        },
+      ],
+    }).effects.cron_job3_20261201_100000;
+    expect(out.cards).toEqual([{ repo: "example/project", card: 42, action: "comment" }]);
+    expect(out.commits).toEqual([
+      { action: "push", what: "origin agent/584" },
+      { action: "pr", what: "Show run effects" },
+    ]);
+    expect(out.emails).toEqual([{ subject: "Run done", to: "owner@example.org" }]);
+  });
+});

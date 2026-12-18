@@ -63,6 +63,8 @@ const run = async () => {
     }
     const notes = briefNotes(row.client);
     await addProposal({
+      id: row.id,
+      created_at: row.created_at,
       client: row.client,
       title: row.title,
       amount: row.amount,

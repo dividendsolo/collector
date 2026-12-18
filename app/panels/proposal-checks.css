@@ -1,0 +1,29 @@
+@layer components {
+  .checks-body {
+    position: sticky;
+    left: 0;
+    box-sizing: border-box;
+    width: 100cqi;
+    padding: 10px 16px 12px;
+    white-space: normal;
+  }
+  .check-list,
+  .check-ask ul {
+    display: grid;
+    gap: 3px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 12px;
+  }
+  .check[data-state="flagged"] {
+    color: var(--amber);
+  }
+  .check[data-state="missing"] {
+    color: var(--faint);
+  }
+  .check-ask {
+    margin-top: 8px;
+    font-size: 12px;
+  }
+}
