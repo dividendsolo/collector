@@ -303,6 +303,7 @@ describe("collect.py's crew reading (collector#231)", () => {
     expect(read()).toEqual({
       paused: false,
       gh: [],
+      waiting_profile: null,
       slots: [
         { slot: "build-1", role: "build", state: "free" },
         { slot: "build-2", role: "build", state: "free" },
