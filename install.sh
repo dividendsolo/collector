@@ -221,24 +221,26 @@ ask_yes_no() {
 ask_container() { ask_yes_no "Run Collector in a container?" container; }
 ask_start_at_login() { ask_yes_no "Start Collector when you log in?" start_at_login; }
 
+github_answers() { gh --version >/dev/null 2>&1; }
+
 github_login() { gh api user --jq .login 2>/dev/null || true; }
 
 github_signed_in() { [ -n "$(github_login)" ]; }
 
 ask_github() {
-  if ! command -v gh >/dev/null 2>&1; then
-    say "Collector reads cards, pull requests, merges, CI and deploys from GitHub with the gh command, and gh is not installed: https://cli.github.com/"
+  if ! github_answers; then
+    say "Collector reads cards, pull requests, merges, CI and deploys from GitHub with the gh command, and gh is not installed: install it from https://cli.github.com/, run gh auth login, then run this install again."
     github=no
     return
   fi
   say "Collector reads cards, pull requests, merges, CI and deploys from GitHub with the gh command, and warns when its Actions minutes run out."
   if ! github_signed_in; then
     say "gh is not signed in."
-    if [ "$script_on_stdin" = 1 ]; then
-      say "  Run gh auth login, then run this install again."
-    else
+    if [ -t 0 ]; then
       say "  Starting gh auth login"
       gh auth login >/dev/null 2>&1 || say "  gh auth login did not finish."
+    else
+      say "  Run gh auth login, then run this install again."
     fi
   fi
   if github_signed_in; then
@@ -358,7 +360,7 @@ fi
 if [ -n "$GITHUB" ]; then
   github="$GITHUB"
 elif [ "$script_on_stdin" = 1 ]; then
-  if command -v gh >/dev/null 2>&1 && github_signed_in; then
+  if github_answers && github_signed_in; then
     github=yes
   else
     github=no

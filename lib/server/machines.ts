@@ -2,8 +2,8 @@ import { type GithubRefusal, recentRefusal, refusalKind, retryAfterSeconds } fro
 import type { MachineRead, MachineRecord } from "../snapshot";
 import { swr } from "./cache";
 import { type Config, config, type Machine, type Watch } from "./config";
-import { hostSsh, overSsh, shellQuote } from "./host";
 import { githubOff } from "./gh";
+import { hostSsh, overSsh, shellQuote } from "./host";
 import { type JogUsage, jogUsage } from "./jog";
 import { withHostNames } from "./names";
 import { COLLECT } from "./paths";

@@ -120,8 +120,7 @@ function frameWorld(
   const kiriLog = path.join(logs, "kiri.txt");
   const brewLog = path.join(logs, "brew.txt");
   const ghLog = path.join(logs, "gh.txt");
-  const ghSignedIn = path.join(dir, "gh-signed-in");
-  if ((tools.gh ?? "missing") === "signed-in") fs.writeFileSync(ghSignedIn, "on");
+  const ghMode = tools.gh ?? "missing";
   const config = path.join(dir, "config.json");
   if (existing !== undefined) fs.writeFileSync(config, existing);
   const script = (name: string, body: string) => {
@@ -172,23 +171,24 @@ ${installKiri}exit 0
 `,
     );
   }
-  if ((tools.gh ?? "missing") !== "missing") {
-    script(
-      "gh",
-      `printf '%s\\n' "$*" >> ${ghLog}
-if [ "$1" = "api" ] && [ "$2" = "user" ]; then
-  [ -f ${ghSignedIn} ] || exit 1
-  printf '%s\\n' ${tools.login ?? "octo-user"}
+  script(
+    "gh",
+    `printf '%s\\n' "$*" >> ${ghLog}
+if [ ${ghMode === "missing" ? 1 : 0} = 1 ]; then
+  exit 1
+fi
+if [ "$1" = "--version" ]; then
+  printf 'gh version 2.0.0\\n'
   exit 0
 fi
-if [ "$1" = "auth" ] && [ "$2" = "login" ]; then
-  printf 'on\\n' > ${ghSignedIn}
+if [ "$1" = "api" ] && [ "$2" = "user" ]; then
+  [ ${ghMode === "signed-in" ? 1 : 0} = 1 ] || exit 1
+  printf '%s\\n' ${tools.login ?? "octo-user"}
   exit 0
 fi
 exit 1
 `,
-    );
-  }
+  );
   const r = spawnSync("/bin/sh", [path.join(ROOT, "install.sh"), ...args], {
     cwd: ROOT,
     encoding: "utf8",
@@ -439,21 +439,20 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
     });
     expect(w.code).toBe(0);
     expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no" });
-    expect(w.stdout).toContain("GitHub stays off: no cards, pull requests, merges, CI, deploys or Actions minutes warning");
+    expect(w.stdout).toContain(
+      "GitHub stays off: no cards, pull requests, merges, CI, deploys or Actions minutes warning",
+    );
     expect(w.stdout).toContain("[ ] Use GitHub: no");
     expect(w.stdout).not.toContain("Use the GitHub account");
   });
 
-  it("with gh signed out: runs gh auth login, then asks to use the account it signed in", () => {
-    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "y\n", undefined, {
-      gh: "signed-out",
-      login: "octo-user",
-    });
+  it("with gh signed out: says gh is not signed in, offers gh auth login, and turns GitHub off", () => {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "", undefined, { gh: "signed-out" });
     expect(w.code).toBe(0);
-    expect(w.gh).toContain("auth login");
     expect(w.stdout).toContain("gh is not signed in");
-    expect(w.stdout).toContain("Use the GitHub account gh is signed in to, octo-user? [Y/n]");
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "yes" });
+    expect(w.stdout).toContain("Run gh auth login, then run this install again.");
+    expect(w.gh).not.toContain("auth login");
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no" });
   });
 
   it("with gh not installed: says where gh comes from, names what stays empty, and saves no", () => {
@@ -461,9 +460,11 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
     expect(w.code).toBe(0);
     expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no" });
     expect(w.stdout).toContain("https://cli.github.com/");
-    expect(w.stdout).toContain("GitHub stays off: no cards, pull requests, merges, CI, deploys or Actions minutes warning");
+    expect(w.stdout).toContain(
+      "GitHub stays off: no cards, pull requests, merges, CI, deploys or Actions minutes warning",
+    );
     expect(w.stdout).not.toContain("Use the GitHub account");
-    expect(w.gh).toBe("");
+    expect(w.gh.trim()).toBe("--version");
   });
 
   it("lets the summary tick change the GitHub answer, then saves it", () => {
