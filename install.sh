@@ -15,6 +15,10 @@ HERMES=""
 CREW=""
 SCHEDULED=""
 MACHINES=""
+AI_USAGE=""
+ai_answered=0
+ai_ticked=""
+ai_readable="anthropic nous minimax kimi-coding xai-oauth"
 ssh_hosts=""
 ssh_hosts_count=0
 machines_saved=""
@@ -73,6 +77,9 @@ usage() {
     "  --machines <hosts>" \
     "                    answer \"Do you have a VPS, a server or another computer you want Collector to watch?\"" \
     "                    with no prompt: the hosts to watch, separated by commas, or none" \
+    "  --ai-usage <providers>" \
+    "                    answer \"Show usage from your AI providers?\" with no prompt: anthropic, kimi-coding," \
+    "                    minimax, nous or xai-oauth, separated by commas, or none" \
     "  --no-install-bun  fail instead of installing bun when it is missing" \
     "  -h, --help        this text" \
     "" \
@@ -189,6 +196,12 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --machines=*) MACHINES="${1#*=}" ;;
+    --ai-usage)
+      [ $# -ge 2 ] || die "--ai-usage needs provider names, or none"
+      AI_USAGE="$2"
+      shift
+      ;;
+    --ai-usage=*) AI_USAGE="${1#*=}" ;;
     --no-install-bun) INSTALL_BUN=0 ;;
     -h | --help | help)
       usage
@@ -264,6 +277,18 @@ case "$MACHINES" in
   -*)
     usage >&2
     die "--machines needs host names, and a host name cannot start with -: $MACHINES"
+    ;;
+esac
+
+case "$AI_USAGE" in
+  "" | none) ;;
+  *[!a-z0-9.,_-]*)
+    usage >&2
+    die "--ai-usage needs provider names separated by commas, or none: $AI_USAGE"
+    ;;
+  -*)
+    usage >&2
+    die "--ai-usage needs provider names, and a provider name cannot start with -: $AI_USAGE"
     ;;
 esac
 
@@ -738,6 +763,174 @@ choose_hosts() {
   read_hosts "$reply"
 }
 
+in_words() {
+  case " $2 " in
+    *" $1 "*) return 0 ;;
+  esac
+  return 1
+}
+
+without_word() {
+  kept=""
+  for word in $2; do
+    if [ "$word" != "$1" ]; then kept="$kept $word"; fi
+  done
+  printf '%s' "$kept"
+}
+
+ai_name() {
+  case "$1" in
+    anthropic) printf 'Claude subscription' ;;
+    kimi-coding) printf 'Kimi' ;;
+    minimax) printf 'MiniMax' ;;
+    nous) printf 'Nous' ;;
+    xai-oauth) printf 'Grok' ;;
+  esac
+}
+
+ai_reads() {
+  case "$1" in
+    anthropic)
+      printf 'the Claude Code login in the macOS Keychain, through a copy it refreshes, to show the 5-hour and weekly usage'
+      ;;
+    kimi-coding) printf 'the Kimi coding plan with KIMI_API_KEY in ~/.hermes/.env, to show the 5-hour window and the week' ;;
+    minimax)
+      printf 'the MiniMax coding plan with MINIMAX_API_KEY in ~/.hermes/.env, to show the 5-hour window and the week'
+      ;;
+    nous) printf 'the Nous portal credits with the Hermes login in ~/.hermes, to show what the plan and the top-up have left' ;;
+    xai-oauth)
+      printf 'the Grok login in ~/.hermes/auth.json, to check it still answers: xAI shows no usage for a subscription'
+      ;;
+  esac
+}
+
+claude_in_keychain() {
+  [ "$(uname -s 2>/dev/null)" = Darwin ] || return 1
+  command -v security >/dev/null 2>&1 || return 1
+  security find-generic-password -s "Claude Code-credentials" >/dev/null 2>&1
+}
+
+read_ai_ticked() {
+  keychain=0
+  if claude_in_keychain; then keychain=1; fi
+  ai_ticked="$(bun -e '
+const fs = require("node:fs");
+const path = require("node:path");
+const home = process.argv[1];
+const config = process.argv[2];
+const readable = process.argv[3].split(" ").filter(Boolean);
+const inKeychain = process.argv[4] === "1";
+const envNames = (file) => {
+  const names = [];
+  let text = "";
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch (e) {
+    return names;
+  }
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#") || !line.includes("=")) continue;
+    const at = line.indexOf("=");
+    if (!line.slice(at + 1).trim()) continue;
+    names.push(line.slice(0, at).trim().replace(/^export\s+/, ""));
+  }
+  return names;
+};
+const signedIn = (file) => {
+  try {
+    const data = JSON.parse(fs.readFileSync(file, "utf8"));
+    return Object.keys((data && data.providers) || {});
+  } catch (e) {
+    return [];
+  }
+};
+const hermes = path.join(home, ".hermes");
+const env = envNames(path.join(hermes, ".env"));
+const auth = signedIn(path.join(hermes, "auth.json"));
+const login = process.env.COLLECTOR_CLAUDE_LOGIN || path.join(path.dirname(config), "claude-login.json");
+const here = {
+  anthropic: inKeychain || fs.existsSync(login),
+  "kimi-coding": env.includes("KIMI_API_KEY"),
+  minimax: env.includes("MINIMAX_API_KEY"),
+  nous: auth.includes("nous"),
+  "xai-oauth": auth.includes("xai-oauth"),
+};
+let listed = null;
+try {
+  const existing = JSON.parse(fs.readFileSync(config, "utf8"));
+  if (Array.isArray(existing.aiProviders)) listed = existing.aiProviders;
+} catch (e) {}
+const ticked = listed ? listed.filter((slug) => readable.includes(slug)) : readable.filter((slug) => here[slug]);
+process.stdout.write(ticked.join(" "));
+' "$HOME" "$CONFIG_PATH" "$ai_readable" "$keychain" 2>/dev/null)" || ai_ticked=""
+}
+
+ai_by_number() {
+  case "$1" in
+    "" | *[!0-9]*) return 1 ;;
+  esac
+  n=0
+  for slug in $ai_readable; do
+    n=$((n + 1))
+    if [ "$n" -eq "$1" ]; then
+      printf '%s' "$slug"
+      return 0
+    fi
+  done
+  return 1
+}
+
+toggle_ai_slug() {
+  if in_words "$1" "$ai_ticked"; then
+    ai_ticked="$(without_word "$1" "$ai_ticked")"
+  else
+    ai_ticked="$ai_ticked $1"
+  fi
+}
+
+toggle_ai() {
+  for token in $(printf '%s' "$1" | tr ',' ' '); do
+    case "$token" in
+      "") continue ;;
+      *[!0-9]*)
+        if in_words "$token" "$ai_readable"; then
+          toggle_ai_slug "$token"
+        else
+          say "$token is not an AI provider Collector can read"
+        fi
+        ;;
+      *)
+        if slug="$(ai_by_number "$token")"; then
+          toggle_ai_slug "$slug"
+        else
+          say "no AI provider is numbered $token"
+        fi
+        ;;
+    esac
+  done
+}
+
+show_ai_providers() {
+  n=0
+  for slug in $ai_readable; do
+    n=$((n + 1))
+    mark=" "
+    if in_words "$slug" "$ai_ticked"; then mark=x; fi
+    say "  $n. [$mark] $(ai_name "$slug"): Collector reads $(ai_reads "$slug")."
+  done
+}
+
+ask_ai_usage() {
+  say "Show usage from your AI providers? Collector reads these, and warns you before a limit:"
+  show_ai_providers
+  printf '%s ' "Type the numbers to change, or press Enter for the ticked ones:"
+  reply=""
+  IFS= read -r reply || die "no answer to: Show usage from your AI providers?"
+  if [ -t 0 ]; then :; else printf '\n'; fi
+  toggle_ai "$reply"
+}
+
 github_answers() { gh --version >/dev/null 2>&1; }
 
 github_login() { gh api user --jq .login 2>/dev/null || true; }
@@ -866,6 +1059,16 @@ show_summary() {
     fi
     say "$line"
   fi
+  if [ -n "$ai_ticked" ]; then
+    ai_names=""
+    for slug in $ai_readable; do
+      in_words "$slug" "$ai_ticked" || continue
+      ai_names="${ai_names:+$ai_names, }$(ai_name "$slug")"
+    done
+    say "  $ai_item. [x] Show usage from your AI providers: $ai_names"
+  else
+    say "  $ai_item. [ ] Show usage from your AI providers: no"
+  fi
 }
 
 save_answer() {
@@ -903,6 +1106,9 @@ const crew = process.argv[9];
 const scheduled = process.argv[11];
 const machines = (process.argv[12] || "").split(/\s+/).filter(Boolean);
 const machinesTried = process.argv[13] === "1";
+const aiAnswered = process.argv[16] === "1";
+const aiTicked = (process.argv[17] || "").split(/\s+/).filter(Boolean);
+const aiReadable = (process.argv[18] || "").split(/\s+/).filter(Boolean);
 if (machinesTried) {
   const before = Array.isArray(cfg.machines) ? cfg.machines.filter((m) => m && typeof m === "object") : [];
   const kept = before.find((m) => !m.ssh);
@@ -912,6 +1118,14 @@ if (machinesTried) {
   const remotes = before.filter((m) => m.ssh && (!asked.has(m.ssh) || machines.includes(m.ssh)));
   const added = machines.filter((h) => !remotes.some((m) => m.ssh === h)).map((name) => ({ name, ssh: name }));
   if (remotes.length || added.length || Array.isArray(cfg.machines)) cfg.machines = [{ name: here }, ...remotes, ...added];
+}
+if (aiAnswered) {
+  const kept = (Array.isArray(cfg.aiProviders) ? cfg.aiProviders : []).filter(
+    (slug) => typeof slug === "string" && !aiReadable.includes(slug),
+  );
+  const next = [...aiTicked, ...kept];
+  if (next.length) cfg.aiProviders = next;
+  else delete cfg.aiProviders;
 }
 if (hermes) cfg.hermes = hermes;
 else delete cfg.hermes;
@@ -935,7 +1149,7 @@ if (storeUrl) {
   if (cfg.cards === "github" && !cfg.board.label_repos?.length && repos.length) cfg.board.label_repos = repos;
 }
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" "$machines_saved" "$machines_tried" "$ssh_hosts" "$machines_failed" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" "$machines_saved" "$machines_tried" "$ssh_hosts" "$machines_failed" "$ai_answered" "$ai_ticked" "$ai_readable" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -1042,6 +1256,29 @@ else
   choose_hosts
 fi
 
+ai_item=8
+if [ "$machines_tried" = 1 ]; then
+  ai_item=9
+fi
+read_ai_ticked
+ai_answered=1
+if [ -n "$AI_USAGE" ]; then
+  ai_ticked=""
+  if [ "$AI_USAGE" != none ]; then
+    for slug in $(printf '%s' "$AI_USAGE" | tr ',' ' '); do
+      if ! in_words "$slug" "$ai_readable"; then
+        usage >&2
+        die "--ai-usage names a provider Collector cannot read: $slug"
+      fi
+      if ! in_words "$slug" "$ai_ticked"; then
+        ai_ticked="$ai_ticked $slug"
+      fi
+    done
+  fi
+elif [ "$script_on_stdin" = 0 ]; then
+  ask_ai_usage
+fi
+
 if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ -n "$GITHUB" ] || [ -n "$CARDS" ] || [ -n "$HERMES" ] || [ -n "$CREW" ] || [ -n "$SCHEDULED" ] || [ -n "$MACHINES" ] || [ "$script_on_stdin" = 1 ]; then
   show_summary
 else
@@ -1060,9 +1297,10 @@ else
     if [ "$machines_tried" = 1 ]; then
       menu="$menu, 8 to change the other machines"
     fi
+    menu="$menu, $ai_item to change whether Collector shows your AI provider usage"
     printf '%s, or press Enter to start: ' "$menu"
     choice=""
-    IFS= read -r choice || die "no answer to: Type 1 to change Run Collector in a container, 2 to change Start Collector when you log in, 3 to change the GitHub account, 4 to change where the cards live, or press Enter to start"
+    IFS= read -r choice || die "no answer to: $menu, or press Enter to start"
     if [ -t 0 ]; then :; else printf '\n'; fi
     case "$choice" in
       "") break ;;
@@ -1077,6 +1315,7 @@ else
       6) ask_crew ;;
       7) ask_scheduled ;;
       8) choose_hosts ;;
+      "$ai_item") ask_ai_usage ;;
       *) say "no answer is numbered $choice" ;;
     esac
   done
