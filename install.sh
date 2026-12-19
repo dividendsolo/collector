@@ -16,7 +16,6 @@ CREW=""
 SCHEDULED=""
 MACHINES=""
 ssh_hosts=""
-ssh_hosts_text=""
 ssh_hosts_count=0
 machines_saved=""
 machines_failed=""
@@ -627,7 +626,6 @@ process.stdout.write(names.join("\n"));
 ' "$HOME" 2>/dev/null)" || ssh_hosts=""
   ssh_hosts_count=0
   for name in $ssh_hosts; do ssh_hosts_count=$((ssh_hosts_count + 1)); done
-  ssh_hosts_text="$(list_words "$ssh_hosts")"
 }
 
 list_words() {
@@ -714,13 +712,26 @@ read_hosts() {
 }
 
 choose_hosts() {
-  if [ "$ssh_hosts_count" -eq 1 ]; then
-    say "Collector found 1 host in ~/.ssh/config: $ssh_hosts_text."
+  machines_saved=""
+  machines_failed=""
+  if [ "$ssh_hosts_count" -eq 0 ]; then
+    say "Collector found no host in ~/.ssh/config."
+    how="Type the hosts to watch (for example div@vps.example.com), separated by commas, or press Enter for none:"
   else
-    say "Collector found $ssh_hosts_count hosts in ~/.ssh/config: $ssh_hosts_text."
+    if [ "$ssh_hosts_count" -eq 1 ]; then
+      say "Collector found 1 host in ~/.ssh/config:"
+    else
+      say "Collector found $ssh_hosts_count hosts in ~/.ssh/config:"
+    fi
+    n=0
+    for name in $ssh_hosts; do
+      n=$((n + 1))
+      say "  $n. $name"
+    done
+    how="Type the numbers or host names to watch, separated by commas, or press Enter for none:"
   fi
   say "Collector reads another machine's jobs by running python3 there over ssh, and warns you when a run on it fails."
-  printf '%s ' "Do you have a VPS, a server or another computer you want Collector to watch? Type the numbers to watch, or press Enter for none:"
+  printf '%s ' "Do you have a VPS, a server or another computer you want Collector to watch? $how"
   reply=""
   IFS= read -r reply || die "no answer to: Do you have a VPS, a server or another computer you want Collector to watch?"
   if [ -t 0 ]; then :; else printf '\n'; fi
@@ -893,11 +904,14 @@ const scheduled = process.argv[11];
 const machines = (process.argv[12] || "").split(/\s+/).filter(Boolean);
 const machinesTried = process.argv[13] === "1";
 if (machinesTried) {
-  const kept = Array.isArray(cfg.machines)
-    ? cfg.machines.find((m) => m && typeof m === "object" && !m.ssh)
-    : null;
+  const before = Array.isArray(cfg.machines) ? cfg.machines.filter((m) => m && typeof m === "object") : [];
+  const kept = before.find((m) => !m.ssh);
   const here = kept && typeof kept.name === "string" && kept.name.trim() ? kept.name : "this machine";
-  cfg.machines = [{ name: here }, ...machines.map((name) => ({ name, ssh: name }))];
+  const words = (i) => (process.argv[i] || "").split(/\s+/).filter(Boolean);
+  const asked = new Set([...words(14), ...words(15), ...machines]);
+  const remotes = before.filter((m) => m.ssh && (!asked.has(m.ssh) || machines.includes(m.ssh)));
+  const added = machines.filter((h) => !remotes.some((m) => m.ssh === h)).map((name) => ({ name, ssh: name }));
+  if (remotes.length || added.length || Array.isArray(cfg.machines)) cfg.machines = [{ name: here }, ...remotes, ...added];
 }
 if (hermes) cfg.hermes = hermes;
 else delete cfg.hermes;
@@ -921,7 +935,7 @@ if (storeUrl) {
   if (cfg.cards === "github" && !cfg.board.label_repos?.length && repos.length) cfg.board.label_repos = repos;
 }
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" "$machines_saved" "$machines_tried" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" "$machines_saved" "$machines_tried" "$ssh_hosts" "$machines_failed" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -1023,7 +1037,7 @@ if [ -n "$MACHINES" ]; then
   fi
 elif [ "$script_on_stdin" = 1 ]; then
   machines_tried=0
-elif [ "$ssh_hosts_count" -gt 0 ]; then
+else
   machines_tried=1
   choose_hosts
 fi
