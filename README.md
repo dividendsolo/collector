@@ -45,7 +45,11 @@ Collector. `2` keeps them in GitHub issues, which the install offers only after 
 repos the signed-in `gh` account pushed to last as `board.label_repos`, and keeps a list that is already there. `3`
 points Collector at the card store you run on a server, which the install reads once with your key before it saves
 anything, so a wrong address or key stops it there. `--cards local`, `--cards github` or `--cards server` answers
-this question with no prompt, and `--card-store-url` and `--card-store-key` answer its two server parts. Another
+this question with no prompt, and `--card-store-url` and `--card-store-key` answer its two server parts. The last
+two questions are about Hermes: it says what it found ("Collector found 12 Hermes cron jobs and 6 profiles.") and asks
+to monitor them and warn when a run fails or a job stops running, then asks about the crew's build and review agents
+only when `~/.hermes/foreman` is a folder. A machine with no Hermes gets neither question, and neither answer is saved
+there. `--hermes yes`, `--hermes no`, `--crew yes` and `--crew no` answer them with no prompt. Another
 folder or port: `COLLECTOR_DIR` and
 `COLLECTOR_PORT`, or `install.sh --help`. When it installs Bun, Bun goes into `~/.bun`, and `install.sh` runs it from
 there for the whole install. Bun's own installer adds it to your `PATH` only where your shell already has a startup
@@ -355,6 +359,8 @@ never read, so a typo cannot hide.
 | `start_at_login` | Whether Collector starts when you log in, `"yes"` or `"no"`, as the install's answer to "Start Collector when you log in?"; a `"yes"` installs the login job with `scripts/launchd.ts`. |
 | `github` | Whether Collector reads GitHub with the `gh` command, `"yes"` or `"no"`, as the install's answer to "Use the GitHub account gh is signed in to?"; a `"no"` means Collector never calls GitHub, so pull requests, merges, CI, deploys and the Actions minutes warning stay empty. |
 | `cards` | Where the cards live, as the install's answer: `"local"` (a card store on this Mac), `"github"` (GitHub issues) or `"server"` (a card store you run). The board reads that one place: with `"github"` it reads the board's issues and no store, with `"local"` or `"server"` it reads the `store` key's card store and asks GitHub for no cards. Pull requests, merges, CI and deploys still come from `gh`. Left out, Collector reads both, the store beside the board. |
+| `hermes` | Whether Collector reads this machine's Hermes cron jobs and profiles, `"yes"` or `"no"`, as the install's answer to "Monitor them, and warn you when a run fails or a job stops running?"; a `"no"` means no Hermes job row, no profile row and no failure warning from either. Left out, Collector reads every Hermes profile it finds. |
+| `crew` | Whether Collector reads the crew's build and review positions from your foreman folder (`foreman_dir`), `"yes"` or `"no"`, as the install's answer to "Monitor the crew's build and review agents?"; a `"no"` leaves the Crew panel empty. The install asks this only when a foreman folder exists. |
 | `foreman_dir` | The folder your foreman keeps its slot locks, `foreman.log` and run logs in. Set it to the folder your orchestrator uses; left out, the Crew panel stays empty. |
 | `crew_model` | The model the crew's profiles run by default: `"deepseek/deepseek-v4.1-flash-1214"`. The Crew panel's "Why this model" line compares a run's model with this to say whether the run is on the crew's default; left out, the panel trusts the profile's own `model.default` that `collect.py` reads, and a run with no reason names no default model. |
 | `proposal_checks` | The two rules the Proposals page marks a proposal against: `{"minimum_budget": 2000, "takes": ["website", "web-app"]}`. `minimum_budget` is the least a proposal can be worth and still qualify, in dollars; the budget range a client picks qualifies when its top reaches it. `takes` is the kinds of work you take, from `website`, `web-app`, `agent-crew` and `other`; a proposal whose answer is not in the list carries a flag. Left out, there is no minimum and you take everything but `other`. Each proposal then shows one badge ("Qualified", "1 flag", "2 missing") and, opened, its four checks with the line that says why. |

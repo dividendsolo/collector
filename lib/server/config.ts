@@ -161,6 +161,8 @@ export interface Config {
   start_at_login?: "yes" | "no";
   github?: "yes" | "no";
   cards?: CardsKind;
+  hermes?: "yes" | "no";
+  crew?: "yes" | "no";
   [key: string]: unknown;
 }
 
@@ -207,6 +209,8 @@ export const CONFIG_KEYS = [
   "start_at_login",
   "github",
   "cards",
+  "hermes",
+  "crew",
 ] as const;
 
 const KNOWN_KEYS = new Set<string>(CONFIG_KEYS);
@@ -322,6 +326,10 @@ export function badConfigValues(cfg: unknown): string[] {
     out.push(`github ${JSON.stringify(c.github)} is not yes or no`);
   if (c.cards != null && !allowed(CARDS_KINDS, c.cards))
     out.push(`cards ${JSON.stringify(c.cards)} is not one of ${CARDS_KINDS.join(", ")}`);
+  if (c.hermes != null && c.hermes !== "yes" && c.hermes !== "no")
+    out.push(`hermes ${JSON.stringify(c.hermes)} is not yes or no`);
+  if (c.crew != null && c.crew !== "yes" && c.crew !== "no")
+    out.push(`crew ${JSON.stringify(c.crew)} is not yes or no`);
   if (c.card_start != null && !cardStartOf(c.card_start)) {
     const start = object(c.card_start);
     if (!start) out.push(`card_start ${JSON.stringify(c.card_start)} is not an object with action, profile and yolo`);
