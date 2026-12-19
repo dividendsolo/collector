@@ -8,6 +8,7 @@ import { liveSite, reposToSave } from "@/lib/repos";
 import type { Projects } from "@/lib/server/projects";
 import { useApi, useLive } from "./data";
 import { SVC_LABEL, type Svc, useServices } from "./services";
+import { SetUp } from "./setup";
 import { useSide } from "./side";
 import { BlurToggle, Icon, Money, PanelHead, SkelRows } from "./ui";
 
@@ -311,7 +312,10 @@ export function ProjectsPage() {
                   <td colSpan={8}>
                     <div className="soon">
                       <b>No projects chosen yet.</b>
-                      <span>Choose the repos to show. Collector reads them through your gh login.</span>
+                      <span>
+                        Choose the repos to show. Collector reads them through your gh login.{" "}
+                        <SetUp id="projects" what="the repos that are products" />
+                      </span>
                     </div>
                   </td>
                 </tr>

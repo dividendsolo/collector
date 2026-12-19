@@ -4,6 +4,7 @@ import { useState } from "react";
 import { clockDateTime } from "@/lib/clock";
 import { fetchedText } from "@/lib/format";
 import { AddFallbackButton, AddFallbackForm, AddProviderButton, AddProviderForm, AiPlan, byAiOrder, useAi } from "./ai";
+import { SetUp } from "./setup";
 import { BlurToggle, PanelHead, SkelPlans } from "./ui";
 
 export interface AiUsagePanelProps {
@@ -36,7 +37,9 @@ export function AiUsagePanel({ data }: AiUsagePanelProps) {
         ) : rows.length ? (
           [...plans, ...usage].sort(byAiOrder).map((a) => <AiPlan a={a} key={a.provider} />)
         ) : (
-          <div className="note sub">No Hermes profiles found.</div>
+          <div className="note sub">
+            No Hermes profiles found. <SetUp id="ai" what="AI usage" />
+          </div>
         )}
       </div>
     </section>
