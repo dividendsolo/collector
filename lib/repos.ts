@@ -14,6 +14,8 @@ export const siteHost = (url: string) =>
     .replace(/\/.*$/, "")
     .toLowerCase();
 
+const hasPath = (url: string) => /\/./.test(url.replace(/^[a-z]+:\/\//i, ""));
+
 export function siteForProject<S extends { name?: string; url: string }>(name: string, services: S[]): S | undefined {
   const repo = nameWords(name);
   if (!repo) return undefined;
@@ -21,9 +23,11 @@ export function siteForProject<S extends { name?: string; url: string }>(name: s
     const host = siteHost(site.url);
     return [nameWords(host), nameWords(host.split(".")[0])];
   };
+  const onHost = services.filter((site) => hostNames(site).includes(repo));
   return (
     services.find((site) => nameWords(site.name ?? "") === repo) ??
-    services.find((site) => hostNames(site).includes(repo))
+    onHost.find((site) => !hasPath(site.url)) ??
+    onHost[0]
   );
 }
 

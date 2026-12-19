@@ -29,6 +29,13 @@ describe("the site a project row serves", () => {
     expect(siteForProject("example", [status, named])).toEqual(named);
   });
 
+  it("takes the site itself over a path check on its host listed before it, with no name match", () => {
+    const health = { name: "zerophase.app/api/health", url: "https://zerophase.app/api/health" };
+    const site = { name: "zerophase.app", url: "https://zerophase.app/" };
+    expect(siteForProject("zero-phase", [health, site])).toEqual(site);
+    expect(siteForProject("zero-phase", [health])).toEqual(health);
+  });
+
   it("names no site for a repo no site matches, so nothing is guessed", () => {
     expect(siteForProject("library", [EXAMPLE, COLLECTOR])).toBeUndefined();
     expect(siteForProject("", [EXAMPLE])).toBeUndefined();
