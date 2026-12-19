@@ -1784,6 +1784,8 @@ fi
 sites_item=$((services_item + 1))
 if [ -n "$SITES" ]; then
   sites_answered=1
+  read_sites
+  sites_ticked=""
   if [ "$SITES" != none ]; then
     for token in $(printf '%s' "$SITES" | tr ',' ' '); do
       site_add "$token" || {

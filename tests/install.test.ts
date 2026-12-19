@@ -1466,6 +1466,33 @@ describe("install.sh asks which sites to monitor (collector#18)", () => {
     expect(w.stdout).toContain("[ ] Monitor your sites: no");
   });
 
+  it("with --sites none on a config that holds a site: removes the site, as the answer none at the prompt does", () => {
+    const existing = `${JSON.stringify({ services: [{ name: "example.com", url: "https://example.com" }] })}\n`;
+    const w = frameWorld([...answers, "--services", "none", "--sites", "none"], "", existing);
+    expect(w.code).toBe(0);
+    expect(w.cfg().services).toBeUndefined();
+    expect(w.stdout).toContain("[ ] Monitor your sites: no");
+  });
+
+  it("with --sites on a config that holds sites: watches only the named sites, and keeps a named site's own fields", () => {
+    const existing = `${JSON.stringify({
+      services: [
+        { name: "App one", url: "https://app-one.vercel.app", paid: true, headers: { "x-check": "1" } },
+        { name: "api.example.com", url: "https://api.example.com" },
+      ],
+    })}\n`;
+    const w = frameWorld(
+      [...answers, "--services", "none", "--sites", "https://app-one.vercel.app,shop.example.com"],
+      "",
+      existing,
+    );
+    expect(w.code).toBe(0);
+    expect(w.cfg().services).toEqual([
+      { name: "App one", url: "https://app-one.vercel.app", paid: true, headers: { "x-check": "1" } },
+      { name: "shop.example.com", url: "https://shop.example.com" },
+    ]);
+  });
+
   it("keeps a service the user wrote by hand, with its own name and paid flag", () => {
     const existing = `${JSON.stringify({
       services: [
