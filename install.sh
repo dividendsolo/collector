@@ -14,6 +14,13 @@ CARDS=""
 HERMES=""
 CREW=""
 SCHEDULED=""
+MACHINES=""
+ssh_hosts=""
+ssh_hosts_text=""
+ssh_hosts_count=0
+machines_saved=""
+machines_failed=""
+machines_tried=0
 SERVER_URL=""
 SERVER_KEY=""
 github=""
@@ -64,6 +71,9 @@ usage() {
     "  --crew <yes|no>   answer \"Monitor the crew's build and review agents?\" with no prompt" \
     "  --scheduled <yes|no>" \
     "                    answer \"Monitor your own launchd and crontab jobs?\" with no prompt" \
+    "  --machines <hosts>" \
+    "                    answer \"Do you have a VPS, a server or another computer you want Collector to watch?\"" \
+    "                    with no prompt: the hosts to watch, separated by commas, or none" \
     "  --no-install-bun  fail instead of installing bun when it is missing" \
     "  -h, --help        this text" \
     "" \
@@ -171,6 +181,15 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --scheduled=*) SCHEDULED="${1#*=}" ;;
+    --machines)
+      [ $# -ge 2 ] || {
+        usage >&2
+        die "--machines needs host names, or none"
+      }
+      MACHINES="$2"
+      shift
+      ;;
+    --machines=*) MACHINES="${1#*=}" ;;
     --no-install-bun) INSTALL_BUN=0 ;;
     -h | --help | help)
       usage
@@ -234,6 +253,18 @@ case "$SCHEDULED" in
   *)
     usage >&2
     die "--scheduled needs yes or no: $SCHEDULED"
+    ;;
+esac
+
+case "$MACHINES" in
+  "" | none) ;;
+  *[!A-Za-z0-9._@:,-]*)
+    usage >&2
+    die "--machines needs host names separated by commas, or none: $MACHINES"
+    ;;
+  -*)
+    usage >&2
+    die "--machines needs host names, and a host name cannot start with -: $MACHINES"
     ;;
 esac
 
@@ -575,6 +606,127 @@ ask_scheduled() {
   ask_yes_no "Monitor them, and warn you when a run fails?" scheduled
 }
 
+read_ssh_hosts() {
+  ssh_hosts="$(bun -e '
+const fs = require("node:fs");
+const path = require("node:path");
+let text = "";
+try {
+  text = fs.readFileSync(path.join(process.argv[1], ".ssh", "config"), "utf8");
+} catch (e) {}
+const names = [];
+for (const raw of text.split("\n")) {
+  const parts = raw.trim().split(/\s+/);
+  if (!parts.length || parts[0].toLowerCase() !== "host") continue;
+  for (const name of parts.slice(1)) {
+    if (name.startsWith("-") || /[*?!]/.test(name) || names.includes(name)) continue;
+    names.push(name);
+  }
+}
+process.stdout.write(names.join("\n"));
+' "$HOME" 2>/dev/null)" || ssh_hosts=""
+  ssh_hosts_count=0
+  for name in $ssh_hosts; do ssh_hosts_count=$((ssh_hosts_count + 1)); done
+  ssh_hosts_text="$(list_words "$ssh_hosts")"
+}
+
+list_words() {
+  total=0
+  for word in $1; do total=$((total + 1)); done
+  joined=""
+  n=0
+  for word in $1; do
+    n=$((n + 1))
+    if [ "$n" -eq 1 ]; then
+      joined="$word"
+    elif [ "$n" -eq "$total" ]; then
+      joined="$joined and $word"
+    else
+      joined="$joined, $word"
+    fi
+  done
+  printf '%s' "$joined"
+}
+
+test_ssh_host() {
+  case "$1" in
+    "" | -*) return 1 ;;
+  esac
+  command -v ssh >/dev/null 2>&1 || return 1
+  ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$1" 'python3 -c pass' >/dev/null 2>&1
+}
+
+host_by_number() {
+  case "$1" in
+    "" | *[!0-9]*) return 1 ;;
+  esac
+  n=0
+  for name in $ssh_hosts; do
+    n=$((n + 1))
+    if [ "$n" -eq "$1" ]; then
+      printf '%s' "$name"
+      return 0
+    fi
+  done
+  return 1
+}
+
+watch_host() {
+  host="$1"
+  case "$host" in
+    "" | -*) return 0 ;;
+  esac
+  for seen in $machines_saved $machines_failed; do
+    if [ "$seen" = "$host" ]; then
+      return 0
+    fi
+  done
+  if test_ssh_host "$host"; then
+    say "  $host answers: Collector watches it."
+    machines_saved="$machines_saved $host"
+  else
+    say "  $host did not answer over ssh in 5 seconds, or has no python3 there: not watched."
+    machines_failed="$machines_failed $host"
+  fi
+}
+
+read_hosts() {
+  set -f
+  for token in $(printf '%s' "$1" | tr ',' ' '); do
+    case "$token" in
+      "" | -*) ;;
+      *[!0-9]*)
+        case "$token" in
+          *[!A-Za-z0-9._@:-]*) say "$token is not a host name" ;;
+          *) watch_host "$token" ;;
+        esac
+        ;;
+      *)
+        name="$(host_by_number "$token")" || {
+          say "no host is numbered $token"
+          continue
+        }
+        watch_host "$name"
+        ;;
+    esac
+  done
+  set +f
+}
+
+choose_hosts() {
+  if [ "$ssh_hosts_count" -eq 1 ]; then
+    say "Collector found 1 host in ~/.ssh/config: $ssh_hosts_text."
+  else
+    say "Collector found $ssh_hosts_count hosts in ~/.ssh/config: $ssh_hosts_text."
+  fi
+  say "Collector reads another machine's jobs by running python3 there over ssh, and warns you when a run on it fails."
+  printf '%s ' "Do you have a VPS, a server or another computer you want Collector to watch? Type the numbers to watch, or press Enter for none:"
+  reply=""
+  IFS= read -r reply || die "no answer to: Do you have a VPS, a server or another computer you want Collector to watch?"
+  if [ -t 0 ]; then :; else printf '\n'; fi
+  read_hosts "$reply"
+}
+
 github_answers() { gh --version >/dev/null 2>&1; }
 
 github_login() { gh api user --jq .login 2>/dev/null || true; }
@@ -690,6 +842,19 @@ show_summary() {
       say "  7. [ ] Monitor $scheduled_found_text of your own: no"
     fi
   fi
+  if [ "$machines_tried" = 1 ]; then
+    if [ -n "$machines_saved" ]; then
+      machines_line="  8. [x] Watch other machines: $(list_words "$machines_saved")"
+    else
+      machines_line="  8. [ ] Watch other machines: no"
+    fi
+    if [ -n "$machines_failed" ]; then
+      line="$machines_line ($(list_words "$machines_failed") did not answer)"
+    else
+      line="$machines_line"
+    fi
+    say "$line"
+  fi
 }
 
 save_answer() {
@@ -725,6 +890,15 @@ cfg.cards = process.argv[5];
 const hermes = process.argv[8];
 const crew = process.argv[9];
 const scheduled = process.argv[11];
+const machines = (process.argv[12] || "").split(/\s+/).filter(Boolean);
+const machinesTried = process.argv[13] === "1";
+if (machinesTried) {
+  const kept = Array.isArray(cfg.machines)
+    ? cfg.machines.find((m) => m && typeof m === "object" && !m.ssh)
+    : null;
+  const here = kept && typeof kept.name === "string" && kept.name.trim() ? kept.name : "this machine";
+  cfg.machines = [{ name: here }, ...machines.map((name) => ({ name, ssh: name }))];
+}
 if (hermes) cfg.hermes = hermes;
 else delete cfg.hermes;
 if (crew) cfg.crew = crew;
@@ -747,7 +921,7 @@ if (storeUrl) {
   if (cfg.cards === "github" && !cfg.board.label_repos?.length && repos.length) cfg.board.label_repos = repos;
 }
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" "$machines_saved" "$machines_tried" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -838,8 +1012,23 @@ elif scheduled_here && [ "$script_on_stdin" = 1 ]; then
 elif scheduled_here; then
   ask_scheduled
 fi
+read_ssh_hosts
+machines_saved=""
+machines_failed=""
+machines_tried=0
+if [ -n "$MACHINES" ]; then
+  machines_tried=1
+  if [ "$MACHINES" != none ]; then
+    read_hosts "$MACHINES"
+  fi
+elif [ "$script_on_stdin" = 1 ]; then
+  machines_tried=0
+elif [ "$ssh_hosts_count" -gt 0 ]; then
+  machines_tried=1
+  choose_hosts
+fi
 
-if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ -n "$GITHUB" ] || [ -n "$CARDS" ] || [ -n "$HERMES" ] || [ -n "$CREW" ] || [ -n "$SCHEDULED" ] || [ "$script_on_stdin" = 1 ]; then
+if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ -n "$GITHUB" ] || [ -n "$CARDS" ] || [ -n "$HERMES" ] || [ -n "$CREW" ] || [ -n "$SCHEDULED" ] || [ -n "$MACHINES" ] || [ "$script_on_stdin" = 1 ]; then
   show_summary
 else
   while :; do
@@ -853,6 +1042,9 @@ else
     fi
     if [ -n "$scheduled" ]; then
       menu="$menu, 7 to change whether Collector monitors your own launchd and crontab jobs"
+    fi
+    if [ "$machines_tried" = 1 ]; then
+      menu="$menu, 8 to change the other machines"
     fi
     printf '%s, or press Enter to start: ' "$menu"
     choice=""
@@ -870,6 +1062,7 @@ else
       5) ask_hermes ;;
       6) ask_crew ;;
       7) ask_scheduled ;;
+      8) choose_hosts ;;
       *) say "no answer is numbered $choice" ;;
     esac
   done

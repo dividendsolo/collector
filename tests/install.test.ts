@@ -9,6 +9,9 @@ const read = (p: string) => fs.readFileSync(path.join(ROOT, p), "utf8");
 const INSTALL = read("install.sh");
 const README = read("README.md");
 const section = (name: string) => README.split(`## ${name}`)[1].split("\n## ")[0];
+
+import { badConfigValues, machinesOf } from "@/lib/server/config";
+
 const ONE_COMMAND = "curl -fsSL https://raw.githubusercontent.com/dividendsolo/collector/main/install.sh | sh";
 const ours = () => /\.ts\.net|\/Users\/|\/home\/\w+|tail\d{4,}/i;
 const CARD_STORE_URL = /^http:\/\/(127\.0\.0\.1|store):4\d{3}$/;
@@ -138,6 +141,7 @@ function frameWorld(
     hermes?: { jobs: number; profiles: number };
     foreman?: boolean | string;
     scheduled?: { cron: number; launchd: number };
+    ssh?: { config: string; answers: string[] };
     hang?: string;
   } = { kiri: true, brew: true },
 ) {
@@ -220,6 +224,17 @@ exit 0
   script("sleep", "exit 0\n");
   script("uname", "printf 'Darwin\\n'\n");
   script("xcode-select", "exit 0\n");
+  const sshLog = path.join(logs, "ssh.txt");
+  if (tools.ssh) {
+    const sshDir = path.join(home, ".ssh");
+    fs.mkdirSync(sshDir, { recursive: true });
+    fs.writeFileSync(path.join(sshDir, "config"), tools.ssh.config);
+    const answers = tools.ssh.answers.map((host) => `${host}) exit 0 ;;`).join("\n    ");
+    script(
+      "ssh",
+      `printf '%s\\n' "$*" >> ${sshLog}\nfor a in "$@"; do\n  case "$a" in\n    ${answers}\n  esac\ndone\nexit 255\n`,
+    );
+  }
   if (tools.kiri !== false) script("kiri", kiriBody);
   if (tools.brew !== false) {
     const template = path.join(bin, "kiri.template");
@@ -300,6 +315,7 @@ exit 1
     kiri: read(kiriLog),
     brew: read(brewLog),
     gh: read(ghLog),
+    ssh: read(sshLog),
     cfg,
   };
 }
@@ -1044,5 +1060,85 @@ describe("install.sh asks about the user's own scheduled jobs (collector#14)", (
     expect(w.out).toContain("Options:");
     expect(w.out).toContain("--scheduled needs yes or no");
     expect(w.cfg()).toBeNull();
+  });
+});
+
+describe("install.sh asks about the other machines to watch (collector#15)", () => {
+  const answers = ["--container", "no", "--start-at-login", "no", "--github", "no", "--cards", "local"];
+  const SSH_CONFIG =
+    "Host dev\n  HostName dev.example.com\n\nHost vps\n  HostName vps.example.com\n\nHost *\n  ServerAliveInterval 30\n";
+  const withHosts = { ssh: { config: SSH_CONFIG, answers: ["dev"] } };
+
+  it("lists the hosts in ~/.ssh/config, tests each, and saves only the one that answers", () => {
+    const w = frameWorld(answers, "1,2\n", undefined, withHosts);
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("Collector found 2 hosts in ~/.ssh/config: dev and vps.");
+    expect(w.stdout).toContain("Do you have a VPS, a server or another computer you want Collector to watch?");
+    expect(w.ssh).toContain("dev python3");
+    expect(w.cfg().machines).toEqual([{ name: "this machine" }, { name: "dev", ssh: "dev" }]);
+    expect(w.stdout).toContain("[x] Watch other machines: dev (vps did not answer)");
+  });
+
+  it("names one host in the singular, and a typed name answers the question too", () => {
+    const w = frameWorld(answers, "solo\n", undefined, {
+      ssh: { config: "Host solo\n  HostName solo.example.com\n", answers: ["solo"] },
+    });
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("Collector found 1 host in ~/.ssh/config: solo.");
+    expect(w.cfg().machines).toEqual([{ name: "this machine" }, { name: "solo", ssh: "solo" }]);
+    expect(w.stdout).toContain("[x] Watch other machines: solo");
+  });
+
+  it("with --machines: answers it with no prompt, and saves each host that answers", () => {
+    const w = frameWorld([...answers, "--machines", "dev,vps"], "", undefined, withHosts);
+    expect(w.code).toBe(0);
+    expect(w.stdout).not.toContain("Do you have a VPS");
+    expect(w.cfg().machines).toEqual([{ name: "this machine" }, { name: "dev", ssh: "dev" }]);
+    expect(w.stdout).toContain("[x] Watch other machines: dev (vps did not answer)");
+  });
+
+  it("with --machines none: tests no host, and the summary says no", () => {
+    const w = frameWorld([...answers, "--machines", "none"], "", undefined, withHosts);
+    expect(w.code).toBe(0);
+    expect(w.cfg().machines).toEqual([{ name: "this machine" }]);
+    expect(w.ssh).toBe("");
+    expect(w.stdout).toContain("[ ] Watch other machines: no");
+  });
+
+  it("keeps the name of this machine from an existing config and replaces the remote entries", () => {
+    const existing = '{"machines":[{"name":"laptop"},{"name":"old","ssh":"old"}]}\n';
+    const w = frameWorld([...answers, "--machines", "dev"], "", existing, withHosts);
+    expect(w.cfg().machines).toEqual([{ name: "laptop" }, { name: "dev", ssh: "dev" }]);
+    expect(w.cfg().machines.map((m: { ssh?: string }) => m.ssh ?? "here")).toEqual(["here", "dev"]);
+  });
+
+  it("saves a config Collector keeps, whose machines the dashboard reads", () => {
+    const w = frameWorld([...answers, "--machines", "dev"], "", undefined, withHosts);
+    expect(badConfigValues(w.cfg())).toEqual([]);
+    expect(machinesOf(w.cfg())).toEqual([{ name: "this machine" }, { name: "dev", ssh: "dev" }]);
+  });
+
+  it("says a typed line that is not a host name is not one, and tests no host", () => {
+    const w = frameWorld(answers, "dev;rm -rf\n", undefined, withHosts);
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("dev;rm is not a host name");
+    expect(w.cfg().machines).toEqual([{ name: "this machine" }]);
+    expect(w.ssh).toBe("");
+  });
+
+  it("on a machine with no host in ~/.ssh/config: no question, and no machines key", () => {
+    const w = frameWorld(answers, "");
+    expect(w.code).toBe(0);
+    expect(w.stdout).not.toContain("~/.ssh/config");
+    expect(w.cfg().machines).toBeUndefined();
+  });
+
+  it("refuses a --machines value it does not know, with the flag named, and changes nothing", () => {
+    const w = frameWorld(["--container", "no", "--machines", "-oProxyCommand=x"], "", undefined, withHosts);
+    expect(w.code).not.toBe(0);
+    expect(w.out).toContain("Options:");
+    expect(w.out).toContain("--machines needs");
+    expect(w.cfg()).toBeNull();
+    expect(w.ssh).toBe("");
   });
 });
