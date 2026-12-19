@@ -96,7 +96,32 @@ describe("install.sh", () => {
 
 const BUN = fs.realpathSync(spawnSync("which", ["bun"], { encoding: "utf8" }).stdout.trim());
 
-const IN_A_TERMINAL = "import pty, sys; sys.exit(pty.spawn(sys.argv[1:]) >> 8)";
+const IN_A_TERMINAL = [
+  "import os, pty, select, sys",
+  "pid, fd = pty.fork()",
+  "if pid == 0: os.execvp(sys.argv[1], sys.argv[1:])",
+  "stdin_open = True",
+  "status = None",
+  "while True:",
+  "  rfds = [fd] + ([0] if stdin_open and status is None else [])",
+  "  ready, _, _ = select.select(rfds, [], [], 0.05)",
+  "  if fd in ready:",
+  "    try: data = os.read(fd, 1024)",
+  '    except OSError: data = b""',
+  "    if not data: break",
+  "    os.write(1, data)",
+  "  if 0 in ready:",
+  "    data = os.read(0, 1024)",
+  "    if not data: stdin_open = False",
+  "    else:",
+  "      try: os.write(fd, data)",
+  "      except OSError: pass",
+  "  if status is None:",
+  "    done, st = os.waitpid(pid, os.WNOHANG)",
+  "    if done: status = st",
+  "if status is None: _, status = os.waitpid(pid, 0)",
+  "sys.exit(os.WEXITSTATUS(status) if os.WIFEXITED(status) else 1)",
+].join("\n");
 
 function frameWorld(
   args: string[] = [],
@@ -112,6 +137,7 @@ function frameWorld(
     tty?: boolean;
     hermes?: { jobs: number; profiles: number };
     foreman?: boolean | string;
+    hang?: string;
   } = { kiri: true, brew: true },
 ) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "collector-frame-")));
@@ -230,14 +256,21 @@ fi
 exit 1
 `,
   );
+  if (tools.hang) script(tools.hang, "printf 'waiting for an answer\\n' >&2\nexec /bin/sleep 30\n");
   const command = ["/bin/sh", path.join(ROOT, "install.sh"), ...args];
   const [program, ...argv] = tools.tty ? ["python3", "-c", IN_A_TERMINAL, ...command] : command;
   const r = spawnSync(program, argv, {
     cwd: ROOT,
     encoding: "utf8",
     input,
+    timeout: 20_000,
+    killSignal: "SIGKILL",
     env: { ...process.env, HOME: home, COLLECTOR_CONFIG: config, COLLECTOR_ENV: envPath, PATH: `${bin}:/usr/bin:/bin` },
   });
+  if (r.error || r.signal === "SIGKILL")
+    throw new Error(
+      `install.sh did not finish: status ${r.status}, signal ${r.signal}, error ${r.error?.message ?? "none"}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`,
+    );
   const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
   const cfg = () => (fs.existsSync(config) ? JSON.parse(fs.readFileSync(config, "utf8")) : null);
   return {
@@ -261,7 +294,7 @@ exit 1
 
 describe("install.sh asks about login, shows a summary, and opens the dashboard (collector#9)", () => {
   it("with --start-at-login yes: asks nothing, saves yes, installs the serving job, prints the summary and opens the dashboard", () => {
-    const w = frameWorld(["--container", "no", "--start-at-login", "yes"]);
+    const w = frameWorld(["--container", "no", "--start-at-login", "yes"], "\n");
     expect(w.code).toBe(0);
     expect(w.cfg()).toEqual({ container: "no", start_at_login: "yes", github: "no", ...localCards });
     expect(w.launchctl).toContain("bootstrap");
@@ -273,7 +306,7 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
   });
 
   it("with --start-at-login no: saves no, calls no launchctl, starts Collector in the terminal and opens the dashboard", () => {
-    const w = frameWorld(["--container", "no", "--start-at-login", "no"]);
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "\n");
     expect(w.code).toBe(0);
     expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no", ...localCards });
     expect(w.launchctl).toBe("");
@@ -283,7 +316,7 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
   });
 
   it("keeps the other keys of an existing config when it saves the answers", () => {
-    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "", '{"machines":[{"name":"laptop"}]}\n');
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "\n", '{"machines":[{"name":"laptop"}]}\n');
     expect(w.code).toBe(0);
     expect(w.cfg()).toEqual({
       machines: [{ name: "laptop" }],
@@ -296,7 +329,7 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
 
   it("stops with the file named, and leaves a config that does not parse as it was", () => {
     const broken = '{"machines":[{"name":"laptop"}],}\n';
-    const w = frameWorld(["--container", "no", "--start-at-login", "yes"], "", broken);
+    const w = frameWorld(["--container", "no", "--start-at-login", "yes"], "\n", broken);
     expect(w.code).not.toBe(0);
     expect(w.out).toContain(w.config);
     expect(w.raw()).toBe(broken);
@@ -305,12 +338,12 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
   });
 
   it("reads an answer from a piped run, and an empty answer takes yes without waiting", () => {
-    const no = frameWorld([], "n\nn\n");
+    const no = frameWorld([], "n\nn\n\n\n");
     expect(no.code).toBe(0);
     expect(no.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no", ...localCards });
     expect(no.launchctl).toBe("");
     expect(no.opened.trim()).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
-    const yes = frameWorld([], "");
+    const yes = frameWorld([], "\n\n\n\n");
     expect(yes.code).toBe(0);
     expect(yes.cfg()).toEqual({ container: "yes", start_at_login: "yes", github: "no", ...localCards });
     expect(yes.launchctl).toContain("bootstrap");
@@ -337,7 +370,7 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
 
 describe("install.sh asks about a container and runs it in Kiri (collector#10)", () => {
   it("with --container yes and Kiri running: answers with no prompt, builds and starts Collector in Kiri, and the summary says Kiri", () => {
-    const w = frameWorld(["--container", "yes", "--start-at-login", "no"]);
+    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "\n");
     expect(w.code).toBe(0);
     expect(w.cfg()).toEqual({ container: "yes", start_at_login: "no", github: "no", ...localCards });
     expect(w.kiri).toContain("args=compose --profile store up -d --build collector store");
@@ -349,7 +382,7 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
   });
 
   it("with --start-at-login yes in Kiri: installs the container job, not the serving job", () => {
-    const w = frameWorld(["--container", "yes", "--start-at-login", "yes"]);
+    const w = frameWorld(["--container", "yes", "--start-at-login", "yes"], "\n");
     expect(w.code).toBe(0);
     expect(w.kiri).toContain("args=compose --profile store up -d --build collector store");
     expect(w.launchctl).toContain("com.example.collector-container.plist");
@@ -359,7 +392,7 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
   });
 
   it("with --container yes and Kiri missing but Homebrew present: installs Kiri with Homebrew, then runs Collector in Kiri", () => {
-    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "", undefined, {
+    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "\n", undefined, {
       kiri: false,
       brew: true,
       brewInstallsKiri: true,
@@ -373,7 +406,7 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
   });
 
   it("with Kiri installed by Homebrew and its engine stopped: opens Kiri, waits for the engine, then runs Collector in Kiri", () => {
-    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "", undefined, {
+    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "\n", undefined, {
       kiri: false,
       brew: true,
       engine: "stopped",
@@ -386,7 +419,7 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
   });
 
   it("with Kiri's engine that never starts: says so and runs Collector from the folder", () => {
-    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "", undefined, {
+    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "\n", undefined, {
       kiri: true,
       brew: true,
       engine: "never",
@@ -399,7 +432,7 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
   });
 
   it("with --container yes, no Kiri and no Homebrew: shows runkiri.com and runs Collector from the folder", () => {
-    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "", undefined, {
+    const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "\n", undefined, {
       kiri: false,
       brew: false,
     });
@@ -415,7 +448,7 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
   });
 
   it("with --container no: asks nothing, runs Collector from the folder, and the summary says so", () => {
-    const w = frameWorld(["--container", "no", "--start-at-login", "no"]);
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "\n");
     expect(w.code).toBe(0);
     expect(w.kiri).toBe("");
     expect(w.brew).toBe("");
@@ -426,7 +459,7 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
   });
 
   it("asks the container question first, and an empty answer takes yes", () => {
-    const w = frameWorld([], "\ny\n");
+    const w = frameWorld([], "\ny\n\n\n");
     expect(w.code).toBe(0);
     expect(w.stdout).toContain("Run Collector in a container? [Y/n]");
     expect(w.cfg()).toEqual({ container: "yes", start_at_login: "yes", github: "no", ...localCards });
@@ -454,7 +487,7 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
 
 describe("install.sh asks about GitHub, and a no keeps Collector off it (collector#11)", () => {
   it("with gh signed in: asks to use the account by name, saves yes, and the summary ticks it", () => {
-    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "y\n", undefined, {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "y\n\n", undefined, {
       gh: "signed-in",
       login: "octo-user",
     });
@@ -465,7 +498,7 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
   });
 
   it("with gh signed in and no answer: yes, the default", () => {
-    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "", undefined, {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "\n\n", undefined, {
       gh: "signed-in",
       login: "octo-user",
     });
@@ -474,7 +507,7 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
   });
 
   it("with --github yes and gh signed in: answers with no prompt and names the login on the summary", () => {
-    const w = frameWorld(["--container", "no", "--start-at-login", "no", "--github", "yes"], "", undefined, {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no", "--github", "yes"], "\n", undefined, {
       gh: "signed-in",
       login: "octo-user",
     });
@@ -484,7 +517,7 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
   });
 
   it("with --github no: saves it and names what Collector will not show", () => {
-    const w = frameWorld(["--container", "no", "--start-at-login", "no", "--github", "no"], "", undefined, {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no", "--github", "no"], "\n", undefined, {
       gh: "signed-in",
       login: "octo-user",
     });
@@ -498,7 +531,7 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
   });
 
   it("with gh signed out: says gh is not signed in, offers gh auth login, and turns GitHub off", () => {
-    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "", undefined, { gh: "signed-out" });
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "\n", undefined, { gh: "signed-out" });
     expect(w.code).toBe(0);
     expect(w.stdout).toContain("gh is not signed in");
     expect(w.stdout).toContain("Run gh auth login, then run this install again.");
@@ -543,7 +576,7 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
   });
 
   it("with gh not installed: says where gh comes from, names what stays empty, and saves no", () => {
-    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "", undefined, { gh: "missing" });
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "\n", undefined, { gh: "missing" });
     expect(w.code).toBe(0);
     expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no", ...localCards });
     expect(w.stdout).toContain("https://cli.github.com/");
@@ -751,6 +784,38 @@ describe("install.sh asks where the cards live (collector#12)", () => {
     expect(w.out).toContain("Options:");
     expect(w.cfg()).toBeNull();
   });
+});
+
+describe("install.sh stops on end of input (collector#27)", () => {
+  it("in a terminal with --cards server and input ending before the address: exits non-zero with a no answer message in under 5 s", () => {
+    const started = Date.now();
+    const w = frameWorld(
+      ["--container", "no", "--start-at-login", "no", "--github", "no", "--cards", "server"],
+      "\u0004",
+      undefined,
+      { tty: true },
+    );
+    const elapsed = Date.now() - started;
+    expect(w.code).not.toBe(0);
+    expect(w.out).toContain("no answer");
+    expect(elapsed).toBeLessThan(5_000);
+  });
+
+  it("fails a frameWorld child that never exits after 20 s, with its stdout and stderr in the message", () => {
+    const started = Date.now();
+    let message = "";
+    try {
+      frameWorld(["--container", "no", "--start-at-login", "no"], "", undefined, { hang: "bun" });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    const elapsed = Date.now() - started;
+    expect(message).toContain("waiting for an answer");
+    expect(message).toContain("stdout:");
+    expect(message).toContain("stderr:");
+    expect(elapsed).toBeGreaterThanOrEqual(18_000);
+    expect(elapsed).toBeLessThan(30_000);
+  }, 40_000);
 });
 
 describe("README, for a stranger", () => {
