@@ -22,6 +22,7 @@ const REMOTE_KEYS = [
   "waiting_profile",
   "hermes",
   "crew",
+  "scheduled",
 ] as const;
 
 export function pythonOver(machine: Machine, script: string, args: string[]): { cmd: string[]; input?: string } {

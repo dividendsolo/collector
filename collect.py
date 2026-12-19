@@ -43,6 +43,7 @@ WORK_STEPS = os.path.expanduser(WORK["steps"]) if WORK.get("steps") else None
 VERIFY_LABEL = CONFIG.get("verify_label")
 REPOS = os.path.expanduser(CONFIG.get("repos_dir") or "~/code")
 HERMES_ON = CONFIG.get("hermes") != "no"
+SCHEDULED_ON = CONFIG.get("scheduled") != "no"
 CREW_ON = CONFIG.get("crew") != "no"
 FOREMAN = os.path.expanduser(CONFIG["foreman_dir"]) if CONFIG.get("foreman_dir") and CREW_ON else None
 PAUSE_FILE = os.path.join(HERMES, "runs-paused")
@@ -592,7 +593,7 @@ def launchd_jobs():
     jobs = []
     for path in sorted(glob.glob(os.path.join(HOME, "Library/LaunchAgents/*.plist"))):
         label = os.path.basename(path)[:-6]
-        if not label.startswith(LAUNCHD_PREFIXES):
+        if LAUNCHD_PREFIXES and not label.startswith(LAUNCHD_PREFIXES):
             continue
         try:
             p = plistlib.load(open(path, "rb"))
@@ -756,6 +757,14 @@ def crontab_jobs(now):
         return []
     rows, _ = crontab.read(read_command(["crontab", "-l"]) or "", now)
     return rows
+
+
+def scheduled_jobs(now):
+    """This user's own scheduled jobs: the LaunchAgents in their own folder, never Apple's own, and their plain
+    crontab. A `scheduled` no answers the install's question with no: none of either shows."""
+    if not SCHEDULED_ON:
+        return []
+    return launchd_jobs() + crontab_jobs(now)
 
 
 def systemd_jobs(now):
@@ -3346,7 +3355,7 @@ def main():
         "tz": time.strftime("%Z"),
         "now": now.isoformat(),
         "jobs": tailnet_reasons((hermes_jobs(now) if HERMES_ON else [])
-                               + launchd_jobs() + crontab_jobs(now) + systemd_jobs(now)
+                               + scheduled_jobs(now) + systemd_jobs(now)
                                + docker_jobs(now), tailnet),
         "tailscale": tailnet,
         "hermes_gateway": hermes_gateway(now) if HERMES_ON else None,

@@ -163,6 +163,7 @@ export interface Config {
   cards?: CardsKind;
   hermes?: "yes" | "no";
   crew?: "yes" | "no";
+  scheduled?: "yes" | "no";
   [key: string]: unknown;
 }
 
@@ -211,6 +212,7 @@ export const CONFIG_KEYS = [
   "cards",
   "hermes",
   "crew",
+  "scheduled",
 ] as const;
 
 const KNOWN_KEYS = new Set<string>(CONFIG_KEYS);
@@ -330,6 +332,8 @@ export function badConfigValues(cfg: unknown): string[] {
     out.push(`hermes ${JSON.stringify(c.hermes)} is not yes or no`);
   if (c.crew != null && c.crew !== "yes" && c.crew !== "no")
     out.push(`crew ${JSON.stringify(c.crew)} is not yes or no`);
+  if (c.scheduled != null && c.scheduled !== "yes" && c.scheduled !== "no")
+    out.push(`scheduled ${JSON.stringify(c.scheduled)} is not yes or no`);
   if (c.card_start != null && !cardStartOf(c.card_start)) {
     const start = object(c.card_start);
     if (!start) out.push(`card_start ${JSON.stringify(c.card_start)} is not an object with action, profile and yolo`);

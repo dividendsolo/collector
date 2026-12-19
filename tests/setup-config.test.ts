@@ -84,6 +84,15 @@ describe("crew", () => {
   });
 });
 
+describe("scheduled", () => {
+  it("takes yes or no, and refuses anything else", () => {
+    expect(badConfigValues({ scheduled: "yes" })).toEqual([]);
+    expect(badConfigValues({ scheduled: "no" })).toEqual([]);
+    expect(badConfigValues({ scheduled: true })).toEqual(["scheduled true is not yes or no"]);
+    expect(badConfigValues({ scheduled: "maybe" })).toEqual(['scheduled "maybe" is not yes or no']);
+  });
+});
+
 describe("Needs attention", () => {
   it("names a config.json key Collector does not read, so a typo is not silent", () => {
     const w = warnings({
