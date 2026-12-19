@@ -216,6 +216,7 @@ exit 1
   return {
     home,
     config,
+    envPath,
     raw: () => read(config),
     env: () => read(envPath),
     code: r.status,
@@ -585,6 +586,12 @@ describe("install.sh asks where the cards live (collector#12)", () => {
     expect(w.bun).toContain("store/server.ts");
     expect(w.stdout).toContain("[x] Cards live: a card store on this Mac");
     expect(w.stdout).not.toContain(key);
+  });
+
+  it("writes the store's key to a .env only this account can read", () => {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no", "--github", "no", "--cards", "local"]);
+    expect(w.code).toBe(0);
+    expect(fs.statSync(w.envPath).mode & 0o777).toBe(0o600);
   });
 
   it("with --cards local and start-at-login yes: the login job starts the store, and the install starts no second copy", () => {

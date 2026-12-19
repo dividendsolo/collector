@@ -658,6 +658,7 @@ write_env() {
   grep -v "^$1=" "$ENV_PATH" > "$kept" || : > "$kept"
   printf '%s=%s\n' "$1" "$2" >> "$kept"
   mv "$kept" "$ENV_PATH"
+  chmod 600 "$ENV_PATH"
 }
 
 kiri_engine_runs() { "$(find_kiri)" engine status >/dev/null 2>&1; }
