@@ -10,7 +10,7 @@ import type {
   StoreComment,
 } from "../card-store";
 import type { StoreComment as FeedComment } from "../messages";
-import { ownerKey } from "../owner";
+import { ownerKey, ownerSetting } from "../owner";
 import type { Blocker, Row } from "./board";
 import type { CardSource, StoreHealth } from "./card-source";
 import type { Board, StoreSource } from "./config";
@@ -19,7 +19,7 @@ import { secret } from "./env";
 import { bearer, fetchWithTimeout, getJson, HttpError, why } from "./http";
 import { cardText, pickReason, type Reason } from "./text";
 
-export const COLLECTOR_WHO = ownerKey(process.env.COLLECTOR_OWNER ?? process.env.NEXT_PUBLIC_COLLECTOR_OWNER);
+export const COLLECTOR_WHO = ownerKey(ownerSetting());
 
 export const STORE_LIMIT = 1000;
 export const STORE_MAX_PAGES = 10;

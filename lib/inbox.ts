@@ -1,6 +1,6 @@
 import { moveTime } from "./journey";
 import { OWNER } from "./messages";
-import { ownerName } from "./owner";
+import { ownerName, ownerSetting } from "./owner";
 
 export interface InboxLease {
   agent: string;
@@ -23,7 +23,7 @@ export interface InboxMessage {
   replyTo?: string | null;
 }
 
-export const HANDLED_BY_PAGE = ownerName(process.env.NEXT_PUBLIC_COLLECTOR_OWNER);
+export const HANDLED_BY_PAGE = ownerName(ownerSetting());
 export const CARD_ROW = "card";
 export const AGENT_MAX = 64;
 export const NOTE_MAX = 500;
@@ -57,7 +57,7 @@ export const activeLease = (lease: InboxLease | null, now: number): InboxLease |
 
 export const toOf = (to: unknown): string => (typeof to === "string" && to.trim() ? to.trim() : OWNER);
 
-export const forOwner = (m: Pick<InboxMessage, "to">) => m.to === OWNER;
+export const forOwner = (m: Pick<InboxMessage, "to">, owner = OWNER) => m.to === owner;
 
 export const unhandled = (rows: InboxMessage[]) => rows.filter((r) => !r.handled && forOwner(r));
 

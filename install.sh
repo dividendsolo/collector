@@ -48,6 +48,8 @@ payments_item=0
 payment_products=""
 payments_ticked=""
 payment_existing=""
+NAME=""
+name=""
 ai_answered=0
 ai_ticked=""
 ai_readable="anthropic nous minimax kimi-coding xai-oauth"
@@ -81,6 +83,10 @@ say() { printf '%s\n' "$*"; }
 die() {
   printf 'collector: %s\n' "$*" >&2
   exit 1
+}
+
+name_ok() {
+  printf '%s' "$1" | grep -Eq "^[A-Za-z][A-Za-z'.-]*$"
 }
 
 usage() {
@@ -127,6 +133,9 @@ usage() {
     "  --payments <answers>" \
     "                    answer \"Do any of your products take payments?\" with no prompt: owner/name:stripe or" \
     "                    owner/name:polar, separated by commas, or none" \
+    "  --name <first name>" \
+    "                    answer \"What is your first name?\" with no prompt: the name the Inbox and the" \
+    "                    cards the page moves show" \
     "  --no-install-bun  fail instead of installing bun when it is missing" \
     "  -h, --help        this text" \
     "" \
@@ -279,6 +288,12 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --payments=*) PAYMENTS="${1#*=}" ;;
+    --name)
+      [ $# -ge 2 ] || die "--name needs a first name"
+      NAME="$2"
+      shift
+      ;;
+    --name=*) NAME="${1#*=}" ;;
     --no-install-bun) INSTALL_BUN=0 ;;
     -h | --help | help)
       usage
@@ -392,6 +407,11 @@ case "$SERVICES" in
     ;;
 esac
 
+if [ -n "$NAME" ] && ! name_ok "$NAME"; then
+  usage >&2
+  die "--name needs a first name: one word of letters"
+fi
+
 CONFIG_PATH="${COLLECTOR_CONFIG:-$HOME/.collector/config.json}"
 case "$CONFIG_PATH" in
   "~/"*) CONFIG_PATH="$HOME/${CONFIG_PATH#??}" ;;
@@ -504,6 +524,38 @@ ask_yes_no() {
 
 ask_container() { ask_yes_no "Run Collector in a container?" container; }
 ask_start_at_login() { ask_yes_no "Start Collector when you log in?" start_at_login; }
+
+env_value() {
+  [ -f "$ENV_PATH" ] || return 0
+  sed -n "s/^$1=//p" "$ENV_PATH" | tail -n 1
+}
+
+account_name() {
+  full="$(id -F 2>/dev/null || true)"
+  [ -n "$full" ] || full="${USER:-}"
+  [ -n "$full" ] || full="$(whoami 2>/dev/null || true)"
+  first="${full%% *}"
+  printf '%s' "${first:-owner}"
+}
+
+ask_name() {
+  saved="$(env_value COLLECTOR_OWNER)"
+  default="${saved:-$(account_name)}"
+  while :; do
+    printf 'Collector shows your name in the Inbox and on every card it moves. Your first name? [%s] ' "$default"
+    answer=""
+    if [ "$script_on_stdin" = 0 ]; then
+      IFS= read -r answer || die "no answer to: Your first name"
+    fi
+    if [ -t 0 ]; then :; else printf '\n'; fi
+    [ -n "$answer" ] || answer="$default"
+    if name_ok "$answer"; then
+      name="$answer"
+      return
+    fi
+    say "a first name is one word of letters: $answer"
+  done
+}
 
 port_free() {
   command -v python3 >/dev/null 2>&1 || return 0
@@ -2142,6 +2194,7 @@ show_summary() {
       say "  $payments_item. [x] Read your products' money: $payments_count products"
     fi
   fi
+  say "  $name_item. [x] Your name: $name"
 }
 
 save_answer() {
@@ -2556,6 +2609,16 @@ else
   fi
 fi
 
+name_item=$((payments_item + 1))
+if [ -n "$NAME" ]; then
+  name="$NAME"
+elif [ "$script_on_stdin" = 1 ]; then
+  name="$(env_value COLLECTOR_OWNER)"
+  [ -n "$name" ] || name="$(account_name)"
+else
+  ask_name
+fi
+
 youtube_saved=""
 if in_words youtube "$paid_ticked"; then
   youtube_saved="$youtube_channel"
@@ -2593,6 +2656,7 @@ else
     if [ "$payments_answered" = 1 ] && [ -n "$payment_products" ]; then
       menu="$menu, $payments_item to change which products take payments"
     fi
+    menu="$menu, $name_item to change your first name"
     printf '%s, or press Enter to start: ' "$menu"
     choice=""
     IFS= read -r choice || die "no answer to: $menu, or press Enter to start"
@@ -2616,6 +2680,7 @@ else
       "$projects_item") ask_projects ;;
       "$vendors_item") ask_vendors ;;
       "$payments_item") ask_payments ;;
+      "$name_item") ask_name ;;
       *) say "no answer is numbered $choice" ;;
     esac
   done
@@ -2722,6 +2787,8 @@ if [ "$cards" = local ]; then
   store_probe_url="http://127.0.0.1:$store_port"
 fi
 
+write_env COLLECTOR_OWNER "$name"
+
 if [ "$cards" = local ] || [ "$cards" = server ]; then
   write_env CARD_STORE_KEY "$store_key"
 fi
@@ -2809,6 +2876,8 @@ COLLECTOR_PORT="$port"
 export COLLECTOR_PORT
 COLLECTOR_HOST_PORT="$port"
 export COLLECTOR_HOST_PORT
+COLLECTOR_OWNER="$name"
+export COLLECTOR_OWNER
 
 if [ "$mode" = kiri ]; then
   kiri_bin="$(find_kiri)"

@@ -36,6 +36,7 @@ services:
       USER: ${USER:-collector}
       COLLECTOR_STATE_DIR: ${COLLECTOR_STATE_DIR:-${HOME}/.collector}
       COLLECTOR_CONFIG: ${COLLECTOR_CONFIG:-${HOME}/.collector/config.json}
+      COLLECTOR_OWNER: ${COLLECTOR_OWNER:-}
       COLLECTOR_ENV: ${COLLECTOR_ENV:-/run/collector-checkout/.env}
       CARD_STORE_KEY: ${CARD_STORE_KEY:-}
       COLLECTOR_LOCAL_NAMES: collector.kiri.local

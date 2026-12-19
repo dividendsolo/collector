@@ -1,5 +1,5 @@
 import { calendarDay, money } from "./format";
-import { ownerName } from "./owner";
+import { ownerName, ownerSetting } from "./owner";
 import {
   BUDGET_LABELS,
   type BudgetRange,
@@ -70,7 +70,7 @@ const part = (head: string, body: string) => `${head}\n${body}`;
 const written = (day: string) =>
   calendarDay(new Date(`${day}T00:00:00`), { month: "long", day: "numeric", year: "numeric" });
 
-export const senderName = (): string => ownerName(process.env.NEXT_PUBLIC_COLLECTOR_OWNER, "");
+export const senderName = (): string => ownerName(ownerSetting(), "");
 
 export const letterFor = (p: LetterFields & { letter: string | null }, signer: string): string =>
   p.letter?.trim() ? p.letter : letterOf(p, signer);

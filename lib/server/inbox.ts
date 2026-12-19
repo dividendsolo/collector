@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { activeLease, CARD_ROW, HANDLED_BY_PAGE, type InboxMessage, inboxRows, keyOf, toOf, unhandled } from "../inbox";
-import { cardMessages, literalStart } from "../messages";
+import { cardMessages, literalStart, OWNER } from "../messages";
 import { isRead } from "../snapshot";
 import { cardStore, cardUrl, readStoreComments } from "./card-store";
 import { messagePatterns } from "./comment-kinds";
@@ -158,6 +158,7 @@ function stateForPage(): { state: State; why?: string } {
 
 export interface InboxView {
   at: number;
+  owner: string;
   rows: InboxMessage[];
   messages: InboxMessage[];
   unhandled: number;
@@ -235,6 +236,7 @@ export async function inboxView(): Promise<InboxView> {
   if (cards.why) problems.push(cards.why);
   return {
     at: snap.at,
+    owner: OWNER,
     rows: inboxRows(rows),
     messages: inboxRows(cards.rows),
     unhandled: unhandled([...rows, ...cards.rows]).length,
