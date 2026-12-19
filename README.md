@@ -74,6 +74,17 @@ Collector has no reader for never appears in the question, and one you listed by
 stays in the config. `--ai-usage anthropic,minimax` answers it with no prompt, `--ai-usage none` shows none, and
 item 9 on the summary asks again and replaces the answer. A `curl | sh` install ticks the providers it found.
 
+Then it asks which other services you pay for: "Show other services you pay for?" over one numbered line each for X API,
+Vercel, Cloudflare, Jog, YouTube and Analytics, every line saying what Collector reads, when it warns you, and the
+`.env` line the service's key goes in. A service whose key is already in `.env` is ticked already, and a typed number
+takes a tick off or puts it back. For each ticked service the install asks for its key and writes it to the checkout's
+`.env` (`COLLECTOR_ENV` moves that file), and Enter at that prompt skips the key and says what stays empty until the
+line is there. YouTube takes no key: Collector charts the channel with the Google token on the machine that holds it, so
+the install asks for the channel's ID and saves it as `youtube` in `config.json`, on the machine that answer already
+names or on this one. A key never goes in `config.json`. `--services x,jog` answers the question with no prompt,
+`--services none` ticks none, and the summary's next item asks again. A `curl | sh` install ticks the services whose
+keys are in `.env`.
+
 Another
 folder or port: `COLLECTOR_DIR` and
 `COLLECTOR_PORT`, or `install.sh --help`. When it installs Bun, Bun goes into `~/.bun`, and `install.sh` runs it from
@@ -86,7 +97,7 @@ export PATH="$HOME/.bun/bin:$PATH"
 ```
 
 Apart from that the install writes `~/.collector/config.json` (`COLLECTOR_CONFIG` moves it), the card store's key
-in the checkout's `.env` (`COLLECTOR_ENV` moves it; in Kiri the collector container reads that same file, and the
+and the service keys in the checkout's `.env` (`COLLECTOR_ENV` moves it; in Kiri the collector container reads that same file, and the
 install passes it the key as well), a card store on this Mac's database as `~/.collector/cards.db`
 (`CARD_STORE_DB` moves it), and with a yes on a Mac the login jobs under `~/Library/LaunchAgents`. Nothing else
 leaves the Collector folder (only `node_modules` and `.next` inside it), and nothing at all is written on the
