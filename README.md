@@ -360,6 +360,12 @@ never changes a job or a card.
 
 ## Settings
 
+The install's answers are on the Settings page, at `#/settings`: one row for each question it asked, as a tick or a
+field, and a change saves at once and shows on the page without a reinstall. In a terminal, `bun run settings` asks the
+same questions with the current answer as the default, so Enter keeps one; `bun run settings --show` prints them all,
+`--list` prints their names, and `--set hermes=no` saves one with no prompt. The page and the command write the same
+settings, through `lib/server/settings.ts`: the answers in `config.json`, and the keys and your name in `.env`.
+
 Every key in `config.json` is optional, and Collector runs without the file at all. Two are worth knowing on the
 first day, since they change what the page reads rather than adding a panel to it:
 

@@ -33,6 +33,7 @@ import "./panels/repo-mark.css";
 import "./panels/roast.css";
 import "./panels/running.css";
 import "./panels/services.css";
+import "./panels/settings.css";
 import "./panels/store-bar.css";
 import "./panels/store-card.css";
 import "./panels/theme.css";
