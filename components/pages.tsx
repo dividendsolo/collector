@@ -33,6 +33,7 @@ import { useApi, useLive } from "./data";
 import { FocusControl } from "./focus";
 import { KindFilter, useKindFilter } from "./kind-filter";
 import { ProposalChecks } from "./proposal-checks";
+import { SetUpNote } from "./setup";
 import { useSide } from "./side";
 import { BlurToggle, Count, Icon, Money, PanelHead, PriorityPill, SkelItems, SkelRows } from "./ui";
 
@@ -316,6 +317,15 @@ function ActionsMinutes({ a }: { a?: any }) {
 
 export function JogMinutes({ j }: { j?: any }) {
   if (!j) return null;
+  if (j.unset)
+    return (
+      <div className="stat">
+        <span className="label">Jog minutes</span>
+        <span className="sub">
+          <SetUpNote text="No Jog token yet." id="service-jog" what="Jog" />
+        </span>
+      </div>
+    );
   if (j.error)
     return (
       <div className="stat">
@@ -493,7 +503,9 @@ export function ApisPage() {
             })
           ) : (
             <li>
-              <div className="sub">No vendors in config.json yet.</div>
+              <div className="sub">
+                <SetUpNote text="No status pages watched yet." id="vendors" what="the status pages" />
+              </div>
             </li>
           )}
         </ul>

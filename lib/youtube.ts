@@ -13,6 +13,7 @@ export interface YoutubeWeek {
 export interface YoutubeRead {
   weeks: YoutubeWeek[];
   error?: string;
+  unset?: true;
 }
 
 export const YOUTUBE_METRICS = ["views", "minutes", "subscribers", "likes", "comments"] as const;

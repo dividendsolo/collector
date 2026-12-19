@@ -3,6 +3,8 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { YoutubePanel } from "@/components/analytics";
+import { JogMinutes } from "@/components/pages";
 import { ServiceHealthPanel } from "@/components/services";
 import { SetUp, SetUpNote } from "@/components/setup";
 import { settingsView } from "@/lib/server/settings";
@@ -39,10 +41,49 @@ describe("a panel's setup link", () => {
       .filter((name) => name.endsWith(".tsx"))
       .flatMap((name) => {
         const text = fs.readFileSync(path.join(components, name), "utf8");
-        return [...text.matchAll(/<SetUp(?:Note)? id="([\w-]+)"/g)].map((match) => [name, match[1]] as const);
+        return [...text.matchAll(/<SetUp(?:Note)?\s[^>]*?\bid="([\w-]+)"/g)].map((match) => [name, match[1]] as const);
       });
     expect(links.length).toBeGreaterThan(0);
     for (const [name, id] of links) expect(asked, `${name} points at ${id}`).toContain(id);
+    const linked = new Set(links.map(([, id]) => id));
+    for (const id of [
+      "hermes",
+      "crew",
+      "ai",
+      "sites",
+      "projects",
+      "vendors",
+      "money",
+      "service-analytics",
+      "service-jog",
+      "youtube",
+    ])
+      expect(linked, `a panel offers ${id}`).toContain(id);
+  });
+});
+
+describe("a panel whose install answer was skipped", () => {
+  it("offers the YouTube channel row instead of a config error", () => {
+    const read = { weeks: [], error: "youtube.channel is not in config.json", unset: true as const };
+    const html = renderToStaticMarkup(createElement(YoutubePanel, { read }));
+    expect(html).toContain('href="#/settings?answer=youtube"');
+    expect(html).toContain("<span>No channel chosen yet.</span>");
+    expect(html).not.toContain("config.json");
+  });
+
+  it("offers the Jog token row instead of a missing-token error", () => {
+    const html = renderToStaticMarkup(
+      createElement(JogMinutes, { j: { error: "JOG_TOKEN is not in .env", unset: true } }),
+    );
+    expect(html).toContain('href="#/settings?answer=service-jog"');
+    expect(html).toContain("<span>No Jog token yet.</span>");
+    expect(html).not.toContain("JOG_TOKEN");
+  });
+
+  it("still names a real read error on a set-up panel", () => {
+    const html = renderToStaticMarkup(createElement(JogMinutes, { j: { error: "timed out" } }));
+    expect(html).toContain("Could not read: timed out");
+    expect(html).not.toContain("set-up");
   });
 });
 

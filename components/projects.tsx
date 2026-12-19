@@ -674,7 +674,7 @@ export function KeysPage() {
           <section className="panel">
             <div className="soon">
               <b>No payment providers yet.</b>
-              <span>Add a &quot;billing&quot; entry to config.json.</span>
+              <SetUp id="money" what="the products that take payments" />
             </div>
           </section>
         ) : null}

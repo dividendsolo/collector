@@ -17,6 +17,7 @@ import type { RepoStats } from "@/lib/server/github-repos";
 import { type YoutubeMetric, type YoutubeRead, youtubeTotal } from "@/lib/youtube";
 import { useApi } from "./data";
 import { RepoMark } from "./repo-mark";
+import { SetUpNote } from "./setup";
 import { Icon, PanelHead } from "./ui";
 
 const n = (v: number | null) => (v === null ? "—" : v.toLocaleString());
@@ -817,6 +818,8 @@ export function YoutubePanel({ read }: { read: YoutubeRead | undefined }) {
               ))}
               <span className="wk-span">3 mos</span>
             </>
+          ) : read.unset ? (
+            <SetUpNote text="No channel chosen yet." id="youtube" what="your YouTube channel" />
           ) : (
             (read.error ?? "No channel weeks yet.")
           )}
@@ -933,7 +936,11 @@ export function AnalyticsPage() {
           <SiteCards data={d} repos={repos} />
         ) : (
           <p className="sub an-note">
-            {errors.length ? errors.join("; ") : 'No analytics sources yet. Add them to "analytics" in config.json.'}
+            {errors.length ? (
+              errors.join("; ")
+            ) : (
+              <SetUpNote text="No analytics sources yet." id="service-analytics" what="site analytics" />
+            )}
           </p>
         )}
         {rows.length && errors.length ? <p className="sub an-note">{errors.join("; ")}</p> : null}
