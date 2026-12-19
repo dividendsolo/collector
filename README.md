@@ -21,8 +21,9 @@ curl -fsSL https://raw.githubusercontent.com/dividendsolo/collector/main/install
 ```
 
 It clones Collector into `~/collector`, installs [Bun](https://bun.sh) when you do not have it, installs the app's
-packages and builds it. Then it asks three questions, `Run Collector in a container? [Y/n]`,
-`Start Collector when you log in? [Y/n]` and `Use the GitHub account gh is signed in to, <login>? [Y/n]`, shows a
+packages and builds it. Then it asks four questions, `Run Collector in a container? [Y/n]`,
+`Start Collector when you log in? [Y/n]`, `Use the GitHub account gh is signed in to, <login>? [Y/n]` and
+`Cards live in 1) a card store on this Mac, 2) GitHub issues, 3) a card store on a server? [1]`, shows a
 summary with a tick you can change, saves the answers in
 `~/.collector/config.json`, starts Collector on http://127.0.0.1:4000 and opens the dashboard in your browser. A yes
 to the container question runs Collector in [Kiri](https://runkiri.com/); a missing Kiri is installed with Homebrew,
@@ -34,9 +35,18 @@ to the container question runs the app itself, and a yes on a Mac installs the l
 so Collector starts at every login, while a no runs it in this terminal and Ctrl-C stops it. `--container yes` or
 `--container no` answers the container question with no prompt, `--start-at-login yes` or
 `--start-at-login no` answers the login question, and `--github yes` or `--github no` answers the GitHub one. The
-GitHub question is how Collector reads cards, pull requests, merges, CI and deploys, and how it warns when your
+GitHub question is how Collector reads pull requests, merges, CI and deploys, and how it warns when your
 Actions minutes run out; a no means it never calls GitHub, and an install where `gh` is not installed or not signed
-in says so and turns GitHub off. Another folder or port: `COLLECTOR_DIR` and
+in says so and turns GitHub off.
+
+Where the cards live is its own answer, so a Collector with GitHub off still has a board. `1` keeps the cards in a
+card store on this Mac: the install makes its key, writes it to the checkout's `.env`, and starts the store with
+Collector. `2` keeps them in GitHub issues, which the install offers only after a yes to the GitHub question; it saves the 30
+repos the signed-in `gh` account pushed to last as `board.label_repos`, and keeps a list that is already there. `3`
+points Collector at the card store you run on a server, which the install reads once with your key before it saves
+anything, so a wrong address or key stops it there. `--cards local`, `--cards github` or `--cards server` answers
+this question with no prompt, and `--card-store-url` and `--card-store-key` answer its two server parts. Another
+folder or port: `COLLECTOR_DIR` and
 `COLLECTOR_PORT`, or `install.sh --help`. When it installs Bun, Bun goes into `~/.bun`, and `install.sh` runs it from
 there for the whole install. Bun's own installer adds it to your `PATH` only where your shell already has a startup
 file to edit; on an account that has none — which is what a new Mac account is — it prints the line instead, and the
@@ -46,9 +56,12 @@ next terminal needs it:
 export PATH="$HOME/.bun/bin:$PATH"
 ```
 
-Apart from that the install writes `~/.collector/config.json` (`COLLECTOR_CONFIG` moves it) and, with a yes on a Mac,
-the login job under `~/Library/LaunchAgents`: nothing else outside the Collector folder (only `node_modules` and
-`.next` inside it), no `.env`, and nothing at all on the machines it reads.
+Apart from that the install writes `~/.collector/config.json` (`COLLECTOR_CONFIG` moves it), the card store's key
+in the checkout's `.env` (`COLLECTOR_ENV` moves it; in Kiri the collector container reads that same file, and the
+install passes it the key as well), a card store on this Mac's database as `~/.collector/cards.db`
+(`CARD_STORE_DB` moves it), and with a yes on a Mac the login jobs under `~/Library/LaunchAgents`. Nothing else
+leaves the Collector folder (only `node_modules` and `.next` inside it), and nothing at all is written on the
+machines it reads.
 
 In a checkout you already have, the same script is in the folder:
 
@@ -109,14 +122,16 @@ runs on (`export PATH="$HOME/.bun/bin:$PATH"` first in a terminal that has never
 
 ```bash
 bun scripts/launchd.ts               # serve this checkout at login, on http://127.0.0.1:4000
+bun scripts/launchd.ts --store       # and the card store on this Mac, which the board reads
 bun scripts/launchd.ts --rebuild     # and the job that keeps it on main, below
 bun scripts/launchd.ts --claude-login # and the job that copies Claude Code's login from the Keychain
 bun scripts/launchd.ts --uninstall
 ```
 
 `--port 4001` serves another port; `--print` writes nothing and shows the jobs it would load. The serving and
-rebuild jobs write their output to `/tmp/collector.log`; the login job writes only a failure line, to
-`/tmp/collector-claude-login.log`.
+rebuild jobs write their output to `/tmp/collector.log`; the card store writes its output to
+`/tmp/collector-store.log`, the login job writes only a failure line, to `/tmp/collector-claude-login.log`, and
+`--store` is the folder job's: a container runs the store from `compose.yaml`.
 
 The rebuild job is the second one: every five minutes it checks whether the build the page serves is behind `main`
 and, when it is, pulls it and builds into `.next-rebuild` beside the served `.next`. A finished build is swapped in and
@@ -326,7 +341,7 @@ never read, so a typo cannot hide.
 | `statuses` | The card statuses Collector reads. `waiting` is the Waiting on you list: only its lanes, in the order written, so `{"waiting": ["blocked-on-me", "review-me"]}` shows exactly those two, in that order. `working` is the statuses that say a machine or a session holds the card, so a card there with no run behind it in a stale read shows how old the data is instead of the status. `done` is the statuses that mean finished: those cards are not open work and not a wait. Every set left out is the agent stack's own — and `waiting` uses `tickets`'s `each` when that is set, sorted by the agent stack's order as it always was, so a config with `each` keeps the exact list it had. The Card flow page lists the sets the page is reading. |
 | `tickets` | The lanes the page shows: `{"each": ["needs-info"], "count": ["needs-triage"], "all": ["needs-triage", "needs-info", "ready-for-agent"]}`. `each` is the older name for `statuses.waiting` (leave it out when you set that). The Waiting on you panel on the Dashboard lists every ticket in the waiting lanes, with the reason from the comment that moved it there, and one row with the count for each `count` lane. `all` lists every lane on the board, in board order, for the Work page and the open-card count. Without a `board`, `"command": ["my-tracker", "list", "{lane}", "--json"]` runs once per lane (with `{lane}` replaced) and prints a JSON list of tickets with `repo`, `number`, `title`, `url`, `priority`, `labels`, and `createdAt`. |
 | `board` | Cards whose lane is an issue label: `{"lanes": {"needs-info": null}, "priorities": {"P0": "P0"}, "label_repos": ["owner/repo"], "products": ["a-product", "another-product"], "interval": 10}`. The keys of `lanes` are lane labels (on top of `tickets`'s `all`), and the keys of `priorities` are the priority labels (P0, P1, P2); their values are not read. `label_repos` lists the repos to read; when `~/.local/bin/status repos --json` answers, its list is used instead. The open issues of those repos are read in one GraphQL search (1 point) every `interval` seconds while a page is open, and every minute when none has been open for two minutes. `products` is the order the queue puts your projects in when two cards have waited the same time, written as repo names: a repo the list does not name comes after every one it does. |
-| `store` | Where the cards of a repo that left GitHub live: `{"url": "http://127.0.0.1:4100", "key": "CARD_STORE_KEY"}`. `url` is the card store's address, and `key` names the line in `.env` that holds this machine's key for it. The board reads the store for every repo that is not in the `board` key's GitHub list, so a moved repo's cards show on the Dashboard, in Waiting on you and on the Work page like any other card, with the card's status as its lane and its priority and area from its own fields. A card the store holds opens its store page (`#/card/<repo>/<n>`): its description as Markdown, its status, priority, type and area, a form that changes those four, and its history; a store that does not answer says so on that page rather than falling back to GitHub. A store that stops answering shows a red bar on every page, and the cards from its last good read stay. The Proposals page keeps its own rows in the same store when this is set, so every Collector pointed at one store shows the same proposals; with no `store`, the proposals stay in `proposals.json` beside `config.json`. Left out, nothing is read from a store. |
+| `store` | Where the cards of a repo that left GitHub live: `{"url": "http://127.0.0.1:4100", "key": "CARD_STORE_KEY"}`. `url` is the card store's address, and `key` names the line in `.env` that holds this machine's key for it. The board reads the store for every repo that is not in the `board` key's GitHub list, so a moved repo's cards show on the Dashboard, in Waiting on you and on the Work page like any other card, with the card's status as its lane and its priority and area from its own fields. A card the store holds opens its store page (`#/card/<repo>/<n>`): its description as Markdown, its status, priority, type and area, a form that changes those four, and its history; a store that does not answer says so on that page rather than falling back to GitHub. A store that stops answering shows a red bar on every page, and the cards from its last good read stay. The Proposals page keeps its own rows in the same store when this is set, so every Collector pointed at one store shows the same proposals; with no `store`, the proposals stay in `proposals.json` beside `config.json`. The `cards` key decides whether the board reads the store at all: `"local"` and `"server"` read only the store, `"github"` reads none. |
 | `serve_devices` | The tailnet addresses of the devices that may use Collector through Tailscale Serve: `["100.64.0.1", "fd7a:115c:a1e0::1"]`. Tailscale Serve writes the caller's own address into `X-Forwarded-For`, so this list names devices, not people; a device that reaches the page over both IPv4 and IPv6 needs both addresses. Left out or empty, every tailnet request is refused, which is the default and the safe one. |
 | `subscriptions` | What you pay for: `[{"name": "Hosting", "amount": 20, "billing": "monthly", "currency": "USD", "renews": "2026-12-01"}]`. `billing` is `monthly` or `annual`, and `renews` is the day it next charges (`YYYY-MM-DD`), shown in the Renews column; a renewal inside the next 7 days is a warning in Priority tasks with the amount. |
 | `projects` | The repos on the Projects page: `{"owner/repo": {"stage": {"name": "first-100", "customers": 3, "as_of": "2026-11-30", "cold": "2026-11-16"}, "hosting": "vercel"}}`. `stage` is where the project stands on Sahil Lavingia's ladder — `idea`, `manual`, `build`, `first-100`, `grow` or `sustain` — or `shelf` (built and kept, not launched) or `none` (not a product on the ladder), and shows in the page's Stage column with the paying-customer count, the day that count was true (`as_of`) and a `cold` marker with its own day. `name` is required; the rest are optional. A stage value Collector does not know is refused by `bun run check:config` and named in Priority tasks, a stage written as a bare string included. A repo with no stage shows nothing there. `hosting` names where a project runs when nothing Collector can read names a host — `local`, `vercel`, `kamal`, `fly`, `netlify`, `railway` or `render` — and shows in the Hosting column; a value outside that list is refused the same way. `emoji` is the mark the page draws for a project that has no icon file of its own. A plain list of `owner/repo` strings also works, and the "Choose repos" button writes this key, keeping each repo's whole stage, hosting and emoji value when it saves. |
@@ -338,7 +353,8 @@ never read, so a typo cannot hide.
 | `repos_dir` | The folder that holds your repos (default `~/code`). |
 | `container` | Whether Collector runs in a container, `"yes"` or `"no"`, as the install's answer to "Run Collector in a container?"; a `"yes"` runs it in Kiri, installing Kiri with Homebrew when it is missing. |
 | `start_at_login` | Whether Collector starts when you log in, `"yes"` or `"no"`, as the install's answer to "Start Collector when you log in?"; a `"yes"` installs the login job with `scripts/launchd.ts`. |
-| `github` | Whether Collector reads GitHub with the `gh` command, `"yes"` or `"no"`, as the install's answer to "Use the GitHub account gh is signed in to?"; a `"no"` means Collector never calls GitHub, so cards, pull requests, merges, CI, deploys and the Actions minutes warning stay empty. |
+| `github` | Whether Collector reads GitHub with the `gh` command, `"yes"` or `"no"`, as the install's answer to "Use the GitHub account gh is signed in to?"; a `"no"` means Collector never calls GitHub, so pull requests, merges, CI, deploys and the Actions minutes warning stay empty. |
+| `cards` | Where the cards live, as the install's answer: `"local"` (a card store on this Mac), `"github"` (GitHub issues) or `"server"` (a card store you run). The board reads that one place: with `"github"` it reads the board's issues and no store, with `"local"` or `"server"` it reads the `store` key's card store and asks GitHub for no cards. Pull requests, merges, CI and deploys still come from `gh`. Left out, Collector reads both, the store beside the board. |
 | `foreman_dir` | The folder your foreman keeps its slot locks, `foreman.log` and run logs in. Set it to the folder your orchestrator uses; left out, the Crew panel stays empty. |
 | `crew_model` | The model the crew's profiles run by default: `"deepseek/deepseek-v4.1-flash-1214"`. The Crew panel's "Why this model" line compares a run's model with this to say whether the run is on the crew's default; left out, the panel trusts the profile's own `model.default` that `collect.py` reads, and a run with no reason names no default model. |
 | `proposal_checks` | The two rules the Proposals page marks a proposal against: `{"minimum_budget": 2000, "takes": ["website", "web-app"]}`. `minimum_budget` is the least a proposal can be worth and still qualify, in dollars; the budget range a client picks qualifies when its top reaches it. `takes` is the kinds of work you take, from `website`, `web-app`, `agent-crew` and `other`; a proposal whose answer is not in the list carries a flag. Left out, there is no minimum and you take everything but `other`. Each proposal then shows one badge ("Qualified", "1 flag", "2 missing") and, opened, its four checks with the line that says why. |

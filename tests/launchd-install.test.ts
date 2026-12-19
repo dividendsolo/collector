@@ -9,6 +9,7 @@ const SCRIPT = path.join(ROOT, "scripts", "launchd.ts");
 const SERVING = "com.example.collector.plist";
 const REBUILD = "com.example.collector-rebuild.plist";
 const LOGIN = "com.example.collector-claude-login.plist";
+const STORE = "com.example.collector-store.plist";
 const UID = process.getuid?.() ?? 0;
 
 const temp = (name: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), name)));
@@ -94,6 +95,9 @@ describe("the launchd plists are templates", () => {
     expect(login).toContain("scripts/claude-login.sh");
     expect(login).toContain("<key>StartInterval</key><integer>300</integer>");
     expect(login).toContain("<key>RunAtLoad</key><true/>");
+    const store = fs.readFileSync(path.join(ROOT, "launchd", STORE), "utf8");
+    expect(store).toContain("/path/to/collector");
+    expect(store).toContain("store/server.ts");
   });
 });
 
@@ -113,6 +117,7 @@ describe("scripts/launchd.ts", () => {
     expect(w.out).toContain("Collector is at http://127.0.0.1:4000");
     expect(fs.existsSync(path.join(agentsOf(w.home), REBUILD))).toBe(false);
     expect(fs.existsSync(path.join(agentsOf(w.home), LOGIN))).toBe(false);
+    expect(fs.existsSync(path.join(agentsOf(w.home), STORE))).toBe(false);
   });
 
   it("names a bun path that survives a Homebrew upgrade, never the versioned Cellar folder", () => {
@@ -153,6 +158,16 @@ describe("scripts/launchd.ts", () => {
     expect(w.out).toContain("copied from the Keychain to claude-login.json");
   });
 
+  it("adds the card store job with --store, so a card store on this Mac starts at every login", () => {
+    const w = world(["--store"]);
+    expect(w.code).toBe(0);
+    const text = plistOf(w.home, STORE);
+    expect(text).toContain("<string>store/server.ts</string>");
+    expect(text).not.toContain("/path/to/");
+    expect(w.loads()).toEqual([...w.loaded(SERVING), ...w.loaded(STORE)]);
+    expect(w.out).toContain("the card store starts at every login");
+  });
+
   it("loads a job again without failing when it is already loaded: the old one comes out first", () => {
     const w = world();
     const again = spawnSync("bun", [SCRIPT, "--launchctl", path.join(w.home, "fake-launchctl")], {
@@ -181,15 +196,17 @@ describe("scripts/launchd.ts", () => {
       `bootout gui/${UID}/com.example.collector`,
       `bootout gui/${UID}/com.example.collector-rebuild`,
       `bootout gui/${UID}/com.example.collector-claude-login`,
+      `bootout gui/${UID}/com.example.collector-store`,
     ]);
     expect(w.out).toContain("no longer starts at login");
   });
 
   it("--uninstall removes the plists an earlier run wrote", () => {
-    const w = world(["--rebuild", "--claude-login"]);
+    const w = world(["--rebuild", "--claude-login", "--store"]);
     expect(fs.existsSync(path.join(agentsOf(w.home), SERVING))).toBe(true);
     expect(fs.existsSync(path.join(agentsOf(w.home), REBUILD))).toBe(true);
     expect(fs.existsSync(path.join(agentsOf(w.home), LOGIN))).toBe(true);
+    expect(fs.existsSync(path.join(agentsOf(w.home), STORE))).toBe(true);
     const out = spawnSync("bun", [SCRIPT, "--uninstall", "--launchctl", path.join(w.home, "fake-launchctl")], {
       cwd: ROOT,
       encoding: "utf8",
@@ -199,6 +216,7 @@ describe("scripts/launchd.ts", () => {
     expect(fs.existsSync(path.join(agentsOf(w.home), SERVING))).toBe(false);
     expect(fs.existsSync(path.join(agentsOf(w.home), REBUILD))).toBe(false);
     expect(fs.existsSync(path.join(agentsOf(w.home), LOGIN))).toBe(false);
+    expect(fs.existsSync(path.join(agentsOf(w.home), STORE))).toBe(false);
   });
 
   it("escapes a checkout path that would break the plist XML, so what it writes is still a plist", () => {
@@ -260,7 +278,7 @@ describe("the container job, installed alone (collector#572)", () => {
     expect(w.loads()).toEqual(w.loaded(CONTAINER));
     expect(w.out).toContain("published on 127.0.0.1:4002");
     expect(w.out).toContain("to stop that: bun scripts/launchd.ts --uninstall --container\n");
-    for (const file of [SERVING, REBUILD, LOGIN]) {
+    for (const file of [SERVING, REBUILD, LOGIN, STORE]) {
       expect(fs.existsSync(path.join(agentsOf(w.home), file))).toBe(false);
     }
   });

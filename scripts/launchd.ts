@@ -25,6 +25,7 @@ const SERVING = "com.example.collector.plist";
 const REBUILD = "com.example.collector-rebuild.plist";
 const CONTAINER = "com.example.collector-container.plist";
 const LOGIN = "com.example.collector-claude-login.plist";
+const STORE = "com.example.collector-store.plist";
 const uninstall = argv.includes("--uninstall");
 const files = container
   ? [CONTAINER]
@@ -32,6 +33,7 @@ const files = container
       SERVING,
       ...(argv.includes("--rebuild") || uninstall ? [REBUILD] : []),
       ...(argv.includes("--claude-login") || uninstall ? [LOGIN] : []),
+      ...(argv.includes("--store") || uninstall ? [STORE] : []),
     ];
 
 const isCheckout = (dir: string, files: string[]) => files.every((f) => fs.existsSync(path.join(dir, f)));
@@ -47,8 +49,8 @@ if (name && !container) {
   warn("--label names the container job's own label: it goes with --container");
   process.exit(1);
 }
-if (container && (argv.includes("--rebuild") || argv.includes("--claude-login"))) {
-  warn("--container installs the container job alone: run it without --rebuild or --claude-login");
+if (container && (argv.includes("--rebuild") || argv.includes("--claude-login") || argv.includes("--store"))) {
+  warn("--container installs the container job alone: run it without --rebuild, --claude-login or --store");
   process.exit(1);
 }
 if (name && !/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(name)) {
@@ -162,6 +164,8 @@ for (const job of jobs) {
 if (failed) process.exit(1);
 
 if (files.includes(LOGIN)) say("the Claude login is copied from the Keychain to claude-login.json every five minutes");
+if (!container && files.includes(STORE))
+  say("the card store starts at every login: its key, port and database are in the .env and the state folder");
 if (container) {
   say(`the collector container is rebuilt from main every five minutes, and published on 127.0.0.1:${port}`);
   say(`to stop that: bun scripts/launchd.ts --uninstall --container${name ? ` --label ${name}` : ""}`);

@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -10,7 +10,9 @@ const INSTALL = read("install.sh");
 const README = read("README.md");
 const section = (name: string) => README.split(`## ${name}`)[1].split("\n## ")[0];
 const ONE_COMMAND = "curl -fsSL https://raw.githubusercontent.com/dividendsolo/collector/main/install.sh | sh";
-const ours = () => /\b[\w-]+@[\w-]+\b|\.ts\.net|\/home\/\w+|tail\d{4,}/i;
+const ours = () => /\.ts\.net|\/Users\/|\/home\/\w+|tail\d{4,}/i;
+const CARD_STORE_URL = /^http:\/\/(127\.0\.0\.1|store):4\d{3}$/;
+const localCards = { cards: "local", store: { url: expect.stringMatching(CARD_STORE_URL), key: "CARD_STORE_KEY" } };
 
 describe("install.sh", () => {
   it("is a valid sh script, and prints its help read from a pipe (`curl | sh`)", () => {
@@ -128,6 +130,7 @@ function frameWorld(
   if (ghMode === "signed-in") fs.writeFileSync(ghSignedIn, "on");
   const config = path.join(dir, "config.json");
   if (existing !== undefined) fs.writeFileSync(config, existing);
+  const envPath = path.join(dir, "env");
   const script = (name: string, body: string) => {
     fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}`);
     fs.chmodSync(path.join(bin, name), 0o755);
@@ -137,7 +140,9 @@ function frameWorld(
   const kiriBody =
     `if [ "$1" = "engine" ] && [ "$2" = "status" ]; then [ -f ${engine} ]; exit $?; fi\n` +
     `printf 'args=%s\\n' "$*" >> ${kiriLog}\n` +
-    `printf 'port=%s\\n' "\${COLLECTOR_HOST_PORT:-}" >> ${kiriLog}\n`;
+    `printf 'port=%s\\n' "\${COLLECTOR_HOST_PORT:-}" >> ${kiriLog}\n` +
+    `printf 'card_store_key=%s\\n' "\${CARD_STORE_KEY:-}" >> ${kiriLog}\n` +
+    `printf 'card_store_keys=%s\\n' "\${CARD_STORE_KEYS:-}" >> ${kiriLog}\n`;
   const startsEngine = tools.engine === "never" ? "" : `[ "$1" = "-a" ] && [ "$2" = "Kiri" ] && : > ${engine}\n`;
   script(
     "bun",
@@ -192,6 +197,11 @@ if [ "$1" = "auth" ] && [ "$2" = "login" ]; then
   [ ${ghMode === "signs-in" ? 1 : 0} = 1 ] && : > ${ghSignedIn}
   exit 0
 fi
+if [ "$1" = "repo" ] && [ "$2" = "list" ]; then
+  printf '%s\\n' "$*" | grep -q -- "--no-archived" || exit 1
+  printf 'octo-user/one\\nocto-user/two\\n'
+  exit 0
+fi
 if [ "$1" = "api" ] && [ "$2" = "user" ]; then
   [ -f ${ghSignedIn} ] || exit 1
   printf '%s\\n' ${tools.login ?? "octo-user"}
@@ -206,14 +216,16 @@ exit 1
     cwd: ROOT,
     encoding: "utf8",
     input,
-    env: { ...process.env, HOME: home, COLLECTOR_CONFIG: config, PATH: `${bin}:/usr/bin:/bin` },
+    env: { ...process.env, HOME: home, COLLECTOR_CONFIG: config, COLLECTOR_ENV: envPath, PATH: `${bin}:/usr/bin:/bin` },
   });
   const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
   const cfg = () => (fs.existsSync(config) ? JSON.parse(fs.readFileSync(config, "utf8")) : null);
   return {
     home,
     config,
+    envPath,
     raw: () => read(config),
+    env: () => read(envPath),
     code: r.status,
     out: `${r.stdout}${r.stderr}`,
     stdout: r.stdout,
@@ -231,7 +243,7 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
   it("with --start-at-login yes: asks nothing, saves yes, installs the serving job, prints the summary and opens the dashboard", () => {
     const w = frameWorld(["--container", "no", "--start-at-login", "yes"]);
     expect(w.code).toBe(0);
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "yes", github: "no" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "yes", github: "no", ...localCards });
     expect(w.launchctl).toContain("bootstrap");
     expect(w.launchctl).toContain(path.join(w.home, "Library", "LaunchAgents", "com.example.collector.plist"));
     expect(w.stdout).toContain("Summary:");
@@ -243,7 +255,7 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
   it("with --start-at-login no: saves no, calls no launchctl, starts Collector in the terminal and opens the dashboard", () => {
     const w = frameWorld(["--container", "no", "--start-at-login", "no"]);
     expect(w.code).toBe(0);
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no", ...localCards });
     expect(w.launchctl).toBe("");
     expect(w.bun).toContain("start");
     expect(w.stdout).toContain("[ ] Start Collector when you log in: no");
@@ -253,7 +265,13 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
   it("keeps the other keys of an existing config when it saves the answers", () => {
     const w = frameWorld(["--container", "no", "--start-at-login", "no"], "", '{"machines":[{"name":"laptop"}]}\n');
     expect(w.code).toBe(0);
-    expect(w.cfg()).toEqual({ machines: [{ name: "laptop" }], container: "no", start_at_login: "no", github: "no" });
+    expect(w.cfg()).toEqual({
+      machines: [{ name: "laptop" }],
+      container: "no",
+      start_at_login: "no",
+      github: "no",
+      ...localCards,
+    });
   });
 
   it("stops with the file named, and leaves a config that does not parse as it was", () => {
@@ -269,19 +287,19 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
   it("reads an answer from a piped run, and an empty answer takes yes without waiting", () => {
     const no = frameWorld([], "n\nn\n");
     expect(no.code).toBe(0);
-    expect(no.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no" });
+    expect(no.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no", ...localCards });
     expect(no.launchctl).toBe("");
     expect(no.opened.trim()).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     const yes = frameWorld([], "");
     expect(yes.code).toBe(0);
-    expect(yes.cfg()).toEqual({ container: "yes", start_at_login: "yes", github: "no" });
+    expect(yes.cfg()).toEqual({ container: "yes", start_at_login: "yes", github: "no", ...localCards });
     expect(yes.launchctl).toContain("bootstrap");
   });
 
   it("shows a summary whose tick the user can change before starting", () => {
-    const w = frameWorld([], "n\nn\n2\ny\n\n");
+    const w = frameWorld([], "n\nn\n\n2\ny\n\n");
     expect(w.code).toBe(0);
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "yes", github: "no" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "yes", github: "no", ...localCards });
     expect(w.launchctl).toContain("bootstrap");
     expect(w.stdout).toContain("[ ] Start Collector when you log in: no");
     expect(w.stdout).toContain("[x] Start Collector when you log in: yes");
@@ -301,8 +319,8 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
   it("with --container yes and Kiri running: answers with no prompt, builds and starts Collector in Kiri, and the summary says Kiri", () => {
     const w = frameWorld(["--container", "yes", "--start-at-login", "no"]);
     expect(w.code).toBe(0);
-    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "no", github: "no" });
-    expect(w.kiri).toContain("args=compose up -d --build collector");
+    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "no", github: "no", ...localCards });
+    expect(w.kiri).toContain("args=compose --profile store up -d --build collector store");
     expect(w.kiri).toMatch(/port=4\d{3}/);
     expect(w.bun).not.toMatch(/^start$/m);
     expect(w.stdout).not.toContain("[Y/n]");
@@ -313,7 +331,7 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
   it("with --start-at-login yes in Kiri: installs the container job, not the serving job", () => {
     const w = frameWorld(["--container", "yes", "--start-at-login", "yes"]);
     expect(w.code).toBe(0);
-    expect(w.kiri).toContain("args=compose up -d --build collector");
+    expect(w.kiri).toContain("args=compose --profile store up -d --build collector store");
     expect(w.launchctl).toContain("com.example.collector-container.plist");
     expect(w.launchctl).not.toContain("com.example.collector.plist ");
     expect(w.stdout).toContain("[x] Run Collector in a container: yes (Kiri)");
@@ -328,8 +346,8 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
     });
     expect(w.code).toBe(0);
     expect(w.brew).toContain("install kiri");
-    expect(w.kiri).toContain("args=compose up -d --build collector");
-    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "no", github: "no" });
+    expect(w.kiri).toContain("args=compose --profile store up -d --build collector store");
+    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "no", github: "no", ...localCards });
     expect(w.stdout).toContain("[x] Run Collector in a container: yes (Kiri, installed with Homebrew)");
     expect(w.opened.trim()).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
   });
@@ -343,7 +361,7 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
     expect(w.code).toBe(0);
     expect(w.brew).toContain("install kiri");
     expect(w.opened).toContain("-a Kiri");
-    expect(w.kiri).toContain("args=compose up -d --build collector");
+    expect(w.kiri).toContain("args=compose --profile store up -d --build collector store");
     expect(w.stdout).toContain("Collector is running in Kiri at http://127.0.0.1:");
   });
 
@@ -369,7 +387,7 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
     expect(w.kiri).toBe("");
     expect(w.stdout).toContain("https://runkiri.com/");
     expect(w.bun).toContain("start");
-    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "no", github: "no" });
+    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "no", github: "no", ...localCards });
     expect(w.stdout).toContain(
       "[ ] Run Collector in a container: no (from the folder; Kiri is not installed: https://runkiri.com/)",
     );
@@ -382,7 +400,7 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
     expect(w.kiri).toBe("");
     expect(w.brew).toBe("");
     expect(w.bun).toContain("start");
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no", ...localCards });
     expect(w.stdout).toContain("[ ] Run Collector in a container: no (from the folder)");
     expect(w.stdout).not.toContain("[Y/n]");
   });
@@ -391,15 +409,15 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
     const w = frameWorld([], "\ny\n");
     expect(w.code).toBe(0);
     expect(w.stdout).toContain("Run Collector in a container? [Y/n]");
-    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "yes", github: "no" });
-    expect(w.kiri).toContain("args=compose up -d --build collector");
+    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "yes", github: "no", ...localCards });
+    expect(w.kiri).toContain("args=compose --profile store up -d --build collector store");
   });
 
   it("lets the summary tick change the container answer, then run in Kiri", () => {
-    const w = frameWorld([], "n\nn\n1\ny\n\n");
+    const w = frameWorld([], "n\nn\n\n1\ny\n\n");
     expect(w.code).toBe(0);
-    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "no", github: "no" });
-    expect(w.kiri).toContain("args=compose up -d --build collector");
+    expect(w.cfg()).toEqual({ container: "yes", start_at_login: "no", github: "no", ...localCards });
+    expect(w.kiri).toContain("args=compose --profile store up -d --build collector store");
     expect(w.stdout).toContain("[ ] Run Collector in a container: no (from the folder)");
     expect(w.stdout).toContain("[x] Run Collector in a container: yes (Kiri)");
   });
@@ -422,7 +440,7 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
     });
     expect(w.code).toBe(0);
     expect(w.stdout).toContain("Use the GitHub account gh is signed in to, octo-user? [Y/n]");
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "yes" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "yes", ...localCards });
     expect(w.stdout).toContain("[x] Use the GitHub account gh is signed in to, octo-user: yes");
   });
 
@@ -432,7 +450,7 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
       login: "octo-user",
     });
     expect(w.code).toBe(0);
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "yes" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "yes", ...localCards });
   });
 
   it("with --github yes and gh signed in: answers with no prompt and names the login on the summary", () => {
@@ -440,7 +458,7 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
       gh: "signed-in",
       login: "octo-user",
     });
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "yes" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "yes", ...localCards });
     expect(w.stdout).not.toContain("[Y/n]");
     expect(w.stdout).toContain("[x] Use the GitHub account gh is signed in to, octo-user: yes");
   });
@@ -451,7 +469,7 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
       login: "octo-user",
     });
     expect(w.code).toBe(0);
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no", ...localCards });
     expect(w.stdout).toContain(
       "GitHub stays off: no cards, pull requests, merges, CI, deploys or Actions minutes warning",
     );
@@ -465,11 +483,11 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
     expect(w.stdout).toContain("gh is not signed in");
     expect(w.stdout).toContain("Run gh auth login, then run this install again.");
     expect(w.gh).not.toContain("auth login");
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no", ...localCards });
   });
 
   it("with gh signed out in a terminal: offers gh auth login, shows what gh prints, then asks for the account", () => {
-    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "\ny\n", undefined, {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "\ny\n\n", undefined, {
       gh: "signs-in",
       login: "octo-user",
       tty: true,
@@ -479,35 +497,35 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
     expect(w.gh).toContain("auth login");
     expect(w.stdout).toContain("First copy your one-time code: ABCD-1234");
     expect(w.stdout).toContain("Use the GitHub account gh is signed in to, octo-user? [Y/n]");
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "yes" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "yes", ...localCards });
   });
 
   it("with gh signed out in a terminal: a no to the sign-in runs no gh auth login and turns GitHub off", () => {
-    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "n\n", undefined, {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "n\n\n", undefined, {
       gh: "signs-in",
       tty: true,
     });
     expect(w.code).toBe(0);
     expect(w.gh).not.toContain("auth login");
     expect(w.stdout).toContain("GitHub stays off");
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no", ...localCards });
   });
 
   it("with a gh auth login that does not finish: says so and turns GitHub off", () => {
-    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "\n", undefined, {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "\n\n", undefined, {
       gh: "signed-out",
       tty: true,
     });
     expect(w.code).toBe(0);
     expect(w.stdout).toContain("First copy your one-time code: ABCD-1234");
     expect(w.stdout).toContain("gh auth login did not finish");
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no", ...localCards });
   });
 
   it("with gh not installed: says where gh comes from, names what stays empty, and saves no", () => {
     const w = frameWorld(["--container", "no", "--start-at-login", "no"], "", undefined, { gh: "missing" });
     expect(w.code).toBe(0);
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no", ...localCards });
     expect(w.stdout).toContain("https://cli.github.com/");
     expect(w.stdout).toContain(
       "GitHub stays off: no cards, pull requests, merges, CI, deploys or Actions minutes warning",
@@ -517,9 +535,9 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
   });
 
   it("lets the summary tick change the GitHub answer, then saves it", () => {
-    const w = frameWorld([], "n\nn\nn\n3\ny\n\n", undefined, { gh: "signed-in", login: "octo-user" });
+    const w = frameWorld([], "n\nn\nn\n\n3\ny\n\n", undefined, { gh: "signed-in", login: "octo-user" });
     expect(w.code).toBe(0);
-    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "yes" });
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "yes", ...localCards });
     expect(w.stdout).toContain("[ ] Use GitHub: no");
     expect(w.stdout).toContain("[x] Use the GitHub account gh is signed in to, octo-user: yes");
   });
@@ -530,6 +548,188 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
     expect(w.out).toContain("Options:");
     expect(w.cfg()).toBeNull();
     expect(w.opened).toBe("");
+  });
+});
+
+const STORE_JS = `const http = require("node:http");
+const fs = require("node:fs");
+const key = process.argv[2];
+const server = http.createServer((request, response) => {
+  const ok = request.headers.authorization === "Bearer " + key;
+  response.writeHead(ok ? 200 : 401, { "content-type": "application/json" });
+  response.end(JSON.stringify(ok ? { cards: [] } : { error: "that key is not this machine's" }));
+});
+server.listen(0, "127.0.0.1", () => fs.writeFileSync(process.argv[3], String(server.address().port)));
+`;
+
+const storeOn = async (key: string) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-store-"));
+  fs.writeFileSync(path.join(dir, "store.js"), STORE_JS);
+  const portFile = path.join(dir, "port");
+  const child = spawn(process.execPath, [path.join(dir, "store.js"), key, portFile], { stdio: "ignore" });
+  for (let tries = 0; tries < 300 && !fs.existsSync(portFile); tries++)
+    await new Promise((done) => setTimeout(done, 10));
+  const port = Number(fs.readFileSync(portFile, "utf8"));
+  return {
+    port,
+    close: () => {
+      child.kill();
+      fs.rmSync(dir, { recursive: true, force: true });
+    },
+  };
+};
+
+describe("install.sh asks where the cards live (collector#12)", () => {
+  it("with --cards local: saves a store on this Mac, its key in .env, and starts the store from the folder", () => {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no", "--github", "no", "--cards", "local"]);
+    expect(w.code).toBe(0);
+    expect(w.cfg().cards).toBe("local");
+    expect(w.cfg().store).toEqual({ url: expect.stringMatching(CARD_STORE_URL), key: "CARD_STORE_KEY" });
+    expect(w.cfg().board).toBeUndefined();
+    const key = /^CARD_STORE_KEY=(\S+)$/m.exec(w.env())?.[1] ?? "";
+    expect(key).toHaveLength(48);
+    expect(w.env()).toContain(`CARD_STORE_KEYS={"this-mac":"${key}"}`);
+    expect(w.env()).toContain(`CARD_STORE_DB=${path.join(path.dirname(w.config), "cards.db")}`);
+    expect(w.bun).toContain("store/server.ts");
+    expect(w.stdout).toContain("[x] Cards live: a card store on this Mac");
+    expect(w.stdout).not.toContain(key);
+  });
+
+  it("writes the store's key to a .env only this account can read", () => {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no", "--github", "no", "--cards", "local"]);
+    expect(w.code).toBe(0);
+    expect(fs.statSync(w.envPath).mode & 0o777).toBe(0o600);
+  });
+
+  it("with --cards local and start-at-login yes: the login job starts the store, and the install starts no second copy", () => {
+    const w = frameWorld(["--container", "no", "--start-at-login", "yes", "--github", "no", "--cards", "local"]);
+    expect(w.code).toBe(0);
+    expect(w.launchctl).toContain("com.example.collector-store.plist");
+    expect(w.bun).toContain("--store");
+    expect(w.bun).not.toContain("store/server.ts");
+  });
+
+  it("with --cards github: saves GitHub issues as the source, no store, and starts no store", () => {
+    const w = frameWorld(
+      ["--container", "no", "--start-at-login", "no", "--github", "yes", "--cards", "github"],
+      "",
+      undefined,
+      {
+        gh: "signed-in",
+        login: "octo-user",
+      },
+    );
+    expect(w.code).toBe(0);
+    expect(w.cfg().cards).toBe("github");
+    expect(w.cfg().store).toBeUndefined();
+    expect(w.cfg().board.lanes["needs-triage"]).toBeNull();
+    expect(w.cfg().board.label_repos).toEqual(["octo-user/one", "octo-user/two"]);
+    expect(w.gh).toContain("repo list octo-user");
+    expect(w.env()).not.toContain("CARD_STORE_KEY");
+    expect(w.bun).not.toContain("store/server.ts");
+    expect(w.stdout).toContain("[x] Cards live: GitHub issues");
+  });
+
+  it("with --cards github and a board that already names its repos: keeps them", () => {
+    const existing = JSON.stringify({
+      board: { lanes: { "needs-info": null }, priorities: {}, label_repos: ["mine/kept"] },
+    });
+    const w = frameWorld(
+      ["--container", "no", "--start-at-login", "no", "--github", "yes", "--cards", "github"],
+      "",
+      existing,
+      { gh: "signed-in", login: "octo-user" },
+    );
+    expect(w.code).toBe(0);
+    expect(w.cfg().board.label_repos).toEqual(["mine/kept"]);
+  });
+
+  it("with --container yes and --cards local: the collector container gets the key the store got", () => {
+    const w = frameWorld(["--container", "yes", "--start-at-login", "no", "--github", "no", "--cards", "local"]);
+    expect(w.code).toBe(0);
+    const key = /^CARD_STORE_KEY=(\S+)$/m.exec(w.env())?.[1] ?? "";
+    expect(key).toHaveLength(48);
+    expect(w.kiri).toContain(`card_store_key=${key}`);
+    expect(w.kiri).toContain(`card_store_keys={"this-mac":"${key}"}`);
+    expect(w.cfg().store.url).toBe("http://store:4100");
+  });
+
+  it("compose gives the collector container the checkout's own .env and the store's key", () => {
+    const compose = read("compose.yaml");
+    const collector = compose.split("\n  collector:\n")[1];
+    expect(collector).toContain("COLLECTOR_ENV: ${COLLECTOR_ENV:-/run/collector-checkout/.env}");
+    expect(collector).toContain("CARD_STORE_KEY: ${CARD_STORE_KEY:-}");
+    expect(collector).toContain("- .:/run/collector-checkout:ro");
+    expect(compose).not.toContain("code/collector/.env");
+  });
+
+  it("answers GitHub issues with a store on this Mac when GitHub is off, and says why", () => {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no", "--github", "no", "--cards", "github"]);
+    expect(w.code).toBe(0);
+    expect(w.cfg().cards).toBe("local");
+    expect(w.stdout).toContain("Collector is not reading GitHub, so the cards live in a store on this Mac.");
+  });
+
+  it("with --cards server: reads the store with its key, then saves the address and the key in .env", async () => {
+    const key = "0123456789abcdef0123456789abcdef";
+    const store = await storeOn(key);
+    const w = frameWorld([
+      "--container",
+      "no",
+      "--start-at-login",
+      "no",
+      "--github",
+      "no",
+      "--cards",
+      "server",
+      "--card-store-url",
+      `http://127.0.0.1:${store.port}`,
+      "--card-store-key",
+      key,
+    ]);
+    await store.close();
+    expect(w.code).toBe(0);
+    expect(w.cfg().cards).toBe("server");
+    expect(w.cfg().store).toEqual({ url: `http://127.0.0.1:${store.port}`, key: "CARD_STORE_KEY" });
+    expect(w.env()).toContain(`CARD_STORE_KEY=${key}`);
+    expect(w.env()).not.toContain("CARD_STORE_KEYS");
+    expect(w.stdout).toContain(`The card store at http://127.0.0.1:${store.port} answers`);
+    expect(w.stdout).toContain(`[x] Cards live: the card store at http://127.0.0.1:${store.port}`);
+    expect(w.bun).not.toContain("store/server.ts");
+  });
+
+  it("with --cards server and a store that refuses the key: stops, names the store, and saves nothing", async () => {
+    const store = await storeOn("another-machines-key-0000");
+    const w = frameWorld([
+      "--container",
+      "no",
+      "--start-at-login",
+      "no",
+      "--cards",
+      "server",
+      "--card-store-url",
+      `http://127.0.0.1:${store.port}`,
+      "--card-store-key",
+      "0000000000000000not-this-one",
+    ]);
+    await store.close();
+    expect(w.code).not.toBe(0);
+    expect(w.out).toContain("refused the key (401)");
+    expect(w.cfg()).toBeNull();
+  });
+
+  it("with --cards server and no address or key: stops and says what a server store needs, and changes nothing", () => {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no", "--cards", "server"]);
+    expect(w.code).not.toBe(0);
+    expect(w.out).toContain("a card store on a server needs its address");
+    expect(w.cfg()).toBeNull();
+  });
+
+  it("refuses a --cards value it does not know, with the help, and changes nothing", () => {
+    const w = frameWorld(["--container", "no", "--cards", "cloud"]);
+    expect(w.code).not.toBe(0);
+    expect(w.out).toContain("Options:");
+    expect(w.cfg()).toBeNull();
   });
 });
 

@@ -79,6 +79,9 @@ export interface StoreSource {
   key: string;
 }
 
+export const CARDS_KINDS = ["local", "github", "server"] as const;
+export type CardsKind = (typeof CARDS_KINDS)[number];
+
 export interface ProposalChecks {
   minimum_budget?: number;
   takes?: string[];
@@ -157,6 +160,7 @@ export interface Config {
   container?: "yes" | "no";
   start_at_login?: "yes" | "no";
   github?: "yes" | "no";
+  cards?: CardsKind;
   [key: string]: unknown;
 }
 
@@ -202,6 +206,7 @@ export const CONFIG_KEYS = [
   "container",
   "start_at_login",
   "github",
+  "cards",
 ] as const;
 
 const KNOWN_KEYS = new Set<string>(CONFIG_KEYS);
@@ -315,6 +320,8 @@ export function badConfigValues(cfg: unknown): string[] {
     out.push(`start_at_login ${JSON.stringify(c.start_at_login)} is not yes or no`);
   if (c.github != null && c.github !== "yes" && c.github !== "no")
     out.push(`github ${JSON.stringify(c.github)} is not yes or no`);
+  if (c.cards != null && !allowed(CARDS_KINDS, c.cards))
+    out.push(`cards ${JSON.stringify(c.cards)} is not one of ${CARDS_KINDS.join(", ")}`);
   if (c.card_start != null && !cardStartOf(c.card_start)) {
     const start = object(c.card_start);
     if (!start) out.push(`card_start ${JSON.stringify(c.card_start)} is not an object with action, profile and yolo`);
