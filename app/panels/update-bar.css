@@ -1,0 +1,68 @@
+@layer components {
+  .update-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 9px 12px;
+    border: 1px solid var(--blue-line);
+    border-radius: var(--radius);
+    background: var(--blue-bg);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .update-line {
+    margin: 0;
+    min-width: 0;
+    flex: 1 1 220px;
+  }
+  .update-button {
+    margin-left: auto;
+    min-height: 26px;
+    padding: 4px 12px;
+    border: 1px solid var(--blue-line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--blue);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition:
+      border-color var(--duration-hover) var(--ease-out),
+      background-color var(--duration-hover) var(--ease-out),
+      transform var(--duration-press) var(--ease-out);
+  }
+  .update-button:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+  .update-button:active:not(:disabled) {
+    border-color: var(--blue);
+    background: var(--blue-bg);
+    transform: scale(0.97);
+  }
+  .update-refused {
+    margin: 0;
+    flex: 1 1 100%;
+    color: var(--muted);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .update-button:hover:not(:disabled) {
+      border-color: var(--blue);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .update-button {
+      transition: none;
+    }
+    .update-button:active:not(:disabled) {
+      transform: none;
+    }
+  }
+  @media (max-width: 600px) {
+    .update-button {
+      margin-left: 0;
+    }
+  }
+}

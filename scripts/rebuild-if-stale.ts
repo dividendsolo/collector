@@ -22,7 +22,7 @@ import {
   writeStamp,
 } from "../lib/rebuild";
 import { containerStep } from "../lib/rebuild-container";
-import { pendingCommit } from "../lib/update";
+import { pendingCommit, type RunPhase, writeUpdateRun } from "../lib/update";
 
 const say = (line: string) => console.log(`[rebuild] ${line}`);
 const warn = (line: string) => console.error(`[rebuild] ${line}`);
@@ -35,6 +35,13 @@ const dir = path.resolve(option(argv, "dir") || path.join(path.dirname(fileURLTo
 const check = argv.includes("--check");
 const containerOnly = argv.includes("--container-only");
 const container = containerOnly || argv.includes("--container");
+const clicked = argv.includes("--now");
+const statusFile = option(argv, "status");
+
+function report(phase: RunPhase, why: string): void {
+  if (!statusFile) return;
+  writeUpdateRun(statusFile, phase, why);
+}
 
 const head = runGit(dir, "rev-parse", "HEAD");
 if (!head.ok) {
@@ -59,7 +66,9 @@ function finish(code: number): never {
 function onMain(): boolean {
   const branch = runGit(dir, "rev-parse", "--abbrev-ref", "HEAD").out || "(no branch)";
   if (branch === "main") return true;
-  warn(`${dir} is on ${branch}, not main: not rebuilding (this job only ever pulls and builds main)`);
+  const why = `${dir} is on ${branch}, not main: not rebuilding (this job only ever pulls and builds main)`;
+  warn(why);
+  report("failed", why);
   return false;
 }
 
@@ -70,15 +79,17 @@ function syncMain(): number {
     return 0;
   }
   if (!isClean(dir)) {
-    warn(
-      `could not fast-forward to ${short(main.out)} (${lastLine(pulled.err)}) and ${dir} holds uncommitted changes a reset would lose: nothing was rebuilt`,
-    );
+    const why = `could not fast-forward to ${short(main.out)} (${lastLine(pulled.err)}) and ${dir} holds uncommitted changes a reset would lose: nothing was rebuilt`;
+    warn(why);
+    report("failed", why);
     return 1;
   }
   const stray = head.out;
   const reset = resetToMain(dir, main.out);
   if (!reset.ok) {
-    warn(`could not set ${dir} to ${short(main.out)} (${lastLine(reset.err)}): nothing was rebuilt`);
+    const why = `could not set ${dir} to ${short(main.out)} (${lastLine(reset.err)}): nothing was rebuilt`;
+    warn(why);
+    report("failed", why);
     return 1;
   }
   say(
@@ -105,7 +116,7 @@ const pending = leftover ? (served?.commit ?? null) : pendingCommit(dir);
 const waiting = !leftover && staged !== null && staged.commit === main.out;
 
 function putInService(commit: string): number {
-  const wait = restartWait(lastRestart(dir));
+  const wait = clicked ? 0 : restartWait(lastRestart(dir));
   if (wait > 0) {
     say(
       `${short(commit)} stays staged: the page restarted less than five minutes ago, so a run in ${Math.ceil(wait / 60_000)} min puts it in service`,
@@ -119,12 +130,13 @@ function putInService(commit: string): number {
   }
   const applied = spawnSync(process.execPath, args, { cwd: dir, stdio: "inherit", timeout: APPLY_TIMEOUT_MS });
   if (applied.status !== 0) {
-    warn(
-      `could not put ${short(commit)} in service (scripts/apply-update.ts exited ${applied.status ?? applied.signal})`,
-    );
+    const why = `could not put ${short(commit)} in service (scripts/apply-update.ts exited ${applied.status ?? applied.signal})`;
+    warn(why);
+    report("failed", why);
     return 1;
   }
   markRestart(dir);
+  report("restarted", `built ${short(commit)} and restarted the page`);
   return 0;
 }
 
@@ -138,6 +150,7 @@ if (!plan) {
         : `the page's build is ${short(main.out)}, the commit origin/main is at: nothing to do`,
     );
   }
+  if (!check && !waiting) report("current", `the build in service is ${short(main.out)}, the newest version`);
   finish(0);
 }
 
@@ -161,9 +174,9 @@ const installed = spawnSync(process.execPath, ["install", "--frozen-lockfile"], 
   timeout: INSTALL_TIMEOUT_MS,
 });
 if (installed.status !== 0) {
-  warn(
-    `bun install failed (${lastLine(`${installed.stdout || ""}${installed.stderr || ""}`)}): the page keeps serving its old build`,
-  );
+  const why = `bun install failed (${lastLine(`${installed.stdout || ""}${installed.stderr || ""}`)}): the page keeps serving its old build`;
+  warn(why);
+  report("failed", why);
   finish(1);
 }
 
@@ -183,7 +196,9 @@ if (built.status !== 0) {
     .slice(-3)
     .join(" | ");
   fs.rmSync(staging, { recursive: true, force: true });
-  warn(`build failed after ${secs} s: ${said}: the page keeps serving its old build`);
+  const why = `the build failed after ${secs} s: ${said}: the page keeps serving its old build`;
+  warn(why);
+  report("failed", why);
   finish(1);
 }
 

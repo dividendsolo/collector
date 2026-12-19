@@ -38,6 +38,7 @@ import { CardPage } from "./store-card";
 import { ThemeToggle } from "./theme";
 import { Toasts } from "./toasts";
 import { Icon, type IconName, Sprite } from "./ui";
+import { UpdateNotice } from "./update-notice";
 import { useWallpaper } from "./wallpaper";
 import { WeekPage } from "./week";
 
@@ -510,6 +511,7 @@ function Shell() {
         <Topbar r={r} />
         <StoreBar />
         <main className="content">
+          <UpdateNotice />
           <Page r={r} />
         </main>
         <CreditBar />
