@@ -22,6 +22,8 @@ hermes_found_text=""
 hermes_jobs_found=0
 hermes_profiles_found=0
 crew=""
+foreman_dir="~/.hermes/foreman"
+foreman_path="$HOME/.hermes/foreman"
 store_address=""
 store_key=""
 store_port=""
@@ -469,7 +471,22 @@ ask_hermes() {
   ask_yes_no "Monitor them, and warn you when a run fails or a job stops running?" hermes
 }
 
-crew_here() { [ -d "$HOME/.hermes/foreman" ]; }
+read_foreman_dir() {
+  foreman_dir="$(bun -e '
+const fs = require("node:fs");
+let dir = null;
+try {
+  dir = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).foreman_dir;
+} catch (e) {}
+process.stdout.write(typeof dir === "string" && dir.trim() ? dir.trim() : "~/.hermes/foreman");
+' "$CONFIG_PATH" 2>/dev/null)" || foreman_dir="~/.hermes/foreman"
+  case "$foreman_dir" in
+    "~/"*) foreman_path="$HOME/${foreman_dir#??}" ;;
+    *) foreman_path="$foreman_dir" ;;
+  esac
+}
+
+crew_here() { [ -d "$foreman_path" ]; }
 
 ask_crew() {
   if ! crew_here; then
@@ -626,6 +643,7 @@ if (hermes) cfg.hermes = hermes;
 else delete cfg.hermes;
 if (crew) cfg.crew = crew;
 else delete cfg.crew;
+if (crew === "yes") cfg.foreman_dir = process.argv[10];
 const storeUrl = process.argv[6];
 const repos = (process.argv[7] || "").split("\n").filter(Boolean);
 if (storeUrl) {
@@ -641,7 +659,7 @@ if (storeUrl) {
   if (cfg.cards === "github" && !cfg.board.label_repos?.length && repos.length) cfg.board.label_repos = repos;
 }
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -706,6 +724,7 @@ fi
 settle_cards
 
 read_hermes
+read_foreman_dir
 hermes=""
 crew=""
 if hermes_here && [ -n "$HERMES" ]; then
