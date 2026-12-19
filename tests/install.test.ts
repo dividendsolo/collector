@@ -885,7 +885,7 @@ describe("install.sh asks about the Hermes cron jobs, profiles and crew (collect
   });
 
   it("keeps the answers with the other keys of an existing config", () => {
-    const w = frameWorld([...answers, "--hermes", "yes"], "", '{"machines":[{"name":"laptop"}]}\n', withHermes);
+    const w = frameWorld([...answers, "--hermes", "yes", "--crew", "yes"], "", '{"machines":[{"name":"laptop"}]}\n', withHermes);
     expect(w.code).toBe(0);
     expect(w.cfg()).toEqual({
       machines: [{ name: "laptop" }],
