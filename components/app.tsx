@@ -31,6 +31,7 @@ import { KeysPage, ProjectPage, ProjectsPage, useProjects } from "./projects";
 import { RoastPage } from "./roast";
 import { runningTipProps, useRunning } from "./running";
 import { ServicesPage, ServicesWatcher } from "./services";
+import { SettingsPage } from "./settings";
 import { SideProvider } from "./side";
 import { StoreBar } from "./store-bar";
 import { CardPage } from "./store-card";
@@ -197,6 +198,13 @@ export const PAGES: PageEntry[] = [
     lit: "proposals",
     rail: { icon: "brief", label: "Proposals" },
     render: () => <ProposalsPage />,
+  },
+  {
+    name: "settings",
+    hash: "#/settings",
+    lit: "settings",
+    rail: { icon: "gear", label: "Settings", sep: true },
+    render: () => <SettingsPage />,
   },
   {
     name: "flow",

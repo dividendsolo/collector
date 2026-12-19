@@ -2906,6 +2906,7 @@ if [ "$mode" = kiri ]; then
   report_store
   say ""
   say "Collector is running in Kiri at http://127.0.0.1:$port"
+  say "Change any answer later on the Settings page at http://127.0.0.1:$port/#/settings, or run: bun run settings"
   open_dashboard
 else
   login_job=0
@@ -2925,6 +2926,7 @@ else
   report_store
   say ""
   say "Collector is running from the folder at http://127.0.0.1:$port"
+  say "Change any answer later on the Settings page at http://127.0.0.1:$port/#/settings, or run: bun run settings"
   if [ "$login_job" = 1 ]; then
     open_dashboard
   else
