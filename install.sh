@@ -16,9 +16,13 @@ CREW=""
 SCHEDULED=""
 MACHINES=""
 AI_USAGE=""
+SERVICES=""
 ai_answered=0
 ai_ticked=""
 ai_readable="anthropic nous minimax kimi-coding xai-oauth"
+paid_ticked=""
+services_readable="x vercel cloudflare jog youtube analytics"
+youtube_channel=""
 ssh_hosts=""
 ssh_hosts_count=0
 machines_saved=""
@@ -80,6 +84,9 @@ usage() {
     "  --ai-usage <providers>" \
     "                    answer \"Show usage from your AI providers?\" with no prompt: anthropic, kimi-coding," \
     "                    minimax, nous or xai-oauth, separated by commas, or none" \
+    "  --services <services>" \
+    "                    answer \"Show other services you pay for?\" with no prompt: x, vercel, cloudflare," \
+    "                    jog, youtube or analytics, separated by commas, or none" \
     "  --no-install-bun  fail instead of installing bun when it is missing" \
     "  -h, --help        this text" \
     "" \
@@ -202,6 +209,12 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --ai-usage=*) AI_USAGE="${1#*=}" ;;
+    --services)
+      [ $# -ge 2 ] || die "--services needs service names, or none"
+      SERVICES="$2"
+      shift
+      ;;
+    --services=*) SERVICES="${1#*=}" ;;
     --no-install-bun) INSTALL_BUN=0 ;;
     -h | --help | help)
       usage
@@ -292,6 +305,29 @@ case "$AI_USAGE" in
     ;;
 esac
 
+case "$SERVICES" in
+  "" | none) ;;
+  *[!a-z0-9.,_-]*)
+    usage >&2
+    die "--services needs service names separated by commas, or none: $SERVICES"
+    ;;
+  -*)
+    usage >&2
+    die "--services needs service names, and a service name cannot start with -: $SERVICES"
+    ;;
+  *)
+    for slug in $(printf '%s' "$SERVICES" | tr ',' ' '); do
+      case " $services_readable " in
+        *" $slug "*) ;;
+        *)
+          usage >&2
+          die "--services names a service Collector cannot read: $slug"
+          ;;
+      esac
+    done
+    ;;
+esac
+
 CONFIG_PATH="${COLLECTOR_CONFIG:-$HOME/.collector/config.json}"
 case "$CONFIG_PATH" in
   "~/"*) CONFIG_PATH="$HOME/${CONFIG_PATH#??}" ;;
@@ -348,6 +384,18 @@ else
 fi
 
 is_checkout "$src" || die "$src does not hold Collector: run this in a Collector checkout"
+
+ENV_PATH="${COLLECTOR_ENV:-$src/.env}"
+
+write_env() {
+  mkdir -p "$(dirname "$ENV_PATH")"
+  [ -f "$ENV_PATH" ] || : > "$ENV_PATH"
+  kept="$ENV_PATH.kept.$$"
+  grep -v "^$1=" "$ENV_PATH" > "$kept" || : > "$kept"
+  printf '%s=%s\n' "$1" "$2" >> "$kept"
+  mv "$kept" "$ENV_PATH"
+  chmod 600 "$ENV_PATH"
+}
 
 BUN_BIN="${BUN_INSTALL:-$HOME/.bun}/bin"
 if ! command -v bun >/dev/null 2>&1 && [ -x "$BUN_BIN/bun" ]; then
@@ -931,6 +979,219 @@ ask_ai_usage() {
   toggle_ai "$reply"
 }
 
+service_name() {
+  case "$1" in
+    x) printf 'X API' ;;
+    vercel) printf 'Vercel' ;;
+    cloudflare) printf 'Cloudflare' ;;
+    jog) printf 'Jog' ;;
+    youtube) printf 'YouTube' ;;
+    analytics) printf 'Analytics' ;;
+  esac
+}
+
+service_key() {
+  case "$1" in
+    x) printf 'X_BEARER_TOKEN' ;;
+    vercel) printf 'VERCEL_TOKEN' ;;
+    cloudflare) printf 'CLOUDFLARE_REGISTRAR_TOKEN' ;;
+    jog) printf 'JOG_TOKEN' ;;
+    analytics) printf 'DATAFAST_TOKEN' ;;
+  esac
+}
+
+service_hint() {
+  case "$1" in
+    x) printf "the X API app's bearer token" ;;
+    vercel) printf 'a Vercel access token' ;;
+    cloudflare) printf 'a Cloudflare API token with Account Registrar: Domains Read and Account Settings Read' ;;
+    jog) printf 'a Jog personal access token' ;;
+    analytics) printf 'a DataFast API token' ;;
+  esac
+}
+
+service_says() {
+  case "$1" in
+    x)
+      printf "Collector reads the X API's credit balance and posts read this month with X_BEARER_TOKEN in .env, and warns you under \$5 of credit"
+      ;;
+    vercel)
+      printf "Collector reads your Vercel domains' auto-renew with VERCEL_TOKEN in .env, and warns you before a domain expires"
+      ;;
+    cloudflare)
+      printf "Collector reads your Cloudflare domains' auto-renew with CLOUDFLARE_REGISTRAR_TOKEN in .env, and warns you before a domain expires"
+      ;;
+    jog) printf "Collector reads this month's Jog runner minutes with JOG_TOKEN in .env, and warns you near the 5,000 free ones" ;;
+    youtube)
+      printf "Collector charts your channel's views and subscribers with the Google token on the machine that holds it; it needs the channel's ID, not a key"
+      ;;
+    analytics) printf "Collector reads your sites' visitors and pageviews with DATAFAST_TOKEN in .env" ;;
+  esac
+}
+
+env_has() {
+  [ -f "$ENV_PATH" ] || return 1
+  grep -q "^$1=" "$ENV_PATH"
+}
+
+read_youtube_channel() {
+  youtube_channel="$(bun -e '
+const fs = require("node:fs");
+try {
+  const yt = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).youtube;
+  if (yt && typeof yt.channel === "string") process.stdout.write(yt.channel.trim());
+} catch (e) {}
+' "$CONFIG_PATH" 2>/dev/null)" || youtube_channel=""
+}
+
+read_services_ticked() {
+  paid_ticked=""
+  for slug in $services_readable; do
+    var="$(service_key "$slug")"
+    if [ -n "$var" ] && env_has "$var"; then paid_ticked="$paid_ticked $slug"; fi
+  done
+  read_youtube_channel
+  if [ -n "$youtube_channel" ]; then paid_ticked="$paid_ticked youtube"; fi
+}
+
+service_by_number() {
+  case "$1" in
+    "" | *[!0-9]*) return 1 ;;
+  esac
+  n=0
+  for slug in $services_readable; do
+    n=$((n + 1))
+    if [ "$n" -eq "$1" ]; then
+      printf '%s' "$slug"
+      return 0
+    fi
+  done
+  return 1
+}
+
+toggle_service_slug() {
+  if in_words "$1" "$paid_ticked"; then
+    paid_ticked="$(without_word "$1" "$paid_ticked")"
+    var="$(service_key "$1")"
+    if [ -n "$var" ] && env_has "$var"; then
+      say "the $var line stays in $ENV_PATH: take it out to stop Collector reading $(service_name "$1")"
+    fi
+    if [ "$1" = youtube ] && [ -n "$youtube_channel" ]; then
+      say "config.json's youtube stays as it is: take it out to stop Collector charting the channel"
+    fi
+  else
+    paid_ticked="$paid_ticked $1"
+  fi
+}
+
+toggle_services() {
+  for token in $(printf '%s' "$1" | tr ',' ' '); do
+    case "$token" in
+      "") continue ;;
+      *[!0-9]*)
+        if in_words "$token" "$services_readable"; then
+          toggle_service_slug "$token"
+        else
+          say "$token is not a service Collector can read"
+        fi
+        ;;
+      *)
+        if slug="$(service_by_number "$token")"; then
+          toggle_service_slug "$slug"
+        else
+          say "no service is numbered $token"
+        fi
+        ;;
+    esac
+  done
+}
+
+show_services() {
+  n=0
+  for slug in $services_readable; do
+    n=$((n + 1))
+    mark=" "
+    if in_words "$slug" "$paid_ticked"; then mark=x; fi
+    say "  $n. [$mark] $(service_name "$slug"): $(service_says "$slug")."
+  done
+}
+
+ask_service_key() {
+  var="$(service_key "$1")"
+  env_has "$var" && return 0
+  while :; do
+    printf 'Paste %s (it goes in %s as %s), or press Enter to skip it: ' "$(service_hint "$1")" "$ENV_PATH" "$var"
+    answer=""
+    IFS= read -r answer || die "no answer to: Paste $(service_hint "$1")"
+    if [ -t 0 ]; then :; else printf '\n'; fi
+    case "$answer" in
+      "") return 0 ;;
+      *" "*) say "a key has no spaces in it" ;;
+      *)
+        write_env "$var" "$answer"
+        say "saved $var in $ENV_PATH"
+        return 0
+        ;;
+    esac
+  done
+}
+
+ask_youtube_channel() {
+  [ -n "$youtube_channel" ] && return 0
+  while :; do
+    printf "Your YouTube channel's ID (it starts with UC), or press Enter to skip it: "
+    answer=""
+    IFS= read -r answer || die "no answer to: Your YouTube channel's ID"
+    if [ -t 0 ]; then :; else printf '\n'; fi
+    case "$answer" in
+      "") return 0 ;;
+      UC*)
+        if [ "${#answer}" -eq 24 ]; then
+          youtube_channel="$answer"
+          return 0
+        fi
+        say "a YouTube channel ID is 24 characters and starts with UC"
+        ;;
+      *) say "a YouTube channel ID is 24 characters and starts with UC" ;;
+    esac
+  done
+}
+
+report_service_gaps() {
+  for slug in $services_readable; do
+    in_words "$slug" "$paid_ticked" || continue
+    if [ "$slug" = youtube ]; then
+      [ -n "$youtube_channel" ] || say "Collector charts no YouTube channel until config.json's youtube names one"
+      continue
+    fi
+    var="$(service_key "$slug")"
+    env_has "$var" || say "Collector shows nothing for $(service_name "$slug") until $var is in $ENV_PATH"
+  done
+}
+
+ask_service_keys() {
+  for slug in $services_readable; do
+    in_words "$slug" "$paid_ticked" || continue
+    if [ "$slug" = youtube ]; then
+      ask_youtube_channel
+      continue
+    fi
+    ask_service_key "$slug"
+  done
+  report_service_gaps
+}
+
+ask_services() {
+  say "Show other services you pay for? Collector reads each one from a key in .env, and warns you as it does today:"
+  show_services
+  printf '%s ' "Type the numbers to change, or press Enter for the ticked ones:"
+  reply=""
+  IFS= read -r reply || die "no answer to: Show other services you pay for?"
+  if [ -t 0 ]; then :; else printf '\n'; fi
+  toggle_services "$reply"
+  ask_service_keys
+}
+
 github_answers() { gh --version >/dev/null 2>&1; }
 
 github_login() { gh api user --jq .login 2>/dev/null || true; }
@@ -1069,6 +1330,16 @@ show_summary() {
   else
     say "  $ai_item. [ ] Show usage from your AI providers: no"
   fi
+  if [ -n "$paid_ticked" ]; then
+    service_names=""
+    for slug in $services_readable; do
+      in_words "$slug" "$paid_ticked" || continue
+      service_names="${service_names:+$service_names, }$(service_name "$slug")"
+    done
+    say "  $services_item. [x] Show other services you pay for: $service_names"
+  else
+    say "  $services_item. [ ] Show other services you pay for: no"
+  fi
 }
 
 save_answer() {
@@ -1109,10 +1380,14 @@ const machinesTried = process.argv[13] === "1";
 const aiAnswered = process.argv[16] === "1";
 const aiTicked = (process.argv[17] || "").split(/\s+/).filter(Boolean);
 const aiReadable = (process.argv[18] || "").split(/\s+/).filter(Boolean);
-if (machinesTried) {
+const hereName = () => {
   const before = Array.isArray(cfg.machines) ? cfg.machines.filter((m) => m && typeof m === "object") : [];
   const kept = before.find((m) => !m.ssh);
-  const here = kept && typeof kept.name === "string" && kept.name.trim() ? kept.name : "this machine";
+  return kept && typeof kept.name === "string" && kept.name.trim() ? kept.name : "this machine";
+};
+if (machinesTried) {
+  const before = Array.isArray(cfg.machines) ? cfg.machines.filter((m) => m && typeof m === "object") : [];
+  const here = hereName();
   const words = (i) => (process.argv[i] || "").split(/\s+/).filter(Boolean);
   const asked = new Set([...words(14), ...words(15), ...machines]);
   const remotes = before.filter((m) => m.ssh && (!asked.has(m.ssh) || machines.includes(m.ssh)));
@@ -1126,6 +1401,13 @@ if (aiAnswered) {
   const next = [...aiTicked, ...kept];
   if (next.length) cfg.aiProviders = next;
   else delete cfg.aiProviders;
+}
+const youtubeChannel = (process.argv[19] || "").trim();
+if (youtubeChannel) {
+  const before = cfg.youtube && typeof cfg.youtube === "object" && !Array.isArray(cfg.youtube) ? cfg.youtube : {};
+  const machine =
+    typeof before.machine === "string" && before.machine.trim() ? before.machine.trim() : hereName();
+  cfg.youtube = { ...before, machine, channel: youtubeChannel };
 }
 if (hermes) cfg.hermes = hermes;
 else delete cfg.hermes;
@@ -1149,7 +1431,7 @@ if (storeUrl) {
   if (cfg.cards === "github" && !cfg.board.label_repos?.length && repos.length) cfg.board.label_repos = repos;
 }
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" "$machines_saved" "$machines_tried" "$ssh_hosts" "$machines_failed" "$ai_answered" "$ai_ticked" "$ai_readable" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" "$machines_saved" "$machines_tried" "$ssh_hosts" "$machines_failed" "$ai_answered" "$ai_ticked" "$ai_readable" "$youtube_saved" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -1279,6 +1561,27 @@ elif [ "$script_on_stdin" = 0 ]; then
   ask_ai_usage
 fi
 
+services_item=$((ai_item + 1))
+read_services_ticked
+if [ -n "$SERVICES" ]; then
+  paid_ticked=""
+  if [ "$SERVICES" != none ]; then
+    for slug in $(printf '%s' "$SERVICES" | tr ',' ' '); do
+      if ! in_words "$slug" "$paid_ticked"; then
+        paid_ticked="$paid_ticked $slug"
+      fi
+    done
+  fi
+  report_service_gaps
+elif [ "$script_on_stdin" = 0 ]; then
+  ask_services
+fi
+
+youtube_saved=""
+if in_words youtube "$paid_ticked"; then
+  youtube_saved="$youtube_channel"
+fi
+
 if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ -n "$GITHUB" ] || [ -n "$CARDS" ] || [ -n "$HERMES" ] || [ -n "$CREW" ] || [ -n "$SCHEDULED" ] || [ -n "$MACHINES" ] || [ "$script_on_stdin" = 1 ]; then
   show_summary
 else
@@ -1298,6 +1601,7 @@ else
       menu="$menu, 8 to change the other machines"
     fi
     menu="$menu, $ai_item to change whether Collector shows your AI provider usage"
+    menu="$menu, $services_item to change the other services you pay for"
     printf '%s, or press Enter to start: ' "$menu"
     choice=""
     IFS= read -r choice || die "no answer to: $menu, or press Enter to start"
@@ -1316,6 +1620,7 @@ else
       7) ask_scheduled ;;
       8) choose_hosts ;;
       "$ai_item") ask_ai_usage ;;
+      "$services_item") ask_services ;;
       *) say "no answer is numbered $choice" ;;
     esac
   done
@@ -1381,16 +1686,6 @@ report_store() {
   fi
 }
 
-write_env() {
-  mkdir -p "$(dirname "$ENV_PATH")"
-  [ -f "$ENV_PATH" ] || : > "$ENV_PATH"
-  kept="$ENV_PATH.kept.$$"
-  grep -v "^$1=" "$ENV_PATH" > "$kept" || : > "$kept"
-  printf '%s=%s\n' "$1" "$2" >> "$kept"
-  mv "$kept" "$ENV_PATH"
-  chmod 600 "$ENV_PATH"
-}
-
 kiri_engine_runs() { "$(find_kiri)" engine status >/dev/null 2>&1; }
 
 start_kiri_engine() {
@@ -1416,7 +1711,6 @@ if [ "$mode" = kiri ] && ! kiri_engine_runs; then
   fi
 fi
 
-ENV_PATH="${COLLECTOR_ENV:-$src/.env}"
 store_url=""
 if [ "$cards" = local ]; then
   store_key="$(random_key)"
