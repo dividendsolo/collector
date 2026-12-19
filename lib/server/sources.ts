@@ -2,7 +2,7 @@ import type { Row } from "./board";
 import { boardSource } from "./board-source";
 import type { CardSource, StoreHealth } from "./card-source";
 import { githubRepos, readStore, storeSource } from "./card-store";
-import type { Config, StoreSource } from "./config";
+import type { Board, Config, StoreSource } from "./config";
 
 export interface ComposeOptions {
   lanes: Set<string>;
@@ -22,11 +22,14 @@ export interface Composed {
 }
 
 export async function cardSources(cfg: Config, o: ComposeOptions): Promise<Composed> {
-  const read = cfg.store ? await readStore(cfg.store as StoreSource, o.store) : null;
+  const githubCards = cfg.cards !== "local" && cfg.cards !== "server";
+  const named = cfg.cards !== "github" ? cfg.store : undefined;
+  const read = named ? await readStore(named as StoreSource, o.store) : null;
   const storeRepos = read?.repos ?? o.storeRepos;
-  const board = cfg.board ? { ...cfg.board, label_repos: githubRepos(o.roster || [], storeRepos) } : undefined;
+  const board: Board | undefined =
+    githubCards && cfg.board ? { ...cfg.board, label_repos: githubRepos(o.roster || [], storeRepos) } : undefined;
   const sources: CardSource[] = [];
-  if (board || cfg.tickets?.command?.length)
+  if (board || (githubCards && cfg.tickets?.command?.length))
     sources.push(
       boardSource({
         board,
@@ -36,7 +39,7 @@ export async function cardSources(cfg: Config, o: ComposeOptions): Promise<Compo
         prev: o.rows,
       }),
     );
-  const store = cfg.store ? storeSource(o.lanes, board, read?.cards ?? null, o.storeLast) : null;
+  const store = named ? storeSource(o.lanes, board, read?.cards ?? null, o.storeLast) : null;
   if (store) sources.push(store.source);
   return {
     sources,

@@ -10,8 +10,14 @@ INSTALL_BUN=1
 CONTAINER=""
 START_AT_LOGIN=""
 GITHUB=""
+CARDS=""
+SERVER_URL=""
+SERVER_KEY=""
 github=""
 github_account=""
+store_address=""
+store_key=""
+store_port=""
 
 say() { printf '%s\n' "$*"; }
 die() {
@@ -34,6 +40,13 @@ usage() {
     "  --start-at-login <yes|no>" \
     "                    answer \"Start Collector when you log in?\" with no prompt" \
     "  --github <yes|no> answer \"Use the GitHub account gh is signed in to?\" with no prompt" \
+    "  --cards <local|github|server>" \
+    "                    where the cards live: a card store on this Mac (the default), GitHub issues," \
+    "                    or a card store on a server you run" \
+    "  --card-store-url <url>" \
+    "                    that server store's address, with --cards server" \
+    "  --card-store-key <key>" \
+    "                    this machine's key for that store, with --cards server" \
     "  --no-install-bun  fail instead of installing bun when it is missing" \
     "  -h, --help        this text" \
     "" \
@@ -41,6 +54,7 @@ usage() {
     "  COLLECTOR_DIR       where to put the repo when this runs outside a checkout (default \$HOME/collector)" \
     "  COLLECTOR_PORT      the port to serve on (default 4000, or the first free port above it)" \
     "  COLLECTOR_CONFIG    the settings file the answers go in (default \$HOME/.collector/config.json)" \
+    "  COLLECTOR_ENV       the file the card store's key goes in (default the checkout's .env)" \
     "  COLLECTOR_REPO_URL  the repo to clone (default https://github.com/dividendsolo/collector.git)" \
     "  COLLECTOR_REF       the branch or tag to clone (default main)"
 }
@@ -86,6 +100,33 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --github=*) GITHUB="${1#*=}" ;;
+    --cards)
+      [ $# -ge 2 ] || {
+        usage >&2
+        die "--cards needs local, github or server"
+      }
+      CARDS="$2"
+      shift
+      ;;
+    --cards=*) CARDS="${1#*=}" ;;
+    --card-store-url)
+      [ $# -ge 2 ] || {
+        usage >&2
+        die "--card-store-url needs an address"
+      }
+      SERVER_URL="$2"
+      shift
+      ;;
+    --card-store-url=*) SERVER_URL="${1#*=}" ;;
+    --card-store-key)
+      [ $# -ge 2 ] || {
+        usage >&2
+        die "--card-store-key needs a key"
+      }
+      SERVER_KEY="$2"
+      shift
+      ;;
+    --card-store-key=*) SERVER_KEY="${1#*=}" ;;
     --no-install-bun) INSTALL_BUN=0 ;;
     -h | --help | help)
       usage
@@ -117,6 +158,14 @@ case "$GITHUB" in
   *)
     usage >&2
     die "--github needs yes or no: $GITHUB"
+    ;;
+esac
+
+case "$CARDS" in
+  "" | local | github | server) ;;
+  *)
+    usage >&2
+    die "--cards needs local, github or server: $CARDS"
     ;;
 esac
 
@@ -221,6 +270,101 @@ ask_yes_no() {
 ask_container() { ask_yes_no "Run Collector in a container?" container; }
 ask_start_at_login() { ask_yes_no "Start Collector when you log in?" start_at_login; }
 
+port_free() {
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 -c 'import socket, sys
+s = socket.socket()
+s.settimeout(0.2)
+sys.exit(0 if s.connect_ex(("127.0.0.1", int(sys.argv[1]))) != 0 else 1)' "$1"
+}
+
+random_key() {
+  od -An -tx1 -N24 /dev/urandom 2>/dev/null | tr -d ' \n'
+}
+
+ask_card_store() {
+  while [ -z "$store_address" ]; do
+    printf "The card store's address (for example http://192.0.2.10:4100): "
+    answer=""
+    if [ "$script_on_stdin" = 0 ]; then
+      IFS= read -r answer || answer=""
+    fi
+    if [ -t 0 ]; then :; else printf '\n'; fi
+    case "$answer" in
+      http://?* | https://?*) store_address="${answer%/}" ;;
+      "")
+        if [ -t 0 ]; then
+          say "a card store on a server needs its address: answer 1 or 2 to keep the cards where they are"
+        else
+          die "a card store on a server needs its address: answer --cards local or --cards github to skip it"
+        fi
+        ;;
+      *) say "the address starts with http:// or https://" ;;
+    esac
+  done
+  while [ -z "$store_key" ]; do
+    printf "This machine's key for that store: "
+    answer=""
+    if [ "$script_on_stdin" = 0 ]; then
+      IFS= read -r answer || answer=""
+    fi
+    if [ -t 0 ]; then :; else printf '\n'; fi
+    if [ "${#answer}" -ge 16 ]; then
+      store_key="$answer"
+    elif [ -t 0 ]; then
+      say "the key is at least 16 characters"
+    else
+      die "a card store on a server needs its key: answer --card-store-key <key>, or --cards local"
+    fi
+  done
+}
+
+ask_cards() {
+  say "The board reads cards from one place: a card store on this Mac, GitHub issues, or a card store you run on a server."
+  while :; do
+    if [ "$github" = yes ]; then
+      printf 'Cards live in 1) a card store on this Mac, 2) GitHub issues, 3) a card store on a server? [1] '
+    else
+      printf 'Cards live in 1) a card store on this Mac, 3) a card store on a server? [1] '
+    fi
+    answer=""
+    if [ "$script_on_stdin" = 0 ]; then
+      IFS= read -r answer || answer=""
+    fi
+    if [ -t 0 ]; then :; else printf '\n'; fi
+    case "$answer" in
+      "" | 1 | local)
+        cards=local
+        return
+        ;;
+      2 | github)
+        if [ "$github" = yes ]; then
+          cards=github
+          return
+        fi
+        say "GitHub issues need a yes to the GitHub question: answer 1 or 3, or change the GitHub answer from the summary."
+        ;;
+      3 | server)
+        cards=server
+        ask_card_store
+        return
+        ;;
+      *) say "please answer 1, 2 or 3" ;;
+    esac
+  done
+}
+
+settle_cards() {
+  store_port=""
+  [ "$cards" = local ] || return 0
+  store_port=4100
+  while [ "$store_port" -lt 4120 ] && ! port_free "$store_port"; do
+    store_port=$((store_port + 1))
+  done
+  port_free "$store_port" ||
+    die "ports 4100 to 4120 are all in use: free one, or run the store on a server with --cards server"
+}
+
 github_answers() { gh --version >/dev/null 2>&1; }
 
 github_login() { gh api user --jq .login 2>/dev/null || true; }
@@ -308,6 +452,13 @@ show_summary() {
   else
     say "  3. [ ] Use GitHub: no"
   fi
+  if [ "$cards" = github ]; then
+    say "  4. [x] Cards live: GitHub issues"
+  elif [ "$cards" = server ]; then
+    say "  4. [x] Cards live: the card store at $store_address"
+  else
+    say "  4. [x] Cards live: a card store on this Mac"
+  fi
 }
 
 save_answer() {
@@ -339,8 +490,21 @@ if (text !== null) {
 cfg.container = process.argv[2];
 cfg.start_at_login = process.argv[3];
 cfg.github = process.argv[4];
+cfg.cards = process.argv[5];
+const storeUrl = process.argv[6];
+if (storeUrl) {
+  cfg.store = { url: storeUrl, key: "CARD_STORE_KEY" };
+} else {
+  delete cfg.store;
+  if (cfg.cards === "github")
+    cfg.board = cfg.board || {
+      lanes: { "needs-triage": null, "needs-info": null, "ready-for-agent": null, "code-review": null },
+      priorities: { P0: "P0", P1: "P1", P2: "P2" },
+      interval: 10,
+    };
+}
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$container" "$start_at_login" "$github" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -377,12 +541,39 @@ if [ "$github" = no ]; then
   show_github_off
 fi
 
-if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ -n "$GITHUB" ] || [ "$script_on_stdin" = 1 ]; then
+if [ -n "$CARDS" ]; then
+  cards="$CARDS"
+elif [ "$script_on_stdin" = 1 ]; then
+  cards=local
+else
+  ask_cards
+fi
+if [ "$cards" = github ] && [ "$github" != yes ]; then
+  say "Collector is not reading GitHub, so the cards live in a store on this Mac."
+  cards=local
+fi
+if [ "$cards" = server ]; then
+  if [ -z "$store_address" ] && [ -n "$SERVER_URL" ]; then
+    store_address="${SERVER_URL%/}"
+  fi
+  if [ -z "$store_key" ] && [ -n "$SERVER_KEY" ]; then
+    store_key="$SERVER_KEY"
+  fi
+  if [ -z "$store_address" ] || [ -z "$store_key" ]; then
+    if [ "$script_on_stdin" = 1 ]; then
+      die "--cards server needs --card-store-url and --card-store-key"
+    fi
+    ask_card_store
+  fi
+fi
+settle_cards
+
+if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ -n "$GITHUB" ] || [ -n "$CARDS" ] || [ "$script_on_stdin" = 1 ]; then
   show_summary
 else
   while :; do
     show_summary
-    printf 'Type 1 to change Run Collector in a container, 2 to change Start Collector when you log in, 3 to change the GitHub account, or press Enter to start: '
+    printf 'Type 1 to change Run Collector in a container, 2 to change Start Collector when you log in, 3 to change the GitHub account, 4 to change where the cards live, or press Enter to start: '
     choice=""
     IFS= read -r choice || choice=""
     if [ -t 0 ]; then :; else printf '\n'; fi
@@ -391,13 +582,14 @@ else
       1) ask_container ;;
       2) ask_start_at_login ;;
       3) ask_github ;;
+      4)
+        ask_cards
+        settle_cards
+        ;;
       *) say "no answer is numbered $choice" ;;
     esac
   done
 fi
-
-save_answer
-say "Saved container: $container, start_at_login: $start_at_login and github: $github in $CONFIG_PATH"
 
 mode=folder
 if [ "$container" = yes ]; then
@@ -419,6 +611,54 @@ if [ "$container" = yes ]; then
       ;;
   esac
 fi
+
+store_answer() {
+  command -v python3 >/dev/null 2>&1 || return 0
+  COLLECTOR_STORE_URL="$1" COLLECTOR_STORE_KEY="$store_key" python3 -c 'import json, os, sys, urllib.error, urllib.request
+url = os.environ["COLLECTOR_STORE_URL"].rstrip("/") + "/v1/cards?limit=1"
+request = urllib.request.Request(url, headers={"authorization": "Bearer " + os.environ["COLLECTOR_STORE_KEY"]})
+try:
+    with urllib.request.urlopen(request, timeout=5) as answer:
+        body = json.load(answer)
+except urllib.error.HTTPError as error:
+    sys.exit("refused the key (401)" if error.code == 401 else "answered " + str(error.code))
+except Exception as error:
+    sys.exit("did not answer: " + str(error))
+if not isinstance(body.get("cards"), list):
+    sys.exit("answered without a list of cards")' || return 1
+}
+
+wait_for_store() {
+  waited=0
+  reason=""
+  while [ "$waited" -lt 15 ]; do
+    if reason="$(store_answer "$1" 2>&1)"; then
+      return 0
+    fi
+    waited=$((waited + 1))
+    sleep 1
+  done
+  printf '%s' "$reason"
+  return 1
+}
+
+report_store() {
+  [ "$cards" = local ] || return 0
+  if reason="$(wait_for_store "$store_probe_url" 2>&1)"; then
+    say "The card store answers at $store_probe_url"
+  else
+    say "The card store at $store_probe_url did not answer: $reason"
+  fi
+}
+
+write_env() {
+  mkdir -p "$(dirname "$ENV_PATH")"
+  [ -f "$ENV_PATH" ] || : > "$ENV_PATH"
+  kept="$ENV_PATH.kept.$$"
+  grep -v "^$1=" "$ENV_PATH" > "$kept" || : > "$kept"
+  printf '%s=%s\n' "$1" "$2" >> "$kept"
+  mv "$kept" "$ENV_PATH"
+}
 
 kiri_engine_runs() { "$(find_kiri)" engine status >/dev/null 2>&1; }
 
@@ -445,13 +685,42 @@ if [ "$mode" = kiri ] && ! kiri_engine_runs; then
   fi
 fi
 
-port_free() {
-  command -v python3 >/dev/null 2>&1 || return 0
-  python3 -c 'import socket, sys
-s = socket.socket()
-s.settimeout(0.2)
-sys.exit(0 if s.connect_ex(("127.0.0.1", int(sys.argv[1]))) != 0 else 1)' "$1"
-}
+ENV_PATH="${COLLECTOR_ENV:-$src/.env}"
+store_url=""
+if [ "$cards" = local ]; then
+  store_key="$(random_key)"
+  if [ "$mode" = kiri ]; then
+    store_url="http://store:4100"
+  else
+    store_url="http://127.0.0.1:$store_port"
+  fi
+elif [ "$cards" = server ]; then
+  store_url="$store_address"
+fi
+store_probe_url=""
+if [ "$cards" = local ]; then
+  store_probe_url="http://127.0.0.1:$store_port"
+fi
+
+if [ "$cards" = local ] || [ "$cards" = server ]; then
+  write_env CARD_STORE_KEY "$store_key"
+fi
+if [ "$cards" = local ]; then
+  write_env CARD_STORE_KEYS "{\"this-mac\":\"$store_key\"}"
+  write_env CARD_STORE_DB "$(dirname "$CONFIG_PATH")/cards.db"
+  write_env CARD_STORE_PORT "$store_port"
+  write_env CARD_STORE_HOST_PORT "$store_port"
+fi
+if [ "$cards" = server ]; then
+  if ! reason="$(store_answer "$store_url" 2>&1)"; then
+    die "the card store at $store_url $reason"
+  fi
+  say "The card store at $store_url answers: the board reads its cards there"
+fi
+
+save_answer
+say "Saved container: $container, start_at_login: $start_at_login, github: $github and cards: $cards in $CONFIG_PATH"
+
 if [ -n "$PORT" ]; then
   port_free "$PORT" || die "port $PORT is already in use: pick another with --port"
   port="$PORT"
@@ -464,6 +733,15 @@ else
 fi
 
 cd "$src"
+store_in_login_job=0
+if [ "$cards" = local ] && [ "$mode" = folder ]; then
+  if [ "$start_at_login" = yes ] && [ "$(uname -s 2>/dev/null)" = Darwin ]; then
+    store_in_login_job=1
+  else
+    say "Starting the card store on this Mac"
+    ( cd "$src" && nohup bun store/server.ts >>"$(dirname "$CONFIG_PATH")/card-store.log" 2>&1 & )
+  fi
+fi
 if [ "$mode" = folder ]; then
   say "Installing packages"
   bun install || die "bun install failed"
@@ -508,7 +786,11 @@ export COLLECTOR_HOST_PORT
 if [ "$mode" = kiri ]; then
   kiri_bin="$(find_kiri)"
   say "Building and starting Collector in Kiri"
-  "$kiri_bin" compose up -d --build collector || die "could not start Collector in Kiri"
+  if [ "$cards" = local ]; then
+    "$kiri_bin" compose --profile store up -d --build collector store || die "could not start Collector in Kiri"
+  else
+    "$kiri_bin" compose up -d --build collector || die "could not start Collector in Kiri"
+  fi
   if [ "$start_at_login" = yes ]; then
     if [ "$(uname -s 2>/dev/null)" = Darwin ]; then
       bun scripts/launchd.ts --dir "$src" --port "$port" --container || die "could not install the login job"
@@ -516,6 +798,7 @@ if [ "$mode" = kiri ]; then
       say "note: start at login is set up on macOS only; Collector runs in Kiri now."
     fi
   fi
+  report_store
   say ""
   say "Collector is running in Kiri at http://127.0.0.1:$port"
   open_dashboard
@@ -523,13 +806,18 @@ else
   login_job=0
   if [ "$start_at_login" = yes ]; then
     if [ "$(uname -s 2>/dev/null)" = Darwin ]; then
-      bun scripts/launchd.ts --dir "$src" --port "$port" || die "could not install the login job"
+      if [ "$store_in_login_job" = 1 ]; then
+        bun scripts/launchd.ts --dir "$src" --port "$port" --store || die "could not install the login job"
+      else
+        bun scripts/launchd.ts --dir "$src" --port "$port" || die "could not install the login job"
+      fi
       login_job=1
     else
       say "note: start at login is set up on macOS only; Collector starts in this terminal."
     fi
   fi
 
+  report_store
   say ""
   say "Collector is running from the folder at http://127.0.0.1:$port"
   if [ "$login_job" = 1 ]; then
