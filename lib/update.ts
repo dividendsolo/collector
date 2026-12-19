@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { fetchOrigin, lastLine, readStamp, runGit, SERVED, STAGING, short } from "./rebuild";
+import { lastLine, readStamp, runGitAsync, SERVED, STAGING, short } from "./rebuild";
 import { ROOT, STATE_DIR } from "./server/paths";
 import { once } from "./server/store";
 
@@ -62,19 +62,21 @@ export interface Notice {
   why: string;
 }
 
+export const FETCH_TIMEOUT_MS = 15_000;
+
 interface Remote {
   at: number;
   latest: string | null;
   why: string;
+  reading: Promise<void> | null;
 }
 
-const remote = (dir: string) => once(`update-remote:${dir}`, () => ({ at: 0, latest: null as string | null, why: "" }));
+const remote = (dir: string): Remote =>
+  once(`update-remote:${dir}`, () => ({ at: 0, latest: null, why: "", reading: null }) as Remote);
 
-function latestOnMain(dir: string, fresh: boolean): Remote {
-  const cache = remote(dir);
-  if (!fresh && cache.at > 0 && Date.now() - cache.at < NOTICE_TTL_MS) return cache;
-  const fetched = fetchOrigin(dir);
-  const main = runGit(dir, "rev-parse", "origin/main");
+async function readRemote(dir: string, cache: Remote, timeoutMs: number): Promise<void> {
+  const fetched = await runGitAsync(dir, ["fetch", "--quiet", "origin", "main"], timeoutMs);
+  const main = await runGitAsync(dir, ["rev-parse", "origin/main"], timeoutMs);
   cache.at = Date.now();
   if (main.ok && main.out) cache.latest = main.out;
   cache.why = !fetched.ok
@@ -82,17 +84,34 @@ function latestOnMain(dir: string, fresh: boolean): Remote {
     : main.ok && main.out
       ? ""
       : `${dir} has no origin/main to compare a build with`;
+}
+
+async function latestOnMain(dir: string, fresh: boolean, timeoutMs: number): Promise<Remote> {
+  const cache = remote(dir);
+  if (!fresh && cache.at > 0 && Date.now() - cache.at < NOTICE_TTL_MS) return cache;
+  cache.reading ??= readRemote(dir, cache, timeoutMs).finally(() => {
+    cache.reading = null;
+  });
+  await cache.reading;
   return cache;
 }
 
-export function updateNotice(dir = ROOT, { fresh = false } = {}): Notice {
+export interface NoticeOptions {
+  fresh?: boolean;
+  timeoutMs?: number;
+}
+
+export async function updateNotice(
+  dir = ROOT,
+  { fresh = false, timeoutMs = FETCH_TIMEOUT_MS }: NoticeOptions = {},
+): Promise<Notice> {
   const served = servedSide(dir).commit;
-  const { latest, why } = latestOnMain(dir, fresh);
+  const { latest, why } = await latestOnMain(dir, fresh, timeoutMs);
   if (!served) return { available: false, served: null, latest, why: "the build in service records no commit" };
   if (!latest) return { available: false, served, latest: null, why };
   if (latest === served)
     return { available: false, served, latest, why: `the build in service is ${short(served)}, the newest version` };
-  if (!runGit(dir, "merge-base", "--is-ancestor", served, latest).ok)
+  if (!(await runGitAsync(dir, ["merge-base", "--is-ancestor", served, latest], timeoutMs)).ok)
     return {
       available: false,
       served,
@@ -151,11 +170,11 @@ export interface StartOptions {
   restart?: string;
 }
 
-export function startUpdate({ dir = ROOT, state = STATE_DIR, restart }: StartOptions = {}): {
+export async function startUpdate({ dir = ROOT, state = STATE_DIR, restart }: StartOptions = {}): Promise<{
   ok: boolean;
   why: string;
-} {
-  const notice = updateNotice(dir, { fresh: true });
+}> {
+  const notice = await updateNotice(dir, { fresh: true });
   if (!notice.available) return { ok: false, why: notice.why };
   if (updateRunning(readUpdateRun(state))) return { ok: false, why: "an update is already running" };
   const file = updateRunPath(state);
@@ -177,7 +196,7 @@ export interface UpdateView extends Notice {
   running: boolean;
 }
 
-export function updateView(dir = ROOT, state = STATE_DIR, { fresh = false } = {}): UpdateView {
+export async function updateView(dir = ROOT, state = STATE_DIR, options: NoticeOptions = {}): Promise<UpdateView> {
   const run = readUpdateRun(state);
-  return { ...updateNotice(dir, { fresh }), run, running: updateRunning(run) };
+  return { ...(await updateNotice(dir, options)), run, running: updateRunning(run) };
 }
