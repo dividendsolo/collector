@@ -42,6 +42,12 @@ vendor_existing=""
 vendor_nl='
 '
 vendor_ifs=" $(printf '\t')$vendor_nl"
+PAYMENTS=""
+payments_answered=0
+payments_item=0
+payment_products=""
+payments_ticked=""
+payment_existing=""
 ai_answered=0
 ai_ticked=""
 ai_readable="anthropic nous minimax kimi-coding xai-oauth"
@@ -118,6 +124,9 @@ usage() {
     "                    answer \"Which repos are products?\" with no prompt: owner/name, separated by commas, or none" \
     "  --vendors <pages> answer \"Which status pages should Collector watch?\" with no prompt: github, anthropic," \
     "                    minimax, kimi-coding, x, vercel or cloudflare, separated by commas, or none" \
+    "  --payments <answers>" \
+    "                    answer \"Do any of your products take payments?\" with no prompt: owner/name:stripe or" \
+    "                    owner/name:polar, separated by commas, or none" \
     "  --no-install-bun  fail instead of installing bun when it is missing" \
     "  -h, --help        this text" \
     "" \
@@ -264,6 +273,12 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --vendors=*) VENDORS="${1#*=}" ;;
+    --payments)
+      [ $# -ge 2 ] || die "--payments needs owner/name:stripe or owner/name:polar answers, or none"
+      PAYMENTS="$2"
+      shift
+      ;;
+    --payments=*) PAYMENTS="${1#*=}" ;;
     --no-install-bun) INSTALL_BUN=0 ;;
     -h | --help | help)
       usage
@@ -1550,15 +1565,17 @@ ask_projects() {
   toggle_projects "$reply"
 }
 
-vendor_field() {
-  vendor_rest="$1"
-  vendor_n="$2"
-  while [ "$vendor_n" -gt 1 ]; do
-    vendor_rest="${vendor_rest#*|}"
-    vendor_n=$((vendor_n - 1))
+field_of() {
+  field_rest="$1"
+  field_n="$2"
+  while [ "$field_n" -gt 1 ]; do
+    field_rest="${field_rest#*|}"
+    field_n=$((field_n - 1))
   done
-  printf '%s' "${vendor_rest%%|*}"
+  printf '%s' "${field_rest%%|*}"
 }
+
+vendor_field() { field_of "$1" "$2"; }
 
 vendor_has() {
   IFS=$vendor_nl
@@ -1703,6 +1720,208 @@ ask_vendors() {
   IFS= read -r reply || die "no answer to: Which status pages should Collector watch?"
   if [ -t 0 ]; then :; else printf '\n'; fi
   toggle_vendors "$reply"
+}
+
+payment_name() {
+  printf '%s' "${1##*/}" | tr 'a-z' 'A-Z' | sed 's/[^A-Z0-9]/_/g'
+}
+
+payment_env() {
+  if [ "$2" = polar ]; then
+    printf '%s_POLAR_TOKEN' "$(payment_name "$1")"
+  else
+    printf '%s_STRIPE_KEY' "$(payment_name "$1")"
+  fi
+}
+
+payment_says() {
+  if [ "$1" = polar ]; then
+    printf 'a read-only Polar organization access token'
+  else
+    printf 'a read-only Stripe restricted key (it starts with rk_)'
+  fi
+}
+
+payment_provider_name() {
+  case "$1" in
+    stripe) printf 'Stripe' ;;
+    polar) printf 'Polar' ;;
+  esac
+}
+
+payment_of() {
+  payment_found=""
+  for payment_token in $payments_ticked; do
+    if [ "$(field_of "$payment_token" 1)" = "$1" ]; then
+      payment_found="$payment_found $(field_of "$payment_token" 2)"
+    fi
+  done
+  printf '%s' "${payment_found# }"
+}
+
+payment_providers_said() {
+  payment_said=""
+  for payment_one in $(payment_of "$1"); do
+    if [ -z "$payment_said" ]; then
+      payment_said="$(payment_provider_name "$payment_one")"
+    else
+      payment_said="$payment_said and $(payment_provider_name "$payment_one")"
+    fi
+  done
+  printf '%s' "$payment_said"
+}
+
+payment_repos() {
+  payment_repos_seen=""
+  for payment_token in $payments_ticked; do
+    payment_repo="$(field_of "$payment_token" 1)"
+    in_words "$payment_repo" "$payment_repos_seen" || payment_repos_seen="$payment_repos_seen $payment_repo"
+  done
+  printf '%s' "$payment_repos_seen"
+}
+
+payment_var_of() {
+  for payment_token in $payments_ticked; do
+    if [ "$(field_of "$payment_token" 1)" = "$1" ] && [ "$(field_of "$payment_token" 2)" = "$2" ]; then
+      field_of "$payment_token" 3
+      return 0
+    fi
+  done
+}
+
+payment_drop() {
+  payment_kept=""
+  for payment_token in $payments_ticked; do
+    if [ "$(field_of "$payment_token" 1)" != "$1" ]; then payment_kept="$payment_kept $payment_token"; fi
+  done
+  payments_ticked="$payment_kept"
+}
+
+payment_tick() {
+  payment_var="${3:-}"
+  [ -n "$payment_var" ] || payment_var="$(payment_env "$1" "$2")"
+  payment_drop "$1"
+  payments_ticked="$payments_ticked $1|$2|$payment_var"
+}
+
+read_payment_products() {
+  payment_products=""
+  if [ "$projects_answered" = 1 ]; then
+    payment_products="$projects_ticked"
+    return 0
+  fi
+  payment_products="$(bun -e '
+const fs = require("node:fs");
+try {
+  const cfg = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+  const projects = cfg.projects && typeof cfg.projects === "object" ? cfg.projects : {};
+  const repos = Array.isArray(projects) ? projects : Object.keys(projects);
+  process.stdout.write(repos.filter((repo) => typeof repo === "string").join(" "));
+} catch (e) {}
+' "$CONFIG_PATH" 2>/dev/null)" || payment_products=""
+}
+
+read_payments() {
+  payments_ticked=""
+  payment_existing="$(bun -e '
+const fs = require("node:fs");
+try {
+  const billing = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).billing;
+  if (!billing || typeof billing !== "object" || Array.isArray(billing)) process.exit(0);
+  const lines = [];
+  for (const repo of Object.keys(billing)) {
+    const accounts = Array.isArray(billing[repo]) ? billing[repo] : [billing[repo]];
+    for (const one of accounts) {
+      if (one && typeof one === "object" && typeof one.provider === "string")
+        lines.push([repo, one.provider, typeof one.key === "string" ? one.key : ""].join("|"));
+    }
+  }
+  process.stdout.write(lines.join(" "));
+} catch (e) {}
+' "$CONFIG_PATH" 2>/dev/null)" || payment_existing=""
+  for payment_token in $payment_existing; do
+    payment_repo="$(field_of "$payment_token" 1)"
+    payment_pick="$(field_of "$payment_token" 2)"
+    payment_var="$(field_of "$payment_token" 3)"
+    [ -n "$payment_var" ] || payment_var="$(payment_env "$payment_repo" "$payment_pick")"
+    payments_ticked="$payments_ticked $payment_repo|$payment_pick|$payment_var"
+  done
+}
+
+report_payment_gaps() {
+  for payment_token in $payments_ticked; do
+    payment_var="$(field_of "$payment_token" 3)"
+    env_has "$payment_var" || say "Collector shows no money for $(field_of "$payment_token" 1) until $payment_var is in $ENV_PATH"
+  done
+}
+
+ask_payment_key() {
+  payment_var="$(payment_var_of "$1" "$2")"
+  env_has "$payment_var" && return 0
+  while :; do
+    printf 'Paste %s for %s (it goes in %s as %s), or press Enter to skip it: ' "$(payment_says "$2")" "$1" "$ENV_PATH" "$payment_var"
+    payment_key=""
+    IFS= read -r payment_key || die "no answer to: Paste $(payment_says "$2")"
+    if [ -t 0 ]; then :; else printf '\n'; fi
+    case "$payment_key" in
+      "") return 0 ;;
+      *" "*) say "a key has no spaces in it" ;;
+      *)
+        write_env "$payment_var" "$payment_key"
+        say "saved $payment_var in $ENV_PATH"
+        return 0
+        ;;
+    esac
+  done
+}
+
+ask_payment_provider() {
+  payment_product="$1"
+  payment_current="$(payment_of "$payment_product")"
+  while :; do
+    if [ -n "$payment_current" ]; then
+      printf 'Which provider does %s take payments with (stripe, polar, or none)? Press Enter to keep %s: ' "$payment_product" "$(payment_providers_said "$payment_product")"
+    else
+      printf 'Which provider does %s take payments with (stripe, polar, or none)? ' "$payment_product"
+    fi
+    payment_reply=""
+    IFS= read -r payment_reply || die "no answer to: Which provider does $payment_product take payments with"
+    if [ -t 0 ]; then :; else printf '\n'; fi
+    case "$payment_reply" in
+      "") payment_pick="$payment_current" ;;
+      none | no) payment_pick="" ;;
+      stripe | polar) payment_pick="$payment_reply" ;;
+      *)
+        say "type stripe, polar, or none"
+        continue
+        ;;
+    esac
+    break
+  done
+  if [ -z "$payment_pick" ]; then
+    payment_drop "$payment_product"
+    return 0
+  fi
+  if [ "$payment_current" != "$payment_pick" ]; then
+    payment_tick "$payment_product" "$payment_pick" "$(payment_var_of "$payment_product" "$payment_pick")"
+  fi
+  for payment_pick in $(payment_of "$payment_product"); do
+    ask_payment_key "$payment_product" "$payment_pick"
+  done
+}
+
+ask_payments() {
+  say "Collector reads each product's monthly recurring revenue, subscribers and total revenue from its payment provider, and shows them on the Projects page."
+  ask_yes_no "Do any of your products take payments?" payments
+  if [ "$payments" != yes ]; then
+    for payment_product in $payment_products; do
+      payment_drop "$payment_product"
+    done
+    return 0
+  fi
+  for payment_product in $payment_products; do
+    ask_payment_provider "$payment_product"
+  done
 }
 
 github_answers() { gh --version >/dev/null 2>&1; }
@@ -1897,6 +2116,32 @@ show_summary() {
       say "  $vendors_item. [x] Watch your services' status pages: $vendors_count pages"
     fi
   fi
+  if [ "$payments_answered" = 1 ]; then
+    payments_count=0
+    for payment_repo in $(payment_repos); do
+      payments_count=$((payments_count + 1))
+    done
+    if [ "$payments_count" -eq 0 ]; then
+      say "  $payments_item. [ ] Read your products' money: no"
+    elif [ "$payments_count" -le 3 ]; then
+      payments_said=""
+      payments_seen=0
+      for payment_repo in $(payment_repos); do
+        payments_seen=$((payments_seen + 1))
+        payment_one="$payment_repo ($(payment_providers_said "$payment_repo"))"
+        if [ "$payments_seen" -eq 1 ]; then
+          payments_said="$payment_one"
+        elif [ "$payments_seen" -eq "$payments_count" ]; then
+          payments_said="$payments_said and $payment_one"
+        else
+          payments_said="$payments_said, $payment_one"
+        fi
+      done
+      say "  $payments_item. [x] Read your products' money: $payments_said"
+    else
+      say "  $payments_item. [x] Read your products' money: $payments_count products"
+    fi
+  fi
 }
 
 save_answer() {
@@ -2009,6 +2254,21 @@ if (process.argv[26] === "1") {
   if (next.length) cfg.vendors = next;
   else delete cfg.vendors;
 }
+if (process.argv[29] === "1") {
+  const words = (i) => (process.argv[i] || "").split(/\s+/).filter(Boolean);
+  const field = (token, n) => (token.split("|")[n - 1] || "").trim();
+  const offered = words(31);
+  const before = cfg.billing && typeof cfg.billing === "object" && !Array.isArray(cfg.billing) ? cfg.billing : {};
+  const next = Object.fromEntries(Object.entries(before).filter(([repo]) => !offered.includes(repo)));
+  const picked = {};
+  for (const token of words(30)) {
+    const repo = field(token, 1);
+    if (repo) picked[repo] = [...(picked[repo] ?? []), { provider: field(token, 2), key: field(token, 3) }];
+  }
+  Object.assign(next, picked);
+  if (Object.keys(next).length) cfg.billing = next;
+  else delete cfg.billing;
+}
 const youtubeChannel = (process.argv[19] || "").trim();
 if (youtubeChannel) {
   const before = cfg.youtube && typeof cfg.youtube === "object" && !Array.isArray(cfg.youtube) ? cfg.youtube : {};
@@ -2038,7 +2298,7 @@ if (storeUrl) {
   if (cfg.cards === "github" && !cfg.board.label_repos?.length && repos.length) cfg.board.label_repos = repos;
 }
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" "$machines_saved" "$machines_tried" "$ssh_hosts" "$machines_failed" "$ai_answered" "$ai_ticked" "$ai_readable" "$youtube_saved" "$sites_answered" "$sites_ticked" "$site_urls" "$projects_answered" "$projects_ticked" "$project_repos" "$vendors_answered" "$vendors_ticked" "$vendor_pages" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" "$machines_saved" "$machines_tried" "$ssh_hosts" "$machines_failed" "$ai_answered" "$ai_ticked" "$ai_readable" "$youtube_saved" "$sites_answered" "$sites_ticked" "$site_urls" "$projects_answered" "$projects_ticked" "$project_repos" "$vendors_answered" "$vendors_ticked" "$vendor_pages" "$payments_answered" "$payments_ticked" "$payment_products" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -2260,6 +2520,42 @@ else
   fi
 fi
 
+payments_item=$((vendors_item + 1))
+read_payment_products
+if [ -n "$PAYMENTS" ]; then
+  payments_answered=1
+  payments_ticked=""
+  if [ "$PAYMENTS" != none ]; then
+    for payment_token in $(printf '%s' "$PAYMENTS" | tr ',' ' '); do
+      payment_product="${payment_token%%:*}"
+      payment_pick="${payment_token#*:}"
+      if [ "$payment_pick" = "$payment_token" ]; then
+        usage >&2
+        die "--payments needs owner/name:stripe or owner/name:polar, separated by commas, or none, and '$payment_token' names no provider"
+      fi
+      case "$payment_pick" in
+        stripe | polar) ;;
+        *)
+          usage >&2
+          die "--payments follows a product with stripe or polar, and '$payment_token' names neither"
+          ;;
+      esac
+      if ! in_words "$payment_product" "$payment_products"; then
+        usage >&2
+        die "--payments names a product Collector does not track: $payment_product"
+      fi
+      payment_tick "$payment_product" "$payment_pick"
+    done
+  fi
+  report_payment_gaps
+else
+  read_payments
+  if [ -n "$payment_products" ] && [ "$script_on_stdin" = 0 ]; then
+    payments_answered=1
+    ask_payments
+  fi
+fi
+
 youtube_saved=""
 if in_words youtube "$paid_ticked"; then
   youtube_saved="$youtube_channel"
@@ -2294,6 +2590,9 @@ else
     if [ "$vendors_answered" = 1 ] && [ -n "$vendor_pages" ]; then
       menu="$menu, $vendors_item to change the status pages Collector watches"
     fi
+    if [ "$payments_answered" = 1 ] && [ -n "$payment_products" ]; then
+      menu="$menu, $payments_item to change which products take payments"
+    fi
     printf '%s, or press Enter to start: ' "$menu"
     choice=""
     IFS= read -r choice || die "no answer to: $menu, or press Enter to start"
@@ -2316,6 +2615,7 @@ else
       "$sites_item") ask_sites ;;
       "$projects_item") ask_projects ;;
       "$vendors_item") ask_vendors ;;
+      "$payments_item") ask_payments ;;
       *) say "no answer is numbered $choice" ;;
     esac
   done
