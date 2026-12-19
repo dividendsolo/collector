@@ -237,8 +237,10 @@ ask_github() {
   if ! github_signed_in; then
     say "gh is not signed in."
     if [ -t 0 ]; then
-      say "  Starting gh auth login"
-      gh auth login >/dev/null 2>&1 || say "  gh auth login did not finish."
+      ask_yes_no "Sign in now with gh auth login?" sign_in
+      if [ "$sign_in" = yes ]; then
+        gh auth login && github_signed_in || say "  gh auth login did not finish."
+      fi
     else
       say "  Run gh auth login, then run this install again."
     fi

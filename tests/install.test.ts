@@ -94,6 +94,8 @@ describe("install.sh", () => {
 
 const BUN = fs.realpathSync(spawnSync("which", ["bun"], { encoding: "utf8" }).stdout.trim());
 
+const IN_A_TERMINAL = "import pty, sys; sys.exit(pty.spawn(sys.argv[1:]) >> 8)";
+
 function frameWorld(
   args: string[] = [],
   input = "",
@@ -103,8 +105,9 @@ function frameWorld(
     brew?: boolean;
     brewInstallsKiri?: boolean;
     engine?: "running" | "stopped" | "never";
-    gh?: "signed-in" | "signed-out" | "missing";
+    gh?: "signed-in" | "signed-out" | "missing" | "signs-in";
     login?: string;
+    tty?: boolean;
   } = { kiri: true, brew: true },
 ) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "collector-frame-")));
@@ -121,6 +124,8 @@ function frameWorld(
   const brewLog = path.join(logs, "brew.txt");
   const ghLog = path.join(logs, "gh.txt");
   const ghMode = tools.gh ?? "missing";
+  const ghSignedIn = path.join(dir, "gh-signed-in");
+  if (ghMode === "signed-in") fs.writeFileSync(ghSignedIn, "on");
   const config = path.join(dir, "config.json");
   if (existing !== undefined) fs.writeFileSync(config, existing);
   const script = (name: string, body: string) => {
@@ -181,15 +186,23 @@ if [ "$1" = "--version" ]; then
   printf 'gh version 2.0.0\\n'
   exit 0
 fi
+if [ "$1" = "auth" ] && [ "$2" = "login" ]; then
+  [ -t 0 ] && [ -t 1 ] || exit 1
+  printf 'First copy your one-time code: ABCD-1234\\n'
+  [ ${ghMode === "signs-in" ? 1 : 0} = 1 ] && : > ${ghSignedIn}
+  exit 0
+fi
 if [ "$1" = "api" ] && [ "$2" = "user" ]; then
-  [ ${ghMode === "signed-in" ? 1 : 0} = 1 ] || exit 1
+  [ -f ${ghSignedIn} ] || exit 1
   printf '%s\\n' ${tools.login ?? "octo-user"}
   exit 0
 fi
 exit 1
 `,
   );
-  const r = spawnSync("/bin/sh", [path.join(ROOT, "install.sh"), ...args], {
+  const command = ["/bin/sh", path.join(ROOT, "install.sh"), ...args];
+  const [program, ...argv] = tools.tty ? ["python3", "-c", IN_A_TERMINAL, ...command] : command;
+  const r = spawnSync(program, argv, {
     cwd: ROOT,
     encoding: "utf8",
     input,
@@ -452,6 +465,42 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
     expect(w.stdout).toContain("gh is not signed in");
     expect(w.stdout).toContain("Run gh auth login, then run this install again.");
     expect(w.gh).not.toContain("auth login");
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no" });
+  });
+
+  it("with gh signed out in a terminal: offers gh auth login, shows what gh prints, then asks for the account", () => {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "\ny\n", undefined, {
+      gh: "signs-in",
+      login: "octo-user",
+      tty: true,
+    });
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("Sign in now with gh auth login? [Y/n]");
+    expect(w.gh).toContain("auth login");
+    expect(w.stdout).toContain("First copy your one-time code: ABCD-1234");
+    expect(w.stdout).toContain("Use the GitHub account gh is signed in to, octo-user? [Y/n]");
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "yes" });
+  });
+
+  it("with gh signed out in a terminal: a no to the sign-in runs no gh auth login and turns GitHub off", () => {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "n\n", undefined, {
+      gh: "signs-in",
+      tty: true,
+    });
+    expect(w.code).toBe(0);
+    expect(w.gh).not.toContain("auth login");
+    expect(w.stdout).toContain("GitHub stays off");
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no" });
+  });
+
+  it("with a gh auth login that does not finish: says so and turns GitHub off", () => {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no"], "\n", undefined, {
+      gh: "signed-out",
+      tty: true,
+    });
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("First copy your one-time code: ABCD-1234");
+    expect(w.stdout).toContain("gh auth login did not finish");
     expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no" });
   });
 
