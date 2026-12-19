@@ -116,6 +116,15 @@ asks again. A page already in the config that the install did not offer keeps it
 install that chose no service and has no page in its config is not asked. Five services run no page Collector can read,
 so the install offers none for them: Nous, Grok, Jog, YouTube and DataFast.
 
+Then it asks about the money each product takes in: "Do any of your products take payments?" and, for each product the
+repos answer kept, one question — "Which provider does `owner/name` take payments with (stripe, polar, or none)?" — and
+then that provider's read-only key, which goes in `.env` (gitignored) as `<PRODUCT>_STRIPE_KEY` or
+`<PRODUCT>_POLAR_TOKEN` with `<PRODUCT>` the repo name in capitals. The answers are `billing` in `config.json`, which
+puts each product's MRR, subscribers and total revenue on the Projects page. Enter keeps the provider an earlier install
+saved; `none` takes the product out of the answer. `--payments owner/one:stripe,owner/two:polar` answers it with no
+prompt and reads each key already in `.env`, naming any that is missing; `--payments none` leaves every product's money
+unshown. Money you pay out is not asked here.
+
 Another
 folder or port: `COLLECTOR_DIR` and
 `COLLECTOR_PORT`, or `install.sh --help`. When it installs Bun, Bun goes into `~/.bun`, and `install.sh` runs it from
@@ -418,7 +427,7 @@ never read, so a typo cannot hide.
 | `projects` | The repos on the Projects page: `{"owner/repo": {"stage": {"name": "first-100", "customers": 3, "as_of": "2026-11-30", "cold": "2026-11-16"}, "hosting": "vercel"}}`. `stage` is where the project stands on Sahil Lavingia's ladder — `idea`, `manual`, `build`, `first-100`, `grow` or `sustain` — or `shelf` (built and kept, not launched) or `none` (not a product on the ladder), and shows in the page's Stage column with the paying-customer count, the day that count was true (`as_of`) and a `cold` marker with its own day. `name` is required; the rest are optional. A stage value Collector does not know is refused by `bun run check:config` and named in Priority tasks, a stage written as a bare string included. A repo with no stage shows nothing there. `hosting` names where a project runs when nothing Collector can read names a host — `local`, `vercel`, `kamal`, `fly`, `netlify`, `railway` or `render` — and shows in the Hosting column; a value outside that list is refused the same way. `emoji` is the mark the page draws for a project that has no icon file of its own. A plain list of `owner/repo` strings also works, and the "Choose repos" button writes this key, keeping each repo's whole stage, hosting and emoji value when it saves. |
 | `agent_notes` | One short note per Hermes profile, shown in the Agents table: `{"builder": "Builds cards"}`. A profile with no note shows "No note yet". |
 | `X_BEARER_TOKEN` (`.env`) | Optional: the X API app's bearer token. The APIs page then shows the credit balance (`/2/usage/credits`) and posts read against the monthly cap (`/2/usage/tweets`); under $5 of credit goes to Priority tasks. |
-| `billing` | Each project's payment providers: `{"owner/repo": [{"provider": "stripe", "key": "MYAPP_STRIPE_KEY"}]}`. `provider` is `stripe` or `polar`; `key` names a line in `.env` (gitignored) that holds a read-only key. |
+| `billing` | Each project's payment providers: `{"owner/repo": [{"provider": "stripe", "key": "MYAPP_STRIPE_KEY"}]}`. `provider` is `stripe` or `polar`; `key` names a line in `.env` (gitignored) that holds a read-only key. The install writes this and the key for every product that answered which provider takes its payments; the Projects page shows that project's MRR, subscribers and total revenue, and an entry whose key is missing says so. |
 | `actions_minutes` | The Actions minutes a month your GitHub plan includes. Left out, the plan's own numbers are used; set it when the page reads your plan wrong. |
 | `JOG_TOKEN` (`.env`) | Optional: the [Jog](https://usejog.com) runners your GitHub Actions jobs moved to. `JOG_TOKEN` is a Jog personal access token (7, 30 or 90 days, access `advice`, made at usejog.com/account/-/tokens). The APIs page then shows this month's Jog runner minutes against the 5,000 free minutes a month each account includes. A token reads Jog's advice and its runs, nothing else on Jog, so the accounts are the ones it answers for — no login is set in `.env` (`JOG_ACCOUNT` still names one if you want only that account read). |
 | `repos_dir` | The folder that holds your repos (default `~/code`). |
