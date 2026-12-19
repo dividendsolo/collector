@@ -256,7 +256,7 @@ ask_yes_no() {
     printf '%s [Y/n] ' "$prompt"
     reply=""
     if [ "$script_on_stdin" = 0 ]; then
-      IFS= read -r reply || reply=""
+      IFS= read -r reply || die "no answer to: $prompt"
     fi
     if [ -t 0 ]; then :; else printf '\n'; fi
     case "$reply" in
@@ -287,7 +287,7 @@ ask_card_store() {
     printf "The card store's address (for example http://192.0.2.10:4100): "
     answer=""
     if [ "$script_on_stdin" = 0 ]; then
-      IFS= read -r answer || answer=""
+      IFS= read -r answer || die "no answer to: The card store's address (for example http://192.0.2.10:4100). a card store on a server needs its address: answer --cards local or --cards github to skip it"
     fi
     if [ -t 0 ]; then :; else printf '\n'; fi
     case "$answer" in
@@ -306,7 +306,7 @@ ask_card_store() {
     printf "This machine's key for that store: "
     answer=""
     if [ "$script_on_stdin" = 0 ]; then
-      IFS= read -r answer || answer=""
+      IFS= read -r answer || die "no answer to: This machine's key for that store. a card store on a server needs its key: answer --card-store-key <key>, or --cards local"
     fi
     if [ -t 0 ]; then :; else printf '\n'; fi
     if [ "${#answer}" -ge 16 ]; then
@@ -329,7 +329,7 @@ ask_cards() {
     fi
     answer=""
     if [ "$script_on_stdin" = 0 ]; then
-      IFS= read -r answer || answer=""
+      IFS= read -r answer || die "no answer to: Cards live in 1) a card store on this Mac, 2) GitHub issues, or 3) a card store on a server"
     fi
     if [ -t 0 ]; then :; else printf '\n'; fi
     case "$answer" in
@@ -577,7 +577,7 @@ else
     show_summary
     printf 'Type 1 to change Run Collector in a container, 2 to change Start Collector when you log in, 3 to change the GitHub account, 4 to change where the cards live, or press Enter to start: '
     choice=""
-    IFS= read -r choice || choice=""
+    IFS= read -r choice || die "no answer to: Type 1 to change Run Collector in a container, 2 to change Start Collector when you log in, 3 to change the GitHub account, 4 to change where the cards live, or press Enter to start"
     if [ -t 0 ]; then :; else printf '\n'; fi
     case "$choice" in
       "") break ;;
