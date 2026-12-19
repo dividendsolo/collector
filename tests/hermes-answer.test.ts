@@ -75,6 +75,35 @@ describe("the install's Hermes and crew answers (collector#13)", () => {
     expect(snap.profiles.length).toBe(2);
   });
 
+  it("with hermes no: no Hermes gateway row, so no gateway or ticker warning", () => {
+    const withGateway = (home: string) => {
+      aMachineWithHermes(home);
+      const agents = path.join(home, "Library", "LaunchAgents");
+      fs.mkdirSync(agents, { recursive: true });
+      fs.writeFileSync(path.join(agents, "ai.hermes.gateway.plist"), "<plist/>");
+    };
+    expect(snapshot({}, withGateway).hermes_gateway).not.toBeNull();
+    expect(snapshot({ hermes: "no" }, withGateway).hermes_gateway).toBeNull();
+  });
+
+  it("with crew no: no host-broken and no stuck-review row from the foreman folder", () => {
+    const withMarkers = (home: string) => {
+      aMachineWithHermes(home);
+      fs.writeFileSync(path.join(foremanOf(home), "host-broken-example"), "lint failed at abc123\n");
+      fs.writeFileSync(
+        path.join(foremanOf(home), "stuck-reviews.json"),
+        JSON.stringify([{ repo: "example/app", number: 7, title: "A card", released_at: "2026-12-19T00:00:00Z" }]),
+      );
+    };
+    const yes = snapshot({ foreman_dir: "~/.hermes/foreman" }, withMarkers);
+    expect(yes.host_broken.map((r: { repo: string }) => r.repo)).toEqual(["example"]);
+    expect(yes.stuck_reviews.map((r: { number: number }) => r.number)).toEqual([7]);
+    const no = snapshot({ crew: "no", foreman_dir: "~/.hermes/foreman" }, withMarkers);
+    expect(no.host_broken).toEqual([]);
+    expect(no.stuck_reviews).toEqual([]);
+    expect(no.crew).toBeNull();
+  });
+
   it("with both answered yes on a machine that has no Hermes and no foreman folder: empty rows, no crash", () => {
     const snap = snapshot({ hermes: "yes", crew: "yes" }, () => {});
     expect(snap.jobs).toEqual([]);
