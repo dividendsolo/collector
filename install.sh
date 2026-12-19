@@ -955,7 +955,7 @@ ai_name() {
 ai_reads() {
   case "$1" in
     anthropic)
-      printf 'the Claude Code login in the macOS Keychain, through a copy it refreshes, to show the 5-hour and weekly usage'
+      printf 'the Claude Code login in the macOS Keychain, to show the 5-hour and weekly usage; nothing is copied, stored or sent anywhere'
       ;;
     kimi-coding) printf 'the Kimi coding plan with KIMI_API_KEY in ~/.hermes/.env, to show the 5-hour window and the week' ;;
     minimax)
@@ -1012,9 +1012,8 @@ const signedIn = (file) => {
 const hermes = path.join(home, ".hermes");
 const env = envNames(path.join(hermes, ".env"));
 const auth = signedIn(path.join(hermes, "auth.json"));
-const login = process.env.COLLECTOR_CLAUDE_LOGIN || path.join(path.dirname(config), "claude-login.json");
 const here = {
-  anthropic: inKeychain || fs.existsSync(login),
+  anthropic: inKeychain,
   "kimi-coding": env.includes("KIMI_API_KEY"),
   minimax: env.includes("MINIMAX_API_KEY"),
   nous: auth.includes("nous"),

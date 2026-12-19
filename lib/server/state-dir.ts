@@ -4,7 +4,6 @@ import { ROOT, STATE_DIR } from "./paths";
 
 export const STATE_FILES = [
   "config.json",
-  "claude-login.json",
   "inbox.json",
   "proposals.json",
   "briefs.json",
@@ -12,6 +11,19 @@ export const STATE_FILES = [
   "full-roasts.json",
   "session-cards.json",
 ];
+
+const OLD_LOGIN_COPY = "claude-login.json";
+
+export function retireLoginCopy(stateDir: string = STATE_DIR): boolean {
+  const file = path.join(stateDir, OLD_LOGIN_COPY);
+  if (!fs.existsSync(file)) return false;
+  try {
+    fs.rmSync(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function move(from: string, to: string, stateDir: string) {
   fs.mkdirSync(stateDir, { recursive: true });
