@@ -237,6 +237,57 @@ describe("the install's answers on the Settings page (collector#23)", () => {
     expect(readConfig().cards).toBe("local");
   });
 
+  it("keeps each saved machine's name and keys when the machines answer changes", async () => {
+    reset();
+    write(
+      CONFIG,
+      JSON.stringify({
+        ...base,
+        machines: [
+          { name: "laptop", hermes: "yes" },
+          { name: "vps", ssh: "div@vps.example.com", jobs: ["backup"] },
+        ],
+        youtube: { machine: "vps", channel: "UCabcdefghijklmnopqrstuv" },
+      }),
+    );
+    expect((await change("machines", ["div@vps.example.com", "box.example.com"])).status).toBe(200);
+    expect(readConfig().machines).toEqual([
+      { name: "laptop", hermes: "yes" },
+      { name: "vps", ssh: "div@vps.example.com", jobs: ["backup"] },
+      { name: "box.example.com", ssh: "box.example.com" },
+    ]);
+    expect(readConfig().youtube.machine).toBe("vps");
+  });
+
+  it("keeps a status page that is not in the catalog when the catalog ticks change", async () => {
+    reset();
+    const acme = { name: "Acme", url: "https://status.acme.example.com" };
+    write(CONFIG, JSON.stringify({ ...base, vendors: [...base.vendors, acme] }));
+    expect((await change("vendors", ["github", "vercel"])).status).toBe(200);
+    expect(readConfig().vendors.map((v: { name: string }) => v.name)).toEqual(["GitHub", "Vercel", "Acme"]);
+  });
+
+  it("shows only the AI providers it can read, and keeps the others in config on a save", async () => {
+    reset();
+    write(CONFIG, JSON.stringify({ ...base, aiProviders: ["anthropic", "openai"] }));
+    expect(answerFor(settings.settingsView(), "ai")?.value).toEqual(["anthropic"]);
+    expect((await change("ai", ["anthropic", "nous"])).status).toBe(200);
+    expect(readConfig().aiProviders).toEqual(["anthropic", "nous", "openai"]);
+    expect((await change("ai", [])).status).toBe(200);
+    expect(readConfig().aiProviders).toEqual(["openai"]);
+  });
+
+  it("reports a refused value from the command as kept, and exits non-zero", () => {
+    reset();
+    const before = readText(ENV);
+    const run = cli(["--set", "name=123"]);
+    expect(run.status).not.toBe(0);
+    expect(run.stdout).toContain("kept name");
+    expect(run.stdout).not.toContain("saved");
+    expect(run.stderr).toContain("a first name is one word of letters");
+    expect(readText(ENV)).toBe(before);
+  });
+
   it("writes the same settings from the terminal command as from the page", async () => {
     reset();
     const other = `${dir}-cli`;

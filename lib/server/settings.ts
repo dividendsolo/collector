@@ -109,8 +109,18 @@ const localMachine = (cfg: Config): string => {
   return (here && typeof here.name === "string" && here.name.trim()) || "this machine";
 };
 
+const aiNow = (cfg: Config): string[] =>
+  (Array.isArray(cfg.aiProviders) ? cfg.aiProviders : []).filter((slug) => typeof slug === "string");
+
+const machinesAfter = (cfg: Config, hosts: string[]): Config["machines"] => {
+  const before = (Array.isArray(cfg.machines) ? cfg.machines : []).filter((m) => m && typeof m === "object");
+  const here = before.find((m) => !m.ssh) || { name: localMachine(cfg) };
+  return [here, ...hosts.map((ssh) => before.find((m) => m.ssh === ssh) || { name: ssh, ssh })];
+};
+
 export function settingsView(cfg: Config = config(), env: Record<string, string> = readEnv()): SettingAnswer[] {
-  const aiChoices = readableProviders().map((slug) => ({ value: slug, label: AI_LABELS[slug] || slug }));
+  const readable = readableProviders();
+  const aiChoices = readable.map((slug) => ({ value: slug, label: AI_LABELS[slug] || slug }));
   return [
     {
       id: "container",
@@ -197,7 +207,7 @@ export function settingsView(cfg: Config = config(), env: Record<string, string>
       question: "Show usage from your AI providers?",
       shows: "The AI usage rows",
       kind: "ticks",
-      value: (Array.isArray(cfg.aiProviders) ? cfg.aiProviders : []).filter((slug) => typeof slug === "string"),
+      value: aiNow(cfg).filter((slug) => readable.includes(slug)),
       choices: aiChoices,
     },
     ...SERVICE_FIELDS.map(
@@ -356,11 +366,12 @@ export function saveSetting(id: string, value: unknown): SettingAnswer[] {
       break;
     case id === "machines": {
       const hosts = lines(value, id, HOST_OK, "an ssh host");
-      cfg.machines = [{ name: localMachine(cfg) }, ...hosts.map((ssh) => ({ name: ssh, ssh }))];
+      cfg.machines = machinesAfter(cfg, hosts);
       break;
     }
     case id === "ai": {
-      const slugs = picks(value, id, readableProviders());
+      const readable = readableProviders();
+      const slugs = [...picks(value, id, readable), ...aiNow(cfg).filter((slug) => !readable.includes(slug))];
       if (slugs.length) cfg.aiProviders = slugs;
       else delete cfg.aiProviders;
       break;
@@ -406,6 +417,7 @@ export function saveSetting(id: string, value: unknown): SettingAnswer[] {
         STATUS_PAGES.map((page) => page.slug),
       );
       const before = Array.isArray(cfg.vendors) ? cfg.vendors : [];
+      const custom = before.filter((v) => v && !STATUS_PAGES.some((page) => page.url === v.url));
       const pages = STATUS_PAGES.filter((page) => slugs.includes(page.slug)).map((page) => ({
         name: page.name,
         url: page.url,
@@ -415,7 +427,8 @@ export function saveSetting(id: string, value: unknown): SettingAnswer[] {
         ...(page.probe ? { probe: page.probe } : {}),
         ...(before.find((v) => v && v.url === page.url) || {}),
       }));
-      if (pages.length) cfg.vendors = pages;
+      const next = [...pages, ...custom];
+      if (next.length) cfg.vendors = next;
       else delete cfg.vendors;
       break;
     }

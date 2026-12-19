@@ -6,6 +6,7 @@ import type { MoneyAnswer, SettingAnswer } from "../lib/settings";
 
 const args = process.argv.slice(2);
 const folder = path.dirname(CONFIG_PATH);
+let refused = false;
 const valueAfter = (name: string): string | null => {
   const at = args.indexOf(name);
   return at >= 0 ? (args[at + 1] ?? "") : null;
@@ -64,8 +65,10 @@ const changed = async (answer: SettingAnswer, line: string): Promise<string | nu
   try {
     saveSetting(answer.id, value);
   } catch (e) {
-    if (e instanceof SettingsError) process.stderr.write(`collector settings: ${e.message}\n`);
-    else throw e;
+    if (!(e instanceof SettingsError)) throw e;
+    process.stderr.write(`collector settings: ${e.message}\n`);
+    refused = true;
+    return null;
   }
   return answer.id;
 };
@@ -108,6 +111,7 @@ The Settings page in the dashboard writes the same settings.
     }
     const id = await changed(answer, set.slice(at + 1));
     process.stdout.write(id ? `saved ${id} in ${folder}\n` : `kept ${answer.id}\n`);
+    if (refused) process.exitCode = 1;
     return;
   }
 
@@ -130,6 +134,7 @@ The Settings page in the dashboard writes the same settings.
       ? `saved ${saved === 1 ? "1 answer" : `${saved} answers`} in ${folder}\n`
       : `every answer stays as it was in ${folder}\n`,
   );
+  if (refused) process.exitCode = 1;
 };
 
 main().catch((e) => {
