@@ -68,7 +68,8 @@ host, so a headless install never opens a connection nobody asked for.
 Then it asks whether to show your AI providers' usage: "Show usage from your AI providers?" over one numbered line
 per provider Collector can read today, Claude subscription, Nous, MiniMax, Kimi and Grok, each line saying what
 Collector reads and where. A provider whose login or key Collector found on this Mac is ticked already, and a typed
-number takes a tick off or puts it back. Claude's line names the Claude Code login in the macOS Keychain. Only the
+number takes a tick off or puts it back. Claude's line says the Claude Code login stays in the macOS Keychain, where
+Collector reads it and nothing is copied. Only the
 ticked providers reach the AI usage panel, where each one shows its usage and warns you before a limit; a provider
 Collector has no reader for never appears in the question, and one you listed by hand that Collector cannot read
 stays in the config. `--ai-usage anthropic,minimax` answers it with no prompt, `--ai-usage none` shows none, and
@@ -212,14 +213,12 @@ runs on (`export PATH="$HOME/.bun/bin:$PATH"` first in a terminal that has never
 bun scripts/launchd.ts               # serve this checkout at login, on http://127.0.0.1:4000
 bun scripts/launchd.ts --store       # and the card store on this Mac, which the board reads
 bun scripts/launchd.ts --rebuild     # and the job that keeps it on main, below
-bun scripts/launchd.ts --claude-login # and the job that copies Claude Code's login from the Keychain
 bun scripts/launchd.ts --uninstall
 ```
 
 `--port 4001` serves another port; `--print` writes nothing and shows the jobs it would load. The serving and
 rebuild jobs write their output to `/tmp/collector.log`; the card store writes its output to
-`/tmp/collector-store.log`, the login job writes only a failure line, to `/tmp/collector-claude-login.log`, and
-`--store` is the folder job's: a container runs the store from `compose.yaml`.
+`/tmp/collector-store.log`, and `--store` is the folder job's: a container runs the store from `compose.yaml`.
 
 The rebuild job is the second one: every five minutes it checks whether the build the page serves is behind `main`
 and, when it is, pulls it and builds into `.next-rebuild` beside the served `.next`. A finished build is swapped in and
@@ -236,10 +235,12 @@ at a time, given up after 15 seconds, and the answer is kept for ten minutes.
 `install.sh` does not install that job, so a Collector installed the usual way never updates by itself: the bar is how
 it learns a new version is out, and Update is how it moves. `--rebuild` is for the machine that wants the job anyway.
 
-The login job is the third one: every five minutes it copies the `Claude Code-credentials` item from the macOS
-Keychain to `claude-login.json` beside `config.json` (mode 600, gitignored), which is the file the AI usage row reads
-the Claude subscription from. That file is what lets Collector run where the Keychain cannot be read, as in a
-container.
+The Claude login is not copied anywhere. The AI usage row runs `security find-generic-password -s
+"Claude Code-credentials" -w` when it reads the Claude subscription, so the login stays in the macOS Keychain, and
+nothing is written to disk, logged or sent anywhere but Anthropic's own usage API. In a container the same command
+runs on this Mac over the ssh hop the container already reads the Mac through (`COLLECTOR_LOCAL_SSH`), so Kiri shows
+Claude usage too. A Collector upgraded from an older install deletes the `claude-login.json` an older launchd job
+wrote, and `bun scripts/launchd.ts` removes that job.
 
 ## Requirements
 
@@ -287,7 +288,7 @@ The Dashboard answers these questions at a glance:
 4. **Service health:** whether each of your sites is online, slow (over 3 s), or down, checked once a minute.
 5. **AI usage:** one line per AI provider your Hermes profiles use (each profile's `config.yaml`), read from the
    provider. Plans (subscriptions with usage windows) show bars like the GitHub limit: the Claude subscription
-   through Claude Code's own login, the Keychain item a small launchd job copies to a local file (read only, never
+   through Claude Code's own login, read from the macOS Keychain each time and never copied (read only, never
    renewed), the MiniMax coding plan through
    `MINIMAX_API_KEY` in `~/.hermes/.env`, and Grok as a login check (xAI has no usage API for subscriptions).
    Pay-as-you-go credits (Nous, through Hermes's portal login) show the balance. Under $5, under 10% left, or a

@@ -8,8 +8,8 @@ import { hermesEnv } from "./env";
 import { onHost } from "./host";
 import { bearer, getJson, why } from "./http";
 import { snapshot } from "./machines";
-import { HERMES_HOME, STATE_DIR } from "./paths";
-import { run } from "./run";
+import { HERMES_HOME } from "./paths";
+import { run, runText } from "./run";
 import { check } from "./services";
 
 export const AI_LOW_USD = 5;
@@ -207,8 +207,11 @@ async function kimi(): Promise<Reading> {
   }
 }
 
-export const claudeLoginFile = (): string =>
-  process.env.COLLECTOR_CLAUDE_LOGIN || path.join(STATE_DIR, "claude-login.json");
+const CLAUDE_LOGIN_ITEM = "Claude Code-credentials";
+const CLAUDE_KEYCHAIN_READ = ["security", "find-generic-password", "-s", CLAUDE_LOGIN_ITEM, "-w"];
+const NO_LOGIN = "No Claude Code login in the macOS Keychain: sign in to Claude Code";
+
+export const claudeLoginCommand = (): string[] => onHost(CLAUDE_KEYCHAIN_READ);
 
 export interface ClaudeOAuth {
   accessToken: string;
@@ -219,32 +222,33 @@ export interface ClaudeOAuth {
 }
 
 export function claudeLogin(raw: string | null, now = Date.now()): { login: ClaudeOAuth } | { note: string } {
-  if (raw === null) return { note: "No Claude Code login file: run bun scripts/launchd.ts --claude-login" };
+  if (raw === null) return { note: NO_LOGIN };
   let parsed: any;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return { note: "Claude Code login file is not JSON" };
+    return { note: "Claude Code login is not JSON" };
   }
   const login = parsed?.claudeAiOauth;
   if (typeof login?.accessToken !== "string" || !login.accessToken)
-    return { note: "Claude Code login file holds no access token" };
+    return { note: "Claude Code login holds no access token" };
   if ((login.expiresAt || 0) / 1000 < now / 1000)
     return { note: "Claude Code login expired: open Claude Code to renew it" };
   return { login: login as ClaudeOAuth };
 }
 
-function readLoginText(file: string): string | null {
-  try {
-    return fs.readFileSync(file, "utf8");
-  } catch {
-    return null;
+export async function readKeychainLogin(): Promise<{ login: ClaudeOAuth } | { note: string }> {
+  const r = await runText(claudeLoginCommand(), { attempts: 1, timeout: 15 });
+  if (!r.ok) {
+    const said = (r.error || "").slice(0, 80);
+    return { note: /not found/i.test(said) ? NO_LOGIN : `Could not read the macOS Keychain: ${said}` };
   }
+  return claudeLogin(r.stdout.trim() || null);
 }
 
 async function anthropic(): Promise<Reading> {
   const plan0 = "Claude subscription";
-  const read = claudeLogin(readLoginText(claudeLoginFile()));
+  const read = await readKeychainLogin();
   if ("note" in read) return { plan: plan0, note: read.note };
   const login = read.login;
   const headers = { ...bearer(login.accessToken), "anthropic-beta": "oauth-2025-04-20" };

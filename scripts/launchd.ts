@@ -24,7 +24,7 @@ const LOAD_TIMEOUT_MS = 30_000;
 const SERVING = "com.example.collector.plist";
 const REBUILD = "com.example.collector-rebuild.plist";
 const CONTAINER = "com.example.collector-container.plist";
-const LOGIN = "com.example.collector-claude-login.plist";
+const RETIRED_LOGIN = "com.example.collector-claude-login.plist";
 const STORE = "com.example.collector-store.plist";
 const uninstall = argv.includes("--uninstall");
 const files = container
@@ -32,7 +32,6 @@ const files = container
   : [
       SERVING,
       ...(argv.includes("--rebuild") || uninstall ? [REBUILD] : []),
-      ...(argv.includes("--claude-login") || uninstall ? [LOGIN] : []),
       ...(argv.includes("--store") || uninstall ? [STORE] : []),
     ];
 
@@ -45,12 +44,14 @@ if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65_535) {
   warn(`--port needs a port number: ${port} is not one`);
   process.exit(1);
 }
+if (argv.includes("--claude-login"))
+  warn("--claude-login is gone: Collector reads the Claude Code Keychain itself, so there is no job to install");
 if (name && !container) {
   warn("--label names the container job's own label: it goes with --container");
   process.exit(1);
 }
-if (container && (argv.includes("--rebuild") || argv.includes("--claude-login") || argv.includes("--store"))) {
-  warn("--container installs the container job alone: run it without --rebuild, --claude-login or --store");
+if (container && (argv.includes("--rebuild") || argv.includes("--store"))) {
+  warn("--container installs the container job alone: run it without --rebuild or --store");
   process.exit(1);
 }
 if (name && !/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(name)) {
@@ -128,6 +129,13 @@ if (argv.includes("--print")) {
   process.exit(0);
 }
 
+const retiredLogin = path.join(agents, RETIRED_LOGIN);
+if (fs.existsSync(retiredLogin)) {
+  bootout(labelOf(fs.readFileSync(retiredLogin, "utf8")));
+  fs.rmSync(retiredLogin);
+  say(`removed ${retiredLogin}: Collector reads the Claude Code Keychain itself now`);
+}
+
 if (argv.includes("--uninstall")) {
   for (const job of jobs) {
     bootout(job.label);
@@ -163,7 +171,6 @@ for (const job of jobs) {
 }
 if (failed) process.exit(1);
 
-if (files.includes(LOGIN)) say("the Claude login is copied from the Keychain to claude-login.json every five minutes");
 if (!container && files.includes(STORE))
   say("the card store starts at every login: its key, port and database are in the .env and the state folder");
 if (container) {
