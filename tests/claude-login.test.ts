@@ -28,7 +28,7 @@ function keychain(body: string, status = 0) {
   fs.writeFileSync(path.join(dir, "item.json"), body);
   fs.writeFileSync(
     path.join(bin, "security"),
-    `#!/bin/sh\nprintf '%s\\n' "$*" >> ${log}\nif [ "${status}" -ne 0 ]; then echo "security: item not found" >&2; exit "${status}"; fi\ncat "${path.join(dir, "item.json")}"\n`,
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> ${log}\nif [ "${status}" -ne 0 ]; then echo "security: SecKeychainSearchCopyNext: The specified item could not be found in the keychain." >&2; exit "${status}"; fi\ncat "${path.join(dir, "item.json")}"\n`,
   );
   fs.chmodSync(path.join(bin, "security"), 0o755);
   return { dir, bin, args: () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim() : "") };

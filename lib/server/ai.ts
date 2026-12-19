@@ -240,8 +240,9 @@ export function claudeLogin(raw: string | null, now = Date.now()): { login: Clau
 export async function readKeychainLogin(): Promise<{ login: ClaudeOAuth } | { note: string }> {
   const r = await runText(claudeLoginCommand(), { attempts: 1, timeout: 15 });
   if (!r.ok) {
-    const said = (r.error || "").slice(0, 80);
-    return { note: /not found/i.test(said) ? NO_LOGIN : `Could not read the macOS Keychain: ${said}` };
+    const said = r.error || "";
+    if (/could not be found|not found/i.test(said)) return { note: NO_LOGIN };
+    return { note: `Could not read the macOS Keychain: ${said.slice(0, 80)}` };
   }
   return claudeLogin(r.stdout.trim() || null);
 }
