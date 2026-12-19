@@ -106,6 +106,16 @@ already in the config that the install did not offer keeps its own `stage`, `hos
 tick off is removed. `--projects owner/one,owner/two` answers it with no prompt, `--projects none` shows no repo, and the
 summary's next item asks again. An install that answered no to GitHub asks nothing here and writes no project.
 
+Then it asks which status pages to watch: "Collector reads each service's public status page and warns you when it shows an
+incident:" over one numbered line each, one page for every service the answers above already chose — GitHub, the AI
+providers it will show, and the paid services — with each service's own page. Every page starts ticked, a typed number
+takes a tick off or puts it back, and the answer is `vendors` in `config.json`, which the APIs page shows, with an
+incident on a page you marked `high` or `critical` sorted to the top and counted by the APIs item in the sidebar.
+`--vendors github,cloudflare` answers it with no prompt, `--vendors none` watches no page, and the summary's next item
+asks again. A page already in the config that the install did not offer keeps its own name, feed and criticality. An
+install that chose no service and has no page in its config is not asked. Four services run no page Collector can read,
+so the install offers none for them: Grok, Jog, YouTube and DataFast.
+
 Another
 folder or port: `COLLECTOR_DIR` and
 `COLLECTOR_PORT`, or `install.sh --help`. When it installs Bun, Bun goes into `~/.bun`, and `install.sh` runs it from

@@ -147,6 +147,7 @@ function frameWorld(
     services?: boolean;
     sites?: string[];
     projects?: string[];
+    vendors?: boolean;
     env?: string;
     hang?: string;
   } = { kiri: true, brew: true },
@@ -225,7 +226,7 @@ case "$1" in
     printf '%s\\n' "$*" >> ${sitesLog}
     ${cannedSites}exit 0
     ;;
-  *scripts/projects.ts)
+  *scripts/projects.ts | *scripts/vendors.ts)
     exec ${BUN} "$@"
     ;;
 esac
@@ -323,6 +324,7 @@ exit 1
   const asksMachines = args.length === 0 || tools.ssh || args.some((a) => a.startsWith("--machines"));
   const answersServices = tools.services === true || args.some((a) => a.startsWith("--services"));
   const answersProjects = tools.projects !== undefined || args.some((a) => a.startsWith("--projects"));
+  const answersVendors = tools.vendors !== undefined || args.some((a) => a.startsWith("--vendors"));
   const command = [
     "/bin/sh",
     path.join(ROOT, "install.sh"),
@@ -331,6 +333,7 @@ exit 1
     ...(asksMachines ? [] : ["--machines", "none"]),
     ...(answersServices ? [] : ["--services", "none"]),
     ...(answersProjects ? [] : ["--projects", "none"]),
+    ...(answersVendors ? [] : ["--vendors", "none"]),
   ];
   const [program, ...argv] = tools.tty ? ["python3", "-c", IN_A_TERMINAL, ...command] : command;
   const r = spawnSync(program, argv, {
@@ -1617,6 +1620,117 @@ describe("install.sh asks which repos are products (collector#19)", () => {
     expect(w.code).not.toBe(0);
     expect(w.out).toContain("Options:");
     expect(w.out).toContain("--projects needs");
+    expect(w.cfg()).toBeNull();
+  });
+});
+
+describe("install.sh asks which status pages to watch (collector#20)", () => {
+  const answers = [
+    "--container",
+    "no",
+    "--start-at-login",
+    "no",
+    "--github",
+    "yes",
+    "--cards",
+    "local",
+    "--ai-usage",
+    "anthropic,nous",
+    "--machines",
+    "none",
+    "--services",
+    "vercel,cloudflare",
+    "--sites",
+    "none",
+    "--projects",
+    "none",
+  ];
+  const world = { gh: "signed-in" as const, vendors: true };
+  const chosen = [
+    { name: "GitHub", url: "https://www.githubstatus.com", criticality: "critical" },
+    { name: "Claude", url: "https://status.claude.com", criticality: "high" },
+    {
+      name: "Nous",
+      url: "https://inference-api.nousresearch.com/v1/models",
+      criticality: "high",
+      probe: "https://inference-api.nousresearch.com/v1/models",
+    },
+    { name: "Vercel", url: "https://www.vercel-status.com", criticality: "critical" },
+    { name: "Cloudflare", url: "https://www.cloudflarestatus.com", criticality: "critical" },
+  ];
+
+  it("ticks the status page of every service already chosen, and saves them", () => {
+    const w = frameWorld(answers, "\n", undefined, world);
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain(
+      "Collector reads each service's public status page and warns you when it shows an incident:",
+    );
+    expect(w.stdout).toContain("  1. [x] GitHub (https://www.githubstatus.com)");
+    expect(w.stdout).toContain("  2. [x] Claude (https://status.claude.com)");
+    expect(w.stdout).toContain("  3. [x] Nous (https://inference-api.nousresearch.com/v1/models)");
+    expect(w.stdout).toContain("  4. [x] Vercel (https://www.vercel-status.com)");
+    expect(w.stdout).toContain("  5. [x] Cloudflare (https://www.cloudflarestatus.com)");
+    expect(w.stdout).toContain("Watch your services' status pages: 5 pages");
+    expect(w.cfg().vendors).toEqual(chosen);
+    expect(badConfigValues(w.cfg())).toEqual([]);
+  });
+
+  it("unticks a page by its number, and the summary counts the rest", () => {
+    const w = frameWorld(answers, "4\n", undefined, world);
+    expect(w.code).toBe(0);
+    expect(w.cfg().vendors.map((page: { name: string }) => page.name)).toEqual([
+      "GitHub",
+      "Claude",
+      "Nous",
+      "Cloudflare",
+    ]);
+    expect(w.stdout).toContain("Watch your services' status pages: 4 pages");
+  });
+
+  it("answers with no prompt from --vendors, and writes only the pages it names", () => {
+    const w = frameWorld([...answers, "--vendors", "github,cloudflare"], "", undefined, { gh: "signed-in" as const });
+    expect(w.code).toBe(0);
+    expect(w.stdout).not.toContain("Collector reads each service's public status page");
+    expect(w.cfg().vendors).toEqual([chosen[0], chosen[4]]);
+  });
+
+  it("with --vendors none: watches no status page, and the summary says no", () => {
+    const w = frameWorld([...answers, "--vendors", "none"], "", undefined, { gh: "signed-in" as const });
+    expect(w.code).toBe(0);
+    expect(w.cfg().vendors).toBeUndefined();
+    expect(w.stdout).toContain("[ ] Watch your services' status pages: no");
+  });
+
+  it("keeps a status page the user wrote by hand, with its own feed and criticality", () => {
+    const stripe = {
+      name: "Stripe",
+      url: "https://www.stripe-status.com",
+      feed: "https://www.stripe-status.com/current",
+      criticality: "high",
+    };
+    const existing = `${JSON.stringify({ vendors: [stripe] })}\n`;
+    const w = frameWorld(answers, "\n", existing, world);
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("  6. [x] Stripe (https://www.stripe-status.com)");
+    expect(w.cfg().vendors).toEqual([...chosen, stripe]);
+    expect(badConfigValues(w.cfg())).toEqual([]);
+  });
+
+  it("asks about no status page when no answer chose a service and config.json holds none", () => {
+    const noService = answers.map((answer) =>
+      answer === "anthropic,nous" ? "none" : answer === "vercel,cloudflare" ? "none" : answer === "yes" ? "no" : answer,
+    );
+    const w = frameWorld(noService, "", undefined, world);
+    expect(w.code).toBe(0);
+    expect(w.stdout).not.toContain("Collector reads each service's public status page");
+    expect(w.cfg().vendors).toBeUndefined();
+  });
+
+  it("refuses a --vendors value Collector does not offer, with the help, and changes nothing", () => {
+    const w = frameWorld([...answers, "--vendors", "stripe"], "", undefined, { gh: "signed-in" as const });
+    expect(w.code).not.toBe(0);
+    expect(w.out).toContain("Options:");
+    expect(w.out).toContain("--vendors names a status page Collector does not offer: stripe");
     expect(w.cfg()).toBeNull();
   });
 });
