@@ -1,4 +1,4 @@
-import { ownerKey } from "./owner";
+import { ownerKey, ownerSetting } from "./owner";
 
 export interface MessagePatterns {
   message: { marker: RegExp; from: RegExp; to: RegExp; replyTo: RegExp };
@@ -28,7 +28,7 @@ export interface CardMessage {
   note: string | null;
 }
 
-export const OWNER = ownerKey(process.env.NEXT_PUBLIC_COLLECTOR_OWNER);
+export const OWNER = ownerKey(ownerSetting());
 
 const firstLine = (body: string) => body.split("\n", 1)[0] ?? "";
 

@@ -1,5 +1,8 @@
 export const OWNER_FALLBACK = "owner";
 
+export const ownerSetting = (): string | undefined =>
+  process.env.COLLECTOR_OWNER ?? process.env.NEXT_PUBLIC_COLLECTOR_OWNER;
+
 export const ownerKey = (value?: string | null): string => {
   const name = (value ?? "").trim().toLowerCase();
   return name || OWNER_FALLBACK;

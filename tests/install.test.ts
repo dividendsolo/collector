@@ -30,6 +30,7 @@ describe("install.sh", () => {
     expect(piped.stdout).toContain("--start-at-login");
     expect(piped.stdout).toContain("--container");
     expect(piped.stdout).toContain("--github");
+    expect(piped.stdout).toContain("--name");
   });
   it("refuses an option it does not know, with the help, and exits non-zero", () => {
     const bad = spawnSync("sh", [path.join(ROOT, "install.sh"), "--nonsense"], { cwd: ROOT, encoding: "utf8" });
@@ -153,6 +154,8 @@ function frameWorld(
     payments?: boolean;
     env?: string;
     hang?: string;
+    account?: string;
+    name?: boolean;
   } = { kiri: true, brew: true },
 ) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "collector-frame-")));
@@ -248,6 +251,7 @@ exit 0
   script("open", `printf '%s\\n' "$*" >> ${openLog}\n${startsEngine}`);
   script("sleep", "exit 0\n");
   script("uname", "printf 'Darwin\\n'\n");
+  if (tools.account !== undefined) script("id", `[ "$1" = "-F" ] || exit 1\nprintf '%s\\n' '${tools.account}'\n`);
   script("xcode-select", "exit 0\n");
   const sshLog = path.join(logs, "ssh.txt");
   if (tools.ssh) {
@@ -329,6 +333,7 @@ exit 1
   const answersProjects = tools.projects !== undefined || args.some((a) => a.startsWith("--projects"));
   const answersVendors = tools.vendors !== undefined || args.some((a) => a.startsWith("--vendors"));
   const answersPayments = tools.payments !== undefined || args.some((a) => a.startsWith("--payments"));
+  const answersName = tools.name === true || args.some((a) => a.startsWith("--name"));
   const command = [
     "/bin/sh",
     path.join(ROOT, "install.sh"),
@@ -339,6 +344,7 @@ exit 1
     ...(answersProjects ? [] : ["--projects", "none"]),
     ...(answersVendors ? [] : ["--vendors", "none"]),
     ...(answersPayments ? [] : ["--payments", "none"]),
+    ...(answersName ? [] : ["--name", "ada"]),
   ];
   const [program, ...argv] = tools.tty ? ["python3", "-c", IN_A_TERMINAL, ...command] : command;
   const r = spawnSync(program, argv, {
@@ -1983,5 +1989,48 @@ describe("install.sh asks about the money each product takes in (collector#21)",
     expect(w.code).toBe(0);
     expect(w.stdout).not.toContain("Do any of your products take payments?");
     expect(w.cfg().billing).toBeUndefined();
+  });
+});
+
+describe("install.sh asks for the user's first name (collector#22)", () => {
+  const answers = ["--container", "no", "--start-at-login", "no", "--github", "no", "--cards", "local"];
+  const prompt = "Collector shows your name in the Inbox and on every card it moves. Your first name?";
+
+  it("asks for the first name and saves it where the Inbox, the card moves and collect.py read it", () => {
+    const w = frameWorld(answers, "ada\n", undefined, { name: true });
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain(prompt);
+    expect(parseEnv(w.env()).COLLECTOR_OWNER).toBe("ada");
+    expect(w.stdout).toContain("Your name: ada");
+    expect(badConfigValues(w.cfg())).toEqual([]);
+  });
+
+  it("takes the Mac account's first name on Enter", () => {
+    const w = frameWorld(answers, "\n", undefined, { account: "Ada Lovelace", name: true });
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain(`${prompt} [Ada]`);
+    expect(parseEnv(w.env()).COLLECTOR_OWNER).toBe("Ada");
+    expect(w.stdout).toContain("Your name: Ada");
+  });
+
+  it("keeps the name an earlier install saved when the answer is Enter", () => {
+    const w = frameWorld(answers, "\n", undefined, { env: "COLLECTOR_OWNER=grace\n", name: true });
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain(`${prompt} [grace]`);
+    expect(parseEnv(w.env()).COLLECTOR_OWNER).toBe("grace");
+  });
+
+  it("answers with no prompt from --name", () => {
+    const w = frameWorld([...answers, "--name", "Ada"], "");
+    expect(w.code).toBe(0);
+    expect(w.stdout).not.toContain(prompt);
+    expect(parseEnv(w.env()).COLLECTOR_OWNER).toBe("Ada");
+  });
+
+  it("refuses a name that is not one word, with the help, and changes nothing", () => {
+    const w = frameWorld([...answers, "--name", "Ada Lovelace"], "");
+    expect(w.code).not.toBe(0);
+    expect(w.out).toContain("--name needs a first name");
+    expect(w.cfg()).toBeNull();
   });
 });

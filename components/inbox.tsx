@@ -9,6 +9,7 @@ import { Count, Icon, PanelHead, SkelRows } from "./ui";
 
 interface InboxData {
   at: number;
+  owner?: string;
   rows: InboxMessage[];
   messages?: InboxMessage[];
   unhandled: number;
@@ -144,7 +145,7 @@ const AgentSection = ({
 export function InboxPage() {
   const { data } = useApi<InboxData>("/api/inbox");
   const all: InboxMessage[] = [...(data?.rows || []), ...(data?.messages || [])];
-  const mine = inboxRows(all.filter(forOwner));
+  const mine = inboxRows(all.filter((m) => forOwner(m, data?.owner)));
   const unread = mine.filter((m) => !m.handled);
   const handled = mine.filter((m) => m.handled);
   const agents = agentRows(all);

@@ -125,6 +125,12 @@ saved; `none` takes the product out of the answer. `--payments owner/one:stripe,
 prompt and reads each key already in `.env`, naming any that is missing; `--payments none` leaves every product's money
 unshown. Money you pay out is not asked here.
 
+Then it asks for your first name: "Collector shows your name in the Inbox and on every card it moves. Your first
+name?" — with the Mac account's first name (the first word of `id -F`) as the answer Enter takes, and the name an
+earlier install saved offered back. The answer goes in `.env` (gitignored) as `COLLECTOR_OWNER`, which is the name
+the Inbox counts as yours, the name a card move is written under, and the name `collect.py` gives a message line that
+names nobody. `--name Ada` answers it with no prompt.
+
 Another
 folder or port: `COLLECTOR_DIR` and
 `COLLECTOR_PORT`, or `install.sh --help`. When it installs Bun, Bun goes into `~/.bun`, and `install.sh` runs it from
@@ -162,7 +168,8 @@ all of them.
 
 `bun dev` runs it with hot reload while you change the code. `COLLECTOR_OWNER` is the name the page and the agents
 use for you: the Inbox counts the messages addressed to it, and a card you move from the page is written as that
-name. It defaults to `owner`, so set it to the name your agents already write in their `to` field.
+name. The install asks for it and saves it in `.env` (gitignored); it defaults to `owner`, so set it to the name your
+agents already write in their `to` field.
 `COLLECTOR_STATE_DIR` moves the folder Collector writes
 into, and `COLLECTOR_CONFIG` points it at a config file somewhere else. Both folders must sit outside a Collector
 checkout: a folder inside one is refused at startup, because two servers there would write two different histories of

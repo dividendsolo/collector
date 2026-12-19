@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activeLease,
+  forOwner,
   type InboxMessage,
   inboxRows,
   inboxTime,
@@ -15,6 +16,8 @@ import {
   leaseMinutes,
   unhandled,
 } from "@/lib/inbox";
+
+import { OWNER } from "@/lib/messages";
 
 const ROOT = process.cwd();
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-inbox-"));
@@ -70,12 +73,13 @@ interface Row {
   at: number | null;
 }
 
-function read(files: Record<string, { content: string }>): Row[] {
+function read(files: Record<string, { content: string }>, env?: NodeJS.ProcessEnv): Row[] {
   return JSON.parse(
     execFileSync("python3", [path.join(ROOT, "tests", "inbox.driver.py")], {
       cwd: ROOT,
       input: JSON.stringify({ files }),
       encoding: "utf8",
+      ...(env ? { env } : {}),
     }),
   ) as Row[];
 }
@@ -113,6 +117,13 @@ describe("collect.py's inbox read", () => {
     expect(read(file(line()))[0].to).toBe("owner");
     expect(read(file(line({ to: "" })))[0].to).toBe("owner");
     expect(read(file(line({ to: 9 })))[0].to).toBe("owner");
+  });
+
+  it("reads a line with none as the name the install saved (collector#22)", () => {
+    const named = { ...process.env, COLLECTOR_OWNER: "Ada" };
+    expect(read(file(line()), named)[0].to).toBe("ada");
+    expect(read(file(line({ to: "" })), named)[0].to).toBe("ada");
+    expect(read(file(line({ to: "deploy-watch" })), named)[0].to).toBe("deploy-watch");
   });
 
   it("reads every inbox file, oldest first", () => {
@@ -551,5 +562,18 @@ describe("the lease and the agent name, as rules", () => {
     expect(activeLease({ agent: "build-1", until: 100 }, 100)).toBeNull();
     expect(activeLease({ agent: "build-1", until: 101 }, 100)).toMatchObject({ agent: "build-1" });
     expect(activeLease(null, 100)).toBeNull();
+  });
+});
+
+describe("the Inbox counts a row as mine by the owner the page was served (collector#22)", () => {
+  it("matches a row's recipient against the name it is given, not the build's own", () => {
+    expect(forOwner({ to: "ada" }, "ada")).toBe(true);
+    expect(forOwner({ to: "ada" }, "grace")).toBe(false);
+    expect(forOwner({ to: "deploy-watch" }, "ada")).toBe(false);
+  });
+
+  it("falls back to the owner this process resolved when it is given no name", () => {
+    expect(forOwner({ to: OWNER })).toBe(true);
+    expect(forOwner({ to: "deploy-watch" })).toBe(false);
   });
 });
