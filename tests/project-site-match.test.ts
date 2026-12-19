@@ -23,6 +23,12 @@ describe("the site a project row serves", () => {
     expect(siteForProject("collector", [COLLECTOR, named])).toEqual(COLLECTOR);
   });
 
+  it("takes the named site over a path check on the same host listed before it", () => {
+    const status = { name: "Example status", url: "https://example.com/status" };
+    const named = { name: "Example", url: "https://example.com" };
+    expect(siteForProject("example", [status, named])).toEqual(named);
+  });
+
   it("names no site for a repo no site matches, so nothing is guessed", () => {
     expect(siteForProject("library", [EXAMPLE, COLLECTOR])).toBeUndefined();
     expect(siteForProject("", [EXAMPLE])).toBeUndefined();
