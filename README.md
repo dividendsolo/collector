@@ -54,7 +54,16 @@ Hermes gets neither question, and neither answer is saved there. `--hermes yes`,
 Next it counts the scheduled jobs that are yours: the jobs in `~/Library/LaunchAgents` and the lines in your own
 `crontab`, never the ones macOS ships ("Collector found 3 launchd jobs and 2 crontab lines of your own, not Apple's."),
 and asks whether to show them and warn you when one fails. `--scheduled yes` and `--scheduled no` answer that, and a
-machine with none of either is not asked. Another
+machine with none of either is not asked. Then it reads the hosts in `~/.ssh/config` and asks whether you have a VPS,
+a server or another computer to watch: it lists what it found, one numbered line each (`1. dev`, `2. vps`), or says
+it found no host there, and the hosts you type, by number or by name (`div@vps.example.com` works too), are tested
+with the same `ssh <host> python3 -` read Collector sends every refresh; only the hosts that answer are saved, as
+`machines` entries after this machine's (`{"name": "loopbox", "ssh": "loopbox"}`), and the ones that do not answer
+are named in the summary and left out. A machine already in the config that the install did not offer and you did not
+type stays as it is, with its name; a listed host you did not pick is removed. Item 8 on the summary asks again and
+replaces the answer. `--machines dev,vps` answers it with no prompt, and `--machines none` adds no host. A `curl | sh`
+install watches this machine alone unless `--machines` names a
+host, so a headless install never opens a connection nobody asked for. Another
 folder or port: `COLLECTOR_DIR` and
 `COLLECTOR_PORT`, or `install.sh --help`. When it installs Bun, Bun goes into `~/.bun`, and `install.sh` runs it from
 there for the whole install. Bun's own installer adds it to your `PATH` only where your shell already has a startup
