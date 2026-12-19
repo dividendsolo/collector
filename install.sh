@@ -11,10 +11,19 @@ CONTAINER=""
 START_AT_LOGIN=""
 GITHUB=""
 CARDS=""
+HERMES=""
+CREW=""
 SERVER_URL=""
 SERVER_KEY=""
 github=""
 github_account=""
+hermes=""
+hermes_found_text=""
+hermes_jobs_found=0
+hermes_profiles_found=0
+crew=""
+foreman_dir="~/.hermes/foreman"
+foreman_path="$HOME/.hermes/foreman"
 store_address=""
 store_key=""
 store_port=""
@@ -47,6 +56,8 @@ usage() {
     "                    that server store's address, with --cards server" \
     "  --card-store-key <key>" \
     "                    this machine's key for that store, with --cards server" \
+    "  --hermes <yes|no> answer \"Monitor the Hermes cron jobs and profiles found here?\" with no prompt" \
+    "  --crew <yes|no>   answer \"Monitor the crew's build and review agents?\" with no prompt" \
     "  --no-install-bun  fail instead of installing bun when it is missing" \
     "  -h, --help        this text" \
     "" \
@@ -127,6 +138,24 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --card-store-key=*) SERVER_KEY="${1#*=}" ;;
+    --hermes)
+      [ $# -ge 2 ] || {
+        usage >&2
+        die "--hermes needs yes or no"
+      }
+      HERMES="$2"
+      shift
+      ;;
+    --hermes=*) HERMES="${1#*=}" ;;
+    --crew)
+      [ $# -ge 2 ] || {
+        usage >&2
+        die "--crew needs yes or no"
+      }
+      CREW="$2"
+      shift
+      ;;
+    --crew=*) CREW="${1#*=}" ;;
     --no-install-bun) INSTALL_BUN=0 ;;
     -h | --help | help)
       usage
@@ -166,6 +195,22 @@ case "$CARDS" in
   *)
     usage >&2
     die "--cards needs local, github or server: $CARDS"
+    ;;
+esac
+
+case "$HERMES" in
+  "" | yes | no) ;;
+  *)
+    usage >&2
+    die "--hermes needs yes or no: $HERMES"
+    ;;
+esac
+
+case "$CREW" in
+  "" | yes | no) ;;
+  *)
+    usage >&2
+    die "--crew needs yes or no: $CREW"
     ;;
 esac
 
@@ -365,6 +410,93 @@ settle_cards() {
     die "ports 4100 to 4120 are all in use: free one, or run the store on a server with --cards server"
 }
 
+read_hermes() {
+  counts="$(bun -e '
+const fs = require("node:fs");
+const path = require("node:path");
+const home = process.argv[1];
+const jobsIn = (file) => {
+  let data = null;
+  try {
+    data = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (e) {
+    return 0;
+  }
+  const listed = Array.isArray(data) ? data : data && Array.isArray(data.jobs) ? data.jobs : [];
+  return listed.filter((job) => job && typeof job === "object").length;
+};
+const dirs = [home];
+try {
+  for (const name of fs.readdirSync(path.join(home, "profiles"))) dirs.push(path.join(home, "profiles", name));
+} catch (e) {}
+let jobs = 0;
+let profiles = 0;
+for (const dir of dirs) {
+  if (!fs.existsSync(path.join(dir, "config.yaml"))) continue;
+  profiles += 1;
+  jobs += jobsIn(path.join(dir, "cron", "jobs.json"));
+}
+process.stdout.write(jobs + " " + profiles);
+' "$HOME/.hermes" 2>/dev/null)" || counts="0 0"
+  hermes_jobs_found="${counts% *}"
+  hermes_profiles_found="${counts#* }"
+  hermes_found_text=""
+  if [ "$hermes_jobs_found" -eq 1 ]; then
+    hermes_found_text="1 Hermes cron job"
+  elif [ "$hermes_jobs_found" -gt 1 ]; then
+    hermes_found_text="$hermes_jobs_found Hermes cron jobs"
+  fi
+  if [ "$hermes_profiles_found" -eq 1 ]; then
+    profiles_text="1 profile"
+  else
+    profiles_text="$hermes_profiles_found profiles"
+  fi
+  if [ "$hermes_profiles_found" -gt 0 ]; then
+    if [ -n "$hermes_found_text" ]; then
+      hermes_found_text="$hermes_found_text and $profiles_text"
+    else
+      hermes_found_text="$profiles_text"
+    fi
+  fi
+}
+
+hermes_here() { [ -n "$hermes_found_text" ]; }
+
+ask_hermes() {
+  if ! hermes_here; then
+    hermes=""
+    return 0
+  fi
+  say "Collector found $hermes_found_text."
+  ask_yes_no "Monitor them, and warn you when a run fails or a job stops running?" hermes
+}
+
+read_foreman_dir() {
+  foreman_dir="$(bun -e '
+const fs = require("node:fs");
+let dir = null;
+try {
+  dir = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).foreman_dir;
+} catch (e) {}
+process.stdout.write(typeof dir === "string" && dir.trim() ? dir.trim() : "~/.hermes/foreman");
+' "$CONFIG_PATH" 2>/dev/null)" || foreman_dir="~/.hermes/foreman"
+  case "$foreman_dir" in
+    "~/"*) foreman_path="$HOME/${foreman_dir#??}" ;;
+    *) foreman_path="$foreman_dir" ;;
+  esac
+}
+
+crew_here() { [ -d "$foreman_path" ]; }
+
+ask_crew() {
+  if ! crew_here; then
+    crew=""
+    return 0
+  fi
+  say "Collector found a foreman folder, with the crew's build and review agents."
+  ask_yes_no "Monitor the crew's build and review agents?" crew
+}
+
 github_answers() { gh --version >/dev/null 2>&1; }
 
 github_login() { gh api user --jq .login 2>/dev/null || true; }
@@ -459,6 +591,20 @@ show_summary() {
   else
     say "  4. [x] Cards live: a card store on this Mac"
   fi
+  if [ -n "$hermes" ]; then
+    if [ "$hermes" = yes ]; then
+      say "  5. [x] Monitor $hermes_found_text: yes"
+    else
+      say "  5. [ ] Monitor $hermes_found_text: no"
+    fi
+  fi
+  if [ -n "$crew" ]; then
+    if [ "$crew" = yes ]; then
+      say "  6. [x] Monitor the crew's build and review agents: yes"
+    else
+      say "  6. [ ] Monitor the crew's build and review agents: no"
+    fi
+  fi
 }
 
 save_answer() {
@@ -491,6 +637,13 @@ cfg.container = process.argv[2];
 cfg.start_at_login = process.argv[3];
 cfg.github = process.argv[4];
 cfg.cards = process.argv[5];
+const hermes = process.argv[8];
+const crew = process.argv[9];
+if (hermes) cfg.hermes = hermes;
+else delete cfg.hermes;
+if (crew) cfg.crew = crew;
+else delete cfg.crew;
+if (crew === "yes") cfg.foreman_dir = process.argv[10];
 const storeUrl = process.argv[6];
 const repos = (process.argv[7] || "").split("\n").filter(Boolean);
 if (storeUrl) {
@@ -506,7 +659,7 @@ if (storeUrl) {
   if (cfg.cards === "github" && !cfg.board.label_repos?.length && repos.length) cfg.board.label_repos = repos;
 }
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -570,12 +723,38 @@ if [ "$cards" = server ]; then
 fi
 settle_cards
 
-if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ -n "$GITHUB" ] || [ -n "$CARDS" ] || [ "$script_on_stdin" = 1 ]; then
+read_hermes
+read_foreman_dir
+hermes=""
+crew=""
+if hermes_here && [ -n "$HERMES" ]; then
+  hermes="$HERMES"
+elif hermes_here && [ "$script_on_stdin" = 1 ]; then
+  hermes=yes
+elif hermes_here; then
+  ask_hermes
+fi
+if crew_here && [ -n "$CREW" ]; then
+  crew="$CREW"
+elif crew_here && [ "$script_on_stdin" = 1 ]; then
+  crew=yes
+elif crew_here; then
+  ask_crew
+fi
+
+if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ -n "$GITHUB" ] || [ -n "$CARDS" ] || [ -n "$HERMES" ] || [ -n "$CREW" ] || [ "$script_on_stdin" = 1 ]; then
   show_summary
 else
   while :; do
     show_summary
-    printf 'Type 1 to change Run Collector in a container, 2 to change Start Collector when you log in, 3 to change the GitHub account, 4 to change where the cards live, or press Enter to start: '
+    menu="Type 1 to change Run Collector in a container, 2 to change Start Collector when you log in, 3 to change the GitHub account, 4 to change where the cards live"
+    if [ -n "$hermes" ]; then
+      menu="$menu, 5 to change whether Collector monitors the Hermes cron jobs and profiles"
+    fi
+    if [ -n "$crew" ]; then
+      menu="$menu, 6 to change whether Collector monitors the crew"
+    fi
+    printf '%s, or press Enter to start: ' "$menu"
     choice=""
     IFS= read -r choice || die "no answer to: Type 1 to change Run Collector in a container, 2 to change Start Collector when you log in, 3 to change the GitHub account, 4 to change where the cards live, or press Enter to start"
     if [ -t 0 ]; then :; else printf '\n'; fi
@@ -588,6 +767,8 @@ else
         ask_cards
         settle_cards
         ;;
+      5) ask_hermes ;;
+      6) ask_crew ;;
       *) say "no answer is numbered $choice" ;;
     esac
   done

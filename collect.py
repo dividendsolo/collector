@@ -42,7 +42,9 @@ WORK_SCRIPT = WORK.get("name") or "work script"
 WORK_STEPS = os.path.expanduser(WORK["steps"]) if WORK.get("steps") else None
 VERIFY_LABEL = CONFIG.get("verify_label")
 REPOS = os.path.expanduser(CONFIG.get("repos_dir") or "~/code")
-FOREMAN = os.path.expanduser(CONFIG["foreman_dir"]) if CONFIG.get("foreman_dir") else None
+HERMES_ON = CONFIG.get("hermes") != "no"
+CREW_ON = CONFIG.get("crew") != "no"
+FOREMAN = os.path.expanduser(CONFIG["foreman_dir"]) if CONFIG.get("foreman_dir") and CREW_ON else None
 PAUSE_FILE = os.path.join(HERMES, "runs-paused")
 WAITING_PROFILE = CONFIG.get("waiting_profile")
 if not isinstance(WAITING_PROFILE, str) or not re.match(r"^[a-z0-9_.-]+$", WAITING_PROFILE):
@@ -3343,21 +3345,22 @@ def main():
         "host": socket.gethostname(),
         "tz": time.strftime("%Z"),
         "now": now.isoformat(),
-        "jobs": tailnet_reasons(hermes_jobs(now) + launchd_jobs() + crontab_jobs(now) + systemd_jobs(now)
+        "jobs": tailnet_reasons((hermes_jobs(now) if HERMES_ON else [])
+                               + launchd_jobs() + crontab_jobs(now) + systemd_jobs(now)
                                + docker_jobs(now), tailnet),
         "tailscale": tailnet,
-        "hermes_gateway": hermes_gateway(now),
+        "hermes_gateway": hermes_gateway(now) if HERMES_ON else None,
         "briefs": briefs_read(),
         "network": network_read(),
         "watch": watch_rows(now),
         "notices": notices_rows(now),
         "inbox": inbox_rows(),
         "running": running,
-        "crew": crew_read(running, work_steps()),
+        "crew": crew_read(running, work_steps()) if CREW_ON else None,
         "host_broken": host_broken(),
         "stuck_reviews": stuck_reviews(),
         "pull_deploys": pull_deploys(),
-        "profiles": hermes_profiles(),
+        "profiles": hermes_profiles() if HERMES_ON else [],
         "disk": disk_read(),
     }))
 

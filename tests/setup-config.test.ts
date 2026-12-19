@@ -66,6 +66,24 @@ describe("github", () => {
   });
 });
 
+describe("hermes", () => {
+  it("takes yes or no, and refuses anything else", () => {
+    expect(badConfigValues({ hermes: "yes" })).toEqual([]);
+    expect(badConfigValues({ hermes: "no" })).toEqual([]);
+    expect(badConfigValues({ hermes: true })).toEqual(["hermes true is not yes or no"]);
+    expect(badConfigValues({ hermes: "maybe" })).toEqual(['hermes "maybe" is not yes or no']);
+  });
+});
+
+describe("crew", () => {
+  it("takes yes or no, and refuses anything else", () => {
+    expect(badConfigValues({ crew: "yes" })).toEqual([]);
+    expect(badConfigValues({ crew: "no" })).toEqual([]);
+    expect(badConfigValues({ crew: true })).toEqual(["crew true is not yes or no"]);
+    expect(badConfigValues({ crew: "maybe" })).toEqual(['crew "maybe" is not yes or no']);
+  });
+});
+
 describe("Needs attention", () => {
   it("names a config.json key Collector does not read, so a typo is not silent", () => {
     const w = warnings({
