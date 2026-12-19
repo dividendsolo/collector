@@ -16,10 +16,11 @@ machine, a card or a provider.
 ## Sub-features
 
 - `shell.rail`: the sidebar (`aside.sidebar > nav.rail[aria-label="Pages"]`),
-  its home link ("Collector"), a separator before Projects, and one link per
-  page in `NAV` order: Dashboard, Briefs, Inbox, Agents, Crew, Work, Cron Jobs,
+  its home link ("Collector on GitHub", the GitHub mark linked to this repo), a
+  separator before Projects and another before Card flow, and one link per page
+  in `NAV` order: Dashboard, Briefs, Inbox, Agents, Crew, Work, Cron Jobs,
   Projects, Analytics, Domains, Services, Network, APIs, Subscriptions,
-  Proposals, Card flow.
+  Proposals, Card flow, Settings.
 - `shell.current`: the open page's link carries `aria-current="page"`, and no
   other link does.
 - `shell.topbar`: `header.topbar`, its crumb (`#crumb`) and the live stamp
@@ -29,7 +30,7 @@ machine, a card or a provider.
 
 ## Paths
 
-- `rail`: open `/`; the rail draws all sixteen page links in `NAV` order plus
+- `rail`: open `/`; the rail draws all seventeen page links in `NAV` order plus
   the home link, Dashboard carries `aria-current="page"` and no other link
   does, and the top bar carries a crumb and the live stamp.
 - `route-work`: open `#/work`; the crumb reads "Work" and the Work link is the

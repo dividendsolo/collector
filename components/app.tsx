@@ -200,18 +200,18 @@ export const PAGES: PageEntry[] = [
     render: () => <ProposalsPage />,
   },
   {
-    name: "settings",
-    hash: "#/settings",
-    lit: "settings",
-    rail: { icon: "gear", label: "Settings", sep: true },
-    render: () => <SettingsPage />,
-  },
-  {
     name: "flow",
     hash: "#/flow",
     lit: "flow",
     rail: { icon: "gauge", label: "Card flow", sep: true },
     render: () => <FlowPage />,
+  },
+  {
+    name: "settings",
+    hash: "#/settings",
+    lit: "settings",
+    rail: { icon: "gear", label: "Settings" },
+    render: () => <SettingsPage />,
   },
   {
     name: "card",

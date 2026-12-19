@@ -16,6 +16,7 @@ const LABELS = [
   "Subscriptions",
   "Proposals",
   "Card flow",
+  "Settings",
 ];
 
 const settle = async (page, crumb, current) => {
@@ -35,7 +36,8 @@ export const paths = {
     await page.locator(`${RAIL} a.home`).waitFor();
     await settle(page, "Dashboard", "Dashboard");
     const home = (await page.locator(`${RAIL} a.home`).innerText()).trim();
-    if (home !== "Collector") throw new Error(`the rail's home link reads "${home}", not "Collector"`);
+    if (home !== "Collector on GitHub")
+      throw new Error(`the rail's home link reads "${home}", not "Collector on GitHub"`);
     const drawn = await page
       .locator(`${RAIL} a.item .label`)
       .evaluateAll((nodes) => nodes.map((n) => (n.textContent || "").trim()));
