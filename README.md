@@ -50,7 +50,11 @@ two questions are about Hermes: it says what it found ("Collector found 12 Herme
 to monitor them and warn when a run fails or a job stops running, then asks about the crew's build and review agents
 only when the foreman folder is there: `foreman_dir` from the config when it is set, else `~/.hermes/foreman`. A yes
 saves that folder as `foreman_dir`, so the Crew panel reads the folder the install asked about. A machine with no
-Hermes gets neither question, and neither answer is saved there. `--hermes yes`, `--hermes no`, `--crew yes` and `--crew no` answer them with no prompt. Another
+Hermes gets neither question, and neither answer is saved there. `--hermes yes`, `--hermes no`, `--crew yes` and `--crew no` answer them with no prompt.
+Next it counts the scheduled jobs that are yours: the jobs in `~/Library/LaunchAgents` and the lines in your own
+`crontab`, never the ones macOS ships ("Collector found 3 launchd jobs and 2 crontab lines of your own, not Apple's."),
+and asks whether to show them and warn you when one fails. `--scheduled yes` and `--scheduled no` answer that, and a
+machine with none of either is not asked. Another
 folder or port: `COLLECTOR_DIR` and
 `COLLECTOR_PORT`, or `install.sh --help`. When it installs Bun, Bun goes into `~/.bun`, and `install.sh` runs it from
 there for the whole install. Bun's own installer adds it to your `PATH` only where your shell already has a startup
@@ -331,7 +335,7 @@ never read, so a typo cannot hide.
 |---|---|
 | `machines` | The machines to read, in table order: `{"name": "laptop"}` for this machine, `{"name": "vps", "ssh": "user@host"}` for one over SSH. |
 | `jobs` | One plain-words line per job name, shown in the "What it does" column. |
-| `launchd_prefixes` | macOS: launchd jobs whose label starts with one of these show in the table. |
+| `launchd_prefixes` | macOS: only launchd jobs whose label starts with one of these show in the table. Left out, every job in your own `~/Library/LaunchAgents` shows, and never the ones macOS ships. |
 | `ok_exits` | launchd exit codes that mean success for one job: `{"<label>": {"<code>": "<text>"}}`. |
 | `work_script` | A script that picks up cards and starts agents. `jobs` are the cron jobs that start it, `name` is the name shown when it runs a step itself, `steps` is an optional folder where it writes what it does on each card now (one JSON file per card: `repo`, `card`, `step`, `since`, `pid`; the step shows on the script's own row, and a process in a card worktree with no step file and no verify run is a `leftover`, named after the program it runs, never after the script). |
 | `card_start` | The action the Start button on an On deck row runs on its card (the button shows on the Mac side only; on the phone the start route refuses it): `{"action": "session"}` (the default: an interactive session in a tmux pane) or `{"action": "hermes", "profile": "<name>"}` (a named Hermes profile, run with `hermes -p <profile> chat -Q --accept-hooks -q "<prompt>"`). `yolo` is off unless you set it `true`, which adds `--yolo` to the Hermes command. Collector records the session-to-card link in `session-cards.json` beside `config.json`, so Crew shows the card on the agent's row and On deck drops it while the session's pane is open. |
@@ -361,6 +365,7 @@ never read, so a typo cannot hide.
 | `github` | Whether Collector reads GitHub with the `gh` command, `"yes"` or `"no"`, as the install's answer to "Use the GitHub account gh is signed in to?"; a `"no"` means Collector never calls GitHub, so pull requests, merges, CI, deploys and the Actions minutes warning stay empty. |
 | `cards` | Where the cards live, as the install's answer: `"local"` (a card store on this Mac), `"github"` (GitHub issues) or `"server"` (a card store you run). The board reads that one place: with `"github"` it reads the board's issues and no store, with `"local"` or `"server"` it reads the `store` key's card store and asks GitHub for no cards. Pull requests, merges, CI and deploys still come from `gh`. Left out, Collector reads both, the store beside the board. |
 | `hermes` | Whether Collector reads this machine's Hermes cron jobs and profiles, `"yes"` or `"no"`, as the install's answer to "Monitor them, and warn you when a run fails or a job stops running?"; a `"no"` means no Hermes job row, no profile row and no failure warning from either. Left out, Collector reads every Hermes profile it finds. |
+| `scheduled` | Whether Collector reads your own launchd jobs (`~/Library/LaunchAgents`, never the ones macOS ships) and your own `crontab -l` lines, `"yes"` or `"no"`, as the install's answer to "Monitor them, and warn you when a run fails?"; a `"no"` means no launchd job row and no crontab row, so a failed run of either raises nothing. A crontab line keeps no run history, so only a launchd job's failed run is a warning. Left out, both are read. |
 | `crew` | Whether Collector reads the crew's build and review positions from your foreman folder (`foreman_dir`), `"yes"` or `"no"`, as the install's answer to "Monitor the crew's build and review agents?"; a `"no"` leaves the Crew panel empty. The install asks this only when the foreman folder exists (`foreman_dir`, else `~/.hermes/foreman`), and a `"yes"` saves that folder as `foreman_dir`. |
 | `foreman_dir` | The folder your foreman keeps its slot locks, `foreman.log` and run logs in. Set it to the folder your orchestrator uses; left out, the Crew panel stays empty. |
 | `crew_model` | The model the crew's profiles run by default: `"deepseek/deepseek-v4.1-flash-1214"`. The Crew panel's "Why this model" line compares a run's model with this to say whether the run is on the crew's default; left out, the panel trusts the profile's own `model.default` that `collect.py` reads, and a run with no reason names no default model. |

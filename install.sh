@@ -13,6 +13,7 @@ GITHUB=""
 CARDS=""
 HERMES=""
 CREW=""
+SCHEDULED=""
 SERVER_URL=""
 SERVER_KEY=""
 github=""
@@ -21,6 +22,9 @@ hermes=""
 hermes_found_text=""
 hermes_jobs_found=0
 hermes_profiles_found=0
+scheduled_found_text=""
+scheduled_agents_found=0
+scheduled_cron_found=0
 crew=""
 foreman_dir="~/.hermes/foreman"
 foreman_path="$HOME/.hermes/foreman"
@@ -58,6 +62,8 @@ usage() {
     "                    this machine's key for that store, with --cards server" \
     "  --hermes <yes|no> answer \"Monitor the Hermes cron jobs and profiles found here?\" with no prompt" \
     "  --crew <yes|no>   answer \"Monitor the crew's build and review agents?\" with no prompt" \
+    "  --scheduled <yes|no>" \
+    "                    answer \"Monitor your own launchd and crontab jobs?\" with no prompt" \
     "  --no-install-bun  fail instead of installing bun when it is missing" \
     "  -h, --help        this text" \
     "" \
@@ -156,6 +162,15 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --crew=*) CREW="${1#*=}" ;;
+    --scheduled)
+      [ $# -ge 2 ] || {
+        usage >&2
+        die "--scheduled needs yes or no"
+      }
+      SCHEDULED="$2"
+      shift
+      ;;
+    --scheduled=*) SCHEDULED="${1#*=}" ;;
     --no-install-bun) INSTALL_BUN=0 ;;
     -h | --help | help)
       usage
@@ -211,6 +226,14 @@ case "$CREW" in
   *)
     usage >&2
     die "--crew needs yes or no: $CREW"
+    ;;
+esac
+
+case "$SCHEDULED" in
+  "" | yes | no) ;;
+  *)
+    usage >&2
+    die "--scheduled needs yes or no: $SCHEDULED"
     ;;
 esac
 
@@ -497,6 +520,61 @@ ask_crew() {
   ask_yes_no "Monitor the crew's build and review agents?" crew
 }
 
+read_scheduled() {
+  counts="$(bun -e '
+const fs = require("node:fs");
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
+const home = process.argv[1];
+let agents = 0;
+try {
+  for (const name of fs.readdirSync(path.join(home, "Library", "LaunchAgents"))) {
+    if (name.endsWith(".plist")) agents += 1;
+  }
+} catch (e) {}
+let lines = 0;
+try {
+  for (const line of execFileSync("crontab", ["-l"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n")) {
+    const job = line.trim();
+    if (!job || job.startsWith("#") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(job)) continue;
+    lines += 1;
+  }
+} catch (e) {}
+process.stdout.write(agents + " " + lines);
+' "$HOME" 2>/dev/null)" || counts="0 0"
+  scheduled_agents_found="${counts% *}"
+  scheduled_cron_found="${counts#* }"
+  scheduled_found_text=""
+  if [ "$scheduled_agents_found" -eq 1 ]; then
+    scheduled_found_text="1 launchd job"
+  elif [ "$scheduled_agents_found" -gt 1 ]; then
+    scheduled_found_text="$scheduled_agents_found launchd jobs"
+  fi
+  if [ "$scheduled_cron_found" -eq 1 ]; then
+    cron_text="1 crontab line"
+  else
+    cron_text="$scheduled_cron_found crontab lines"
+  fi
+  if [ "$scheduled_cron_found" -gt 0 ]; then
+    if [ -n "$scheduled_found_text" ]; then
+      scheduled_found_text="$scheduled_found_text and $cron_text"
+    else
+      scheduled_found_text="$cron_text"
+    fi
+  fi
+}
+
+scheduled_here() { [ -n "$scheduled_found_text" ]; }
+
+ask_scheduled() {
+  if ! scheduled_here; then
+    scheduled=""
+    return 0
+  fi
+  say "Collector found $scheduled_found_text of your own, not Apple's."
+  ask_yes_no "Monitor them, and warn you when a run fails?" scheduled
+}
+
 github_answers() { gh --version >/dev/null 2>&1; }
 
 github_login() { gh api user --jq .login 2>/dev/null || true; }
@@ -605,6 +683,13 @@ show_summary() {
       say "  6. [ ] Monitor the crew's build and review agents: no"
     fi
   fi
+  if [ -n "$scheduled" ]; then
+    if [ "$scheduled" = yes ]; then
+      say "  7. [x] Monitor $scheduled_found_text of your own: yes"
+    else
+      say "  7. [ ] Monitor $scheduled_found_text of your own: no"
+    fi
+  fi
 }
 
 save_answer() {
@@ -639,10 +724,13 @@ cfg.github = process.argv[4];
 cfg.cards = process.argv[5];
 const hermes = process.argv[8];
 const crew = process.argv[9];
+const scheduled = process.argv[11];
 if (hermes) cfg.hermes = hermes;
 else delete cfg.hermes;
 if (crew) cfg.crew = crew;
 else delete cfg.crew;
+if (scheduled) cfg.scheduled = scheduled;
+else delete cfg.scheduled;
 if (crew === "yes") cfg.foreman_dir = process.argv[10];
 const storeUrl = process.argv[6];
 const repos = (process.argv[7] || "").split("\n").filter(Boolean);
@@ -659,7 +747,7 @@ if (storeUrl) {
   if (cfg.cards === "github" && !cfg.board.label_repos?.length && repos.length) cfg.board.label_repos = repos;
 }
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -741,8 +829,17 @@ elif crew_here && [ "$script_on_stdin" = 1 ]; then
 elif crew_here; then
   ask_crew
 fi
+read_scheduled
+scheduled=""
+if scheduled_here && [ -n "$SCHEDULED" ]; then
+  scheduled="$SCHEDULED"
+elif scheduled_here && [ "$script_on_stdin" = 1 ]; then
+  scheduled=yes
+elif scheduled_here; then
+  ask_scheduled
+fi
 
-if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ -n "$GITHUB" ] || [ -n "$CARDS" ] || [ -n "$HERMES" ] || [ -n "$CREW" ] || [ "$script_on_stdin" = 1 ]; then
+if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ -n "$GITHUB" ] || [ -n "$CARDS" ] || [ -n "$HERMES" ] || [ -n "$CREW" ] || [ -n "$SCHEDULED" ] || [ "$script_on_stdin" = 1 ]; then
   show_summary
 else
   while :; do
@@ -753,6 +850,9 @@ else
     fi
     if [ -n "$crew" ]; then
       menu="$menu, 6 to change whether Collector monitors the crew"
+    fi
+    if [ -n "$scheduled" ]; then
+      menu="$menu, 7 to change whether Collector monitors your own launchd and crontab jobs"
     fi
     printf '%s, or press Enter to start: ' "$menu"
     choice=""
@@ -769,6 +869,7 @@ else
         ;;
       5) ask_hermes ;;
       6) ask_crew ;;
+      7) ask_scheduled ;;
       *) say "no answer is numbered $choice" ;;
     esac
   done
