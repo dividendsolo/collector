@@ -48,6 +48,15 @@ describe("the Dashboard's Jog and GitHub limits panel (collector#186, collector#
     expect(render({ graphql: graphql(1400) })).toContain("Jog and GitHub limits");
   });
 
+  it("with the GitHub question answered no: shows the Jog rows, and no GitHub row, no Actions minutes and no error", () => {
+    const html = render({});
+    expect(html).toContain("Jog minutes (this month)");
+    expect(html).toContain("Jog credits");
+    expect(html).not.toContain("board reads");
+    expect(html).not.toContain("Actions minutes");
+    expect(html).not.toContain("Could not read");
+  });
+
   it("shows the hourly row, the Jog minutes and the Jog credits, and no per-minute cell", () => {
     const html = render({ graphql: graphql(1400) });
     expect(html).toContain("Jog minutes (this month)");

@@ -5,6 +5,8 @@ import { expandHome } from "./paths";
 
 export const GH_CALLER = "collector";
 
+export const githubOff = (cfg: Config = config()): boolean => cfg.github === "no";
+
 export const shimDir = (base: NodeJS.ProcessEnv = process.env, cfg: Config = config()): string => {
   if (base.COLLECTOR_GH_BIN) return base.COLLECTOR_GH_BIN;
   const dir = agentStackDirOf(cfg);

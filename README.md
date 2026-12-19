@@ -21,8 +21,9 @@ curl -fsSL https://raw.githubusercontent.com/dividendsolo/collector/main/install
 ```
 
 It clones Collector into `~/collector`, installs [Bun](https://bun.sh) when you do not have it, installs the app's
-packages and builds it. Then it asks two questions, `Run Collector in a container? [Y/n]` and
-`Start Collector when you log in? [Y/n]`, shows a summary with a tick you can change, saves the answers in
+packages and builds it. Then it asks three questions, `Run Collector in a container? [Y/n]`,
+`Start Collector when you log in? [Y/n]` and `Use the GitHub account gh is signed in to, <login>? [Y/n]`, shows a
+summary with a tick you can change, saves the answers in
 `~/.collector/config.json`, starts Collector on http://127.0.0.1:4000 and opens the dashboard in your browser. A yes
 to the container question runs Collector in [Kiri](https://runkiri.com/); a missing Kiri is installed with Homebrew,
 and with no Homebrew the install shows https://runkiri.com/ and runs from the folder, the way a no does. When Kiri's
@@ -31,8 +32,11 @@ Collector from the folder instead, and the install says so. In Kiri a
 yes on a Mac installs the container job with `scripts/launchd.ts --container`, so the container stays on `main`; a no
 to the container question runs the app itself, and a yes on a Mac installs the login job with `scripts/launchd.ts`,
 so Collector starts at every login, while a no runs it in this terminal and Ctrl-C stops it. `--container yes` or
-`--container no` answers the container question with no prompt, and `--start-at-login yes` or
-`--start-at-login no` answers the login question. Another folder or port: `COLLECTOR_DIR` and
+`--container no` answers the container question with no prompt, `--start-at-login yes` or
+`--start-at-login no` answers the login question, and `--github yes` or `--github no` answers the GitHub one. The
+GitHub question is how Collector reads cards, pull requests, merges, CI and deploys, and how it warns when your
+Actions minutes run out; a no means it never calls GitHub, and an install where `gh` is not installed or not signed
+in says so and turns GitHub off. Another folder or port: `COLLECTOR_DIR` and
 `COLLECTOR_PORT`, or `install.sh --help`. When it installs Bun, Bun goes into `~/.bun`, and `install.sh` runs it from
 there for the whole install. Bun's own installer adds it to your `PATH` only where your shell already has a startup
 file to edit; on an account that has none — which is what a new Mac account is — it prints the line instead, and the
@@ -334,6 +338,7 @@ never read, so a typo cannot hide.
 | `repos_dir` | The folder that holds your repos (default `~/code`). |
 | `container` | Whether Collector runs in a container, `"yes"` or `"no"`, as the install's answer to "Run Collector in a container?"; a `"yes"` runs it in Kiri, installing Kiri with Homebrew when it is missing. |
 | `start_at_login` | Whether Collector starts when you log in, `"yes"` or `"no"`, as the install's answer to "Start Collector when you log in?"; a `"yes"` installs the login job with `scripts/launchd.ts`. |
+| `github` | Whether Collector reads GitHub with the `gh` command, `"yes"` or `"no"`, as the install's answer to "Use the GitHub account gh is signed in to?"; a `"no"` means Collector never calls GitHub, so cards, pull requests, merges, CI, deploys and the Actions minutes warning stay empty. |
 | `foreman_dir` | The folder your foreman keeps its slot locks, `foreman.log` and run logs in. Set it to the folder your orchestrator uses; left out, the Crew panel stays empty. |
 | `crew_model` | The model the crew's profiles run by default: `"deepseek/deepseek-v4.1-flash-1214"`. The Crew panel's "Why this model" line compares a run's model with this to say whether the run is on the crew's default; left out, the panel trusts the profile's own `model.default` that `collect.py` reads, and a run with no reason names no default model. |
 | `proposal_checks` | The two rules the Proposals page marks a proposal against: `{"minimum_budget": 2000, "takes": ["website", "web-app"]}`. `minimum_budget` is the least a proposal can be worth and still qualify, in dollars; the budget range a client picks qualifies when its top reaches it. `takes` is the kinds of work you take, from `website`, `web-app`, `agent-crew` and `other`; a proposal whose answer is not in the list carries a flag. Left out, there is no minimum and you take everything but `other`. Each proposal then shows one badge ("Qualified", "1 flag", "2 missing") and, opened, its four checks with the line that says why. |
