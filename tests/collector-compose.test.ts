@@ -33,10 +33,11 @@ describe("the collector's compose service (collector#556)", () => {
     expect(published).toEqual(["127.0.0.1:${COLLECTOR_HOST_PORT:-4002}:4000"]);
   });
 
-  it("reads its config from the folder it writes and its keys from the host checkout, and needs no .env to start", () => {
+  it("reads its config from the folder it writes and its keys from the checkout compose runs in, and needs no .env to start", () => {
     expect(collector).toContain("COLLECTOR_STATE_DIR: ${COLLECTOR_STATE_DIR:-${HOME}/.collector}");
     expect(collector).toContain("COLLECTOR_CONFIG: ${COLLECTOR_CONFIG:-${HOME}/.collector/config.json}");
-    expect(collector).toContain("COLLECTOR_ENV: ${COLLECTOR_ENV:-${HOME}/code/collector/.env}");
+    expect(collector).toContain("COLLECTOR_ENV: ${COLLECTOR_ENV:-/run/collector-checkout/.env}");
+    expect(collector).toContain("- .:/run/collector-checkout:ro");
     expect(COMPOSE).not.toContain("configs:");
   });
 

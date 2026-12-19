@@ -21,13 +21,19 @@ export interface Composed {
   storeRepos: Set<string> | null;
 }
 
+export function labelReposFrom(board: Board, fromStatus: string[] | null): string[] {
+  return fromStatus?.length ? fromStatus : board.label_repos || [];
+}
+
 export async function cardSources(cfg: Config, o: ComposeOptions): Promise<Composed> {
   const githubCards = cfg.cards !== "local" && cfg.cards !== "server";
   const named = cfg.cards !== "github" ? cfg.store : undefined;
   const read = named ? await readStore(named as StoreSource, o.store) : null;
   const storeRepos = read?.repos ?? o.storeRepos;
   const board: Board | undefined =
-    githubCards && cfg.board ? { ...cfg.board, label_repos: githubRepos(o.roster || [], storeRepos) } : undefined;
+    githubCards && cfg.board
+      ? { ...cfg.board, label_repos: githubRepos(labelReposFrom(cfg.board, o.roster), storeRepos) }
+      : undefined;
   const sources: CardSource[] = [];
   if (board || (githubCards && cfg.tickets?.command?.length))
     sources.push(

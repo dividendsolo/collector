@@ -1,8 +1,16 @@
 import { createServer } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { STORE_OK } from "../lib/server/card-source";
 import { type Board, badConfigValues, type Config } from "../lib/server/config";
 import { type ComposeOptions, cardSources } from "../lib/server/sources";
+
+const asked = vi.hoisted(() => [] as string[][]);
+vi.mock("../lib/server/run", () => ({
+  run: async (args: string[]) => {
+    asked.push(args);
+    return [{ data: { search: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } }, ""];
+  },
+}));
 
 const KEY = "0123456789abcdef0123456789abcdef";
 const BOARD: Board = {
@@ -100,5 +108,15 @@ describe("the cards setting (collector#12)", () => {
     await store.close();
     expect(asked.length).toBeGreaterThan(0);
     expect(composed.sources).toHaveLength(2);
+  });
+
+  it("with cards github and no status command: the GitHub source searches the repos the install saved", async () => {
+    asked.length = 0;
+    const cfg: Config = { cards: "github", board: BOARD };
+    const composed = await cardSources(cfg, options({ roster: null, rows: [] }));
+    expect(composed.sources).toHaveLength(1);
+    await composed.sources[0].rows();
+    const query = asked.flat().find((arg) => arg.startsWith("q="));
+    expect(query).toBe("q=repo:a/one is:issue is:open");
   });
 });

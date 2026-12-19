@@ -140,7 +140,9 @@ function frameWorld(
   const kiriBody =
     `if [ "$1" = "engine" ] && [ "$2" = "status" ]; then [ -f ${engine} ]; exit $?; fi\n` +
     `printf 'args=%s\\n' "$*" >> ${kiriLog}\n` +
-    `printf 'port=%s\\n' "\${COLLECTOR_HOST_PORT:-}" >> ${kiriLog}\n`;
+    `printf 'port=%s\\n' "\${COLLECTOR_HOST_PORT:-}" >> ${kiriLog}\n` +
+    `printf 'card_store_key=%s\\n' "\${CARD_STORE_KEY:-}" >> ${kiriLog}\n` +
+    `printf 'card_store_keys=%s\\n' "\${CARD_STORE_KEYS:-}" >> ${kiriLog}\n`;
   const startsEngine = tools.engine === "never" ? "" : `[ "$1" = "-a" ] && [ "$2" = "Kiri" ] && : > ${engine}\n`;
   script(
     "bun",
@@ -193,6 +195,11 @@ if [ "$1" = "auth" ] && [ "$2" = "login" ]; then
   [ -t 0 ] && [ -t 1 ] || exit 1
   printf 'First copy your one-time code: ABCD-1234\\n'
   [ ${ghMode === "signs-in" ? 1 : 0} = 1 ] && : > ${ghSignedIn}
+  exit 0
+fi
+if [ "$1" = "repo" ] && [ "$2" = "list" ]; then
+  printf '%s\\n' "$*" | grep -q -- "--no-archived" || exit 1
+  printf 'octo-user/one\\nocto-user/two\\n'
   exit 0
 fi
 if [ "$1" = "api" ] && [ "$2" = "user" ]; then
@@ -616,9 +623,44 @@ describe("install.sh asks where the cards live (collector#12)", () => {
     expect(w.cfg().cards).toBe("github");
     expect(w.cfg().store).toBeUndefined();
     expect(w.cfg().board.lanes["needs-triage"]).toBeNull();
+    expect(w.cfg().board.label_repos).toEqual(["octo-user/one", "octo-user/two"]);
+    expect(w.gh).toContain("repo list octo-user");
     expect(w.env()).not.toContain("CARD_STORE_KEY");
     expect(w.bun).not.toContain("store/server.ts");
     expect(w.stdout).toContain("[x] Cards live: GitHub issues");
+  });
+
+  it("with --cards github and a board that already names its repos: keeps them", () => {
+    const existing = JSON.stringify({
+      board: { lanes: { "needs-info": null }, priorities: {}, label_repos: ["mine/kept"] },
+    });
+    const w = frameWorld(
+      ["--container", "no", "--start-at-login", "no", "--github", "yes", "--cards", "github"],
+      "",
+      existing,
+      { gh: "signed-in", login: "octo-user" },
+    );
+    expect(w.code).toBe(0);
+    expect(w.cfg().board.label_repos).toEqual(["mine/kept"]);
+  });
+
+  it("with --container yes and --cards local: the collector container gets the key the store got", () => {
+    const w = frameWorld(["--container", "yes", "--start-at-login", "no", "--github", "no", "--cards", "local"]);
+    expect(w.code).toBe(0);
+    const key = /^CARD_STORE_KEY=(\S+)$/m.exec(w.env())?.[1] ?? "";
+    expect(key).toHaveLength(48);
+    expect(w.kiri).toContain(`card_store_key=${key}`);
+    expect(w.kiri).toContain(`card_store_keys={"this-mac":"${key}"}`);
+    expect(w.cfg().store.url).toBe("http://store:4100");
+  });
+
+  it("compose gives the collector container the checkout's own .env and the store's key", () => {
+    const compose = read("compose.yaml");
+    const collector = compose.split("\n  collector:\n")[1];
+    expect(collector).toContain("COLLECTOR_ENV: ${COLLECTOR_ENV:-/run/collector-checkout/.env}");
+    expect(collector).toContain("CARD_STORE_KEY: ${CARD_STORE_KEY:-}");
+    expect(collector).toContain("- .:/run/collector-checkout:ro");
+    expect(compose).not.toContain("code/collector/.env");
   });
 
   it("answers GitHub issues with a store on this Mac when GitHub is off, and says why", () => {

@@ -204,7 +204,7 @@ describe("workCards blocked", () => {
 
 describe("the label repos come from status (the owner, 2026-11-10)", () => {
   it("takes the repo list status prints, so a new repo shows without a config edit", async () => {
-    const { labelReposFrom } = await import("@/lib/server/board");
+    const { labelReposFrom } = await import("@/lib/server/sources");
     const board = { label_repos: ["example-org/situation"] } as unknown as Board;
     expect(labelReposFrom(board, ["example-org/situation", "example-org/darndest", "example-org/quarry"])).toEqual([
       "example-org/situation",
@@ -214,7 +214,7 @@ describe("the label repos come from status (the owner, 2026-11-10)", () => {
   });
 
   it("falls back to config.json when status cannot answer", async () => {
-    const { labelReposFrom } = await import("@/lib/server/board");
+    const { labelReposFrom } = await import("@/lib/server/sources");
     const board = { label_repos: ["example-org/situation"] } as unknown as Board;
     expect(labelReposFrom(board, null)).toEqual(["example-org/situation"]);
     expect(labelReposFrom(board, [])).toEqual(["example-org/situation"]);

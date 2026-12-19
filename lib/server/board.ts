@@ -114,10 +114,6 @@ export interface BoardState {
 
 export const laneSet = (board: Board, all: string[] = []) => new Set([...Object.keys(board.lanes), ...all]);
 
-export function labelReposFrom(board: Board, fromStatus: string[] | null): string[] {
-  return fromStatus?.length ? fromStatus : board.label_repos || [];
-}
-
 const S = once<BoardState>("board", () => {
   const events = new EventEmitter();
   events.setMaxListeners(100);
@@ -159,7 +155,7 @@ const lanesOf = () => {
 async function sourcesFor(base: Config): Promise<CardSource[]> {
   const board = base.board;
   const lanes = laneSet(board ?? { lanes: {}, priorities: {} }, base.tickets?.all || []);
-  const roster = board ? labelReposFrom(board, await readStatusRepos()) : null;
+  const roster = board ? await readStatusRepos() : null;
   const composed = await cardSources(base, {
     lanes,
     commandLanes: lanesOf(),

@@ -36,7 +36,8 @@ services:
       USER: ${USER:-collector}
       COLLECTOR_STATE_DIR: ${COLLECTOR_STATE_DIR:-${HOME}/.collector}
       COLLECTOR_CONFIG: ${COLLECTOR_CONFIG:-${HOME}/.collector/config.json}
-      COLLECTOR_ENV: ${COLLECTOR_ENV:-${HOME}/code/collector/.env}
+      COLLECTOR_ENV: ${COLLECTOR_ENV:-/run/collector-checkout/.env}
+      CARD_STORE_KEY: ${CARD_STORE_KEY:-}
       COLLECTOR_LOCAL_NAMES: collector.kiri.local
       COLLECTOR_LOCAL_SSH: ${COLLECTOR_LOCAL_SSH:-${USER}@host.docker.internal}
       GH_TOKEN: ${GH_TOKEN:-}
@@ -52,6 +53,7 @@ services:
       - "127.0.0.1:${COLLECTOR_HOST_PORT:-4002}:4000"
     volumes:
       - /etc/localtime:/etc/localtime:ro
+      - .:/run/collector-checkout:ro
       - ${HOME}/.local/state/omarchy:${HOME}/.local/state/omarchy:ro
       - ${HOME}/Pictures/Wallpapers:${HOME}/Pictures/Wallpapers:ro
       - ${SSH_AUTH_SOCK:-/dev/null}:/run/ssh-agent.sock:ro

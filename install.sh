@@ -492,6 +492,7 @@ cfg.start_at_login = process.argv[3];
 cfg.github = process.argv[4];
 cfg.cards = process.argv[5];
 const storeUrl = process.argv[6];
+const repos = (process.argv[7] || "").split("\n").filter(Boolean);
 if (storeUrl) {
   cfg.store = { url: storeUrl, key: "CARD_STORE_KEY" };
 } else {
@@ -502,9 +503,10 @@ if (storeUrl) {
       priorities: { P0: "P0", P1: "P1", P2: "P2" },
       interval: 10,
     };
+  if (cfg.cards === "github" && !cfg.board.label_repos?.length && repos.length) cfg.board.label_repos = repos;
 }
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -719,6 +721,14 @@ if [ "$cards" = server ]; then
   say "The card store at $store_url answers: the board reads its cards there"
 fi
 
+github_repos=""
+if [ "$cards" = github ]; then
+  github_repos="$(gh repo list "$github_account" --no-archived --limit 30 --json nameWithOwner --jq '.[].nameWithOwner' 2>/dev/null || true)"
+  if [ -z "$github_repos" ]; then
+    say "gh lists no repos for $github_account: the board shows no cards until board.label_repos in $CONFIG_PATH names one"
+  fi
+fi
+
 save_answer
 say "Saved container: $container, start_at_login: $start_at_login, github: $github and cards: $cards in $CONFIG_PATH"
 
@@ -735,19 +745,18 @@ fi
 
 cd "$src"
 store_in_login_job=0
-if [ "$cards" = local ] && [ "$mode" = folder ]; then
-  if [ "$start_at_login" = yes ] && [ "$(uname -s 2>/dev/null)" = Darwin ]; then
-    store_in_login_job=1
-  else
-    say "Starting the card store on this Mac"
-    ( cd "$src" && nohup bun store/server.ts >>"$(dirname "$CONFIG_PATH")/card-store.log" 2>&1 & )
-  fi
+if [ "$cards" = local ] && [ "$mode" = folder ] && [ "$start_at_login" = yes ] && [ "$(uname -s 2>/dev/null)" = Darwin ]; then
+  store_in_login_job=1
 fi
 if [ "$mode" = folder ]; then
   say "Installing packages"
   bun install || die "bun install failed"
   say "Building"
   bun run build || die "bun run build failed"
+fi
+if [ "$cards" = local ] && [ "$mode" = folder ] && [ "$store_in_login_job" = 0 ]; then
+  say "Starting the card store on this Mac"
+  ( cd "$src" && nohup bun store/server.ts >>"$(dirname "$CONFIG_PATH")/card-store.log" 2>&1 & )
 fi
 
 port_answers() {
@@ -787,6 +796,15 @@ export COLLECTOR_HOST_PORT
 if [ "$mode" = kiri ]; then
   kiri_bin="$(find_kiri)"
   say "Building and starting Collector in Kiri"
+  if [ "$cards" = local ] || [ "$cards" = server ]; then
+    CARD_STORE_KEY="$store_key"
+    export CARD_STORE_KEY
+  fi
+  if [ "$cards" = local ]; then
+    CARD_STORE_KEYS="{\"this-mac\":\"$store_key\"}"
+    CARD_STORE_HOST_PORT="$store_port"
+    export CARD_STORE_KEYS CARD_STORE_HOST_PORT
+  fi
   if [ "$cards" = local ]; then
     "$kiri_bin" compose --profile store up -d --build collector store || die "could not start Collector in Kiri"
   else

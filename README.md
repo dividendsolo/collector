@@ -41,7 +41,8 @@ in says so and turns GitHub off.
 
 Where the cards live is its own answer, so a Collector with GitHub off still has a board. `1` keeps the cards in a
 card store on this Mac: the install makes its key, writes it to the checkout's `.env`, and starts the store with
-Collector. `2` keeps them in GitHub issues, which the install offers only after a yes to the GitHub question. `3`
+Collector. `2` keeps them in GitHub issues, which the install offers only after a yes to the GitHub question; it saves the 30
+repos the signed-in `gh` account pushed to last as `board.label_repos`, and keeps a list that is already there. `3`
 points Collector at the card store you run on a server, which the install reads once with your key before it saves
 anything, so a wrong address or key stops it there. `--cards local`, `--cards github` or `--cards server` answers
 this question with no prompt, and `--card-store-url` and `--card-store-key` answer its two server parts. Another
@@ -56,7 +57,8 @@ export PATH="$HOME/.bun/bin:$PATH"
 ```
 
 Apart from that the install writes `~/.collector/config.json` (`COLLECTOR_CONFIG` moves it), the card store's key
-in the checkout's `.env` (`COLLECTOR_ENV` moves it), a card store on this Mac's database as `~/.collector/cards.db`
+in the checkout's `.env` (`COLLECTOR_ENV` moves it; in Kiri the collector container reads that same file, and the
+install passes it the key as well), a card store on this Mac's database as `~/.collector/cards.db`
 (`CARD_STORE_DB` moves it), and with a yes on a Mac the login jobs under `~/Library/LaunchAgents`. Nothing else
 leaves the Collector folder (only `node_modules` and `.next` inside it), and nothing at all is written on the
 machines it reads.
