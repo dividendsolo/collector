@@ -146,6 +146,7 @@ function frameWorld(
     ai?: { found?: string[] };
     services?: boolean;
     sites?: string[];
+    projects?: string[];
     env?: string;
     hang?: string;
   } = { kiri: true, brew: true },
@@ -209,6 +210,9 @@ function frameWorld(
     `printf 'card_store_keys=%s\\n' "\${CARD_STORE_KEYS:-}" >> ${kiriLog}\n`;
   const startsEngine = tools.engine === "never" ? "" : `[ "$1" = "-a" ] && [ "$2" = "Kiri" ] && : > ${engine}\n`;
   const cannedSites = (tools.sites ?? []).map((url) => `printf '%s\\n' '${url}'\n`).join("");
+  const cannedRepos = (tools.projects ?? ["octo-user/one", "octo-user/two"])
+    .map((repo) => `printf '%s\\n' '${repo}'\n`)
+    .join("");
   script(
     "bun",
     `printf '%s\\n' "$*" >> ${bunLog}
@@ -220,6 +224,9 @@ case "$1" in
   */scripts/sites.ts)
     printf '%s\\n' "$*" >> ${sitesLog}
     ${cannedSites}exit 0
+    ;;
+  *scripts/projects.ts)
+    exec ${BUN} "$@"
     ;;
 esac
 if [ "$1" = "-e" ]; then
@@ -286,7 +293,7 @@ if [ "$1" = "auth" ] && [ "$2" = "login" ]; then
 fi
 if [ "$1" = "repo" ] && [ "$2" = "list" ]; then
   printf '%s\\n' "$*" | grep -q -- "--no-archived" || exit 1
-  printf 'octo-user/one\\nocto-user/two\\n'
+  ${cannedRepos}
   exit 0
 fi
 if [ "$1" = "api" ] && [ "$2" = "user" ]; then
@@ -315,6 +322,7 @@ exit 1
   const answersAi = tools.ai || args.some((a) => a.startsWith("--ai-usage"));
   const asksMachines = args.length === 0 || tools.ssh || args.some((a) => a.startsWith("--machines"));
   const answersServices = tools.services === true || args.some((a) => a.startsWith("--services"));
+  const answersProjects = tools.projects !== undefined || args.some((a) => a.startsWith("--projects"));
   const command = [
     "/bin/sh",
     path.join(ROOT, "install.sh"),
@@ -322,6 +330,7 @@ exit 1
     ...(answersAi ? [] : ["--ai-usage", "none"]),
     ...(asksMachines ? [] : ["--machines", "none"]),
     ...(answersServices ? [] : ["--services", "none"]),
+    ...(answersProjects ? [] : ["--projects", "none"]),
   ];
   const [program, ...argv] = tools.tty ? ["python3", "-c", IN_A_TERMINAL, ...command] : command;
   const r = spawnSync(program, argv, {
@@ -1522,6 +1531,92 @@ describe("install.sh asks which sites to monitor (collector#18)", () => {
     expect(w.code).not.toBe(0);
     expect(w.out).toContain("Options:");
     expect(w.out).toContain("--sites needs");
+    expect(w.cfg()).toBeNull();
+  });
+});
+
+describe("install.sh asks which repos are products (collector#19)", () => {
+  const answers = [
+    "--container",
+    "no",
+    "--start-at-login",
+    "no",
+    "--github",
+    "yes",
+    "--cards",
+    "local",
+    "--ai-usage",
+    "none",
+    "--machines",
+    "none",
+    "--services",
+    "none",
+    "--sites",
+    "example.com",
+  ];
+  const repos = ["octo-user/example", "octo-user/library", "octo-user/dotfiles"];
+  const world = { gh: "signed-in" as const, projects: repos };
+
+  it("lists the repos newest first with the site each name matches, ticks them, and saves them as projects in config.json", () => {
+    const w = frameWorld([...answers], "\n", undefined, world);
+    expect(w.code).toBe(0);
+    expect(w.gh).toContain("sort_by(.pushedAt)");
+    expect(w.stdout).toContain("Collector lists your GitHub repos, newest first, and the site each one serves:");
+    expect(w.stdout).toContain("  1. [x] octo-user/example (example.com)");
+    expect(w.stdout).toContain("  2. [x] octo-user/library");
+    expect(w.stdout).toContain("  3. [x] octo-user/dotfiles");
+    expect(w.stdout.indexOf("octo-user/example")).toBeLessThan(w.stdout.indexOf("octo-user/library"));
+    expect(w.stdout).toContain("Track your products: 3 repos");
+    expect(w.cfg().projects).toEqual({
+      "octo-user/example": {},
+      "octo-user/library": {},
+      "octo-user/dotfiles": {},
+    });
+    expect(badConfigValues(w.cfg())).toEqual([]);
+  });
+
+  it("unticks a repo by its number, and adds a repo typed at the prompt as owner/name", () => {
+    const w = frameWorld([...answers], "3,octo-user/extra\n", undefined, world);
+    expect(w.code).toBe(0);
+    expect(Object.keys(w.cfg().projects)).toEqual(["octo-user/example", "octo-user/library", "octo-user/extra"]);
+  });
+
+  it("with --github no: asks nothing about repos, and writes no project", () => {
+    const noGithub = answers.map((answer) => (answer === "yes" ? "no" : answer));
+    const w = frameWorld(noGithub, "\n", undefined, world);
+    expect(w.code).toBe(0);
+    expect(w.stdout).not.toContain("Collector lists your GitHub repos");
+    expect(w.cfg().projects).toBeUndefined();
+  });
+
+  it("answers with no prompt from --projects, and writes only the repos it names", () => {
+    const w = frameWorld([...answers, "--projects", "octo-user/two,octo-user/example"], "", undefined, world);
+    expect(w.code).toBe(0);
+    expect(w.stdout).not.toContain("Collector lists your GitHub repos");
+    expect(w.cfg().projects).toEqual({ "octo-user/two": {}, "octo-user/example": {} });
+  });
+
+  it("with --projects none on a config that holds a project: removes it, as the answer none at the prompt does", () => {
+    const existing = `${JSON.stringify({ projects: { "octo-user/example": { hosting: "vercel" } } })}\n`;
+    const w = frameWorld([...answers, "--projects", "none"], "", existing, world);
+    expect(w.code).toBe(0);
+    expect(w.cfg().projects).toBeUndefined();
+    expect(w.stdout).toContain("[ ] Track your products: no");
+  });
+
+  it("keeps a kept repo's own stage and hosting, as the config already holds them", () => {
+    const stage = { hosting: "vercel", stage: { name: "first-100", customers: 3 } };
+    const existing = `${JSON.stringify({ projects: { "octo-user/example": stage } })}\n`;
+    const w = frameWorld([...answers, "--projects", "octo-user/example"], "", existing, world);
+    expect(w.code).toBe(0);
+    expect(w.cfg().projects).toEqual({ "octo-user/example": stage });
+  });
+
+  it("refuses a --projects value that is not owner/name, with the help, and changes nothing", () => {
+    const w = frameWorld([...answers, "--projects", "example"], "", undefined, world);
+    expect(w.code).not.toBe(0);
+    expect(w.out).toContain("Options:");
+    expect(w.out).toContain("--projects needs");
     expect(w.cfg()).toBeNull();
   });
 });

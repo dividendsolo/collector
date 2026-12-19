@@ -5,6 +5,24 @@ export function reposToSave(chosen: Iterable<string>): string[] {
 
 const COLLECTOR_ITSELF = /^collector(-private)?$/;
 
+const nameWords = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+export const siteHost = (url: string) =>
+  url
+    .replace(/^[a-z]+:\/\//i, "")
+    .replace(/^www\./i, "")
+    .replace(/\/.*$/, "")
+    .toLowerCase();
+
+export function siteForProject<S extends { name?: string; url: string }>(name: string, services: S[]): S | undefined {
+  const repo = nameWords(name);
+  if (!repo) return undefined;
+  return services.find((site) => {
+    const host = siteHost(site.url);
+    return [nameWords(site.name ?? ""), nameWords(host), nameWords(host.split(".")[0])].includes(repo);
+  });
+}
+
 export function liveSite<S extends { url: string }>(
   p: { name?: string; live?: string; homepage?: string },
   services: S[],
