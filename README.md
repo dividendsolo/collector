@@ -96,6 +96,16 @@ and one you took the tick off is removed. `--sites shop.example.com,api.example.
 `--sites none` watches no site, and the summary's next item asks again. A machine with neither Vercel nor Cloudflare
 ticked and no site in its config is not asked.
 
+Then, when the GitHub answer was yes, it asks which repos are products: "Collector lists your GitHub repos, newest first,
+and the site each one serves:" over one numbered line each, read with `gh repo list` from the account gh is signed in to,
+newest push first. A repo whose name matches the name you gave a site, or the name in front of its domain (`example` for
+`example.com`, `zero-phase` for `Zero Phase`), names that site on its line. Every repo starts ticked, a typed number takes
+a tick off or puts it back, and an `owner/name` typed on that line is added. The answer is `projects` in `config.json`,
+which is what the Projects page lists, each row with the site its name names and that site's health next to it. A repo
+already in the config that the install did not offer keeps its own `stage`, `hosting` and `emoji`, and one you took the
+tick off is removed. `--projects owner/one,owner/two` answers it with no prompt, `--projects none` shows no repo, and the
+summary's next item asks again. An install that answered no to GitHub asks nothing here and writes no project.
+
 Another
 folder or port: `COLLECTOR_DIR` and
 `COLLECTOR_PORT`, or `install.sh --help`. When it installs Bun, Bun goes into `~/.bun`, and `install.sh` runs it from

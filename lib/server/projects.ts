@@ -1,6 +1,6 @@
-import { flat } from "../hosting";
 import { webUrl } from "../links";
 import { shortRepo } from "../repo-icon";
+import { siteForProject } from "../repos";
 import { billing } from "./billing";
 import { swr } from "./cache";
 import { accountsOf, config, configToWrite, projectHosting, projectRepos, projectStage, writeConfig } from "./config";
@@ -88,11 +88,11 @@ export async function projects(force = false) {
     datafast.get(),
     billing(),
   ]);
-  const sites = new Map((cfg.services || []).map((x) => [flat(x.name), x]));
+  const sites = cfg.services || [];
   const subs = cfg.subscriptions || [];
   const out = list.map((p) => {
     if (!("name" in p)) return p;
-    const site = sites.get(flat(p.name));
+    const site = siteForProject(p.name, sites);
     const live = webUrl(site?.url) || p.homepage;
     const host = (live || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
     return {

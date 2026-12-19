@@ -24,6 +24,14 @@ site_urls=""
 sites_ticked=""
 site_found=""
 site_existing=""
+PROJECTS=""
+projects_answered=0
+projects_item=0
+project_repos=""
+projects_ticked=""
+project_matches=""
+project_found=""
+project_existing=""
 ai_answered=0
 ai_ticked=""
 ai_readable="anthropic nous minimax kimi-coding xai-oauth"
@@ -96,6 +104,8 @@ usage() {
     "                    jog, youtube or analytics, separated by commas, or none" \
     "  --sites <sites>   answer \"Which sites should Collector watch?\" with no prompt: the sites to watch," \
     "                    separated by commas, or none" \
+    "  --projects <repos>" \
+    "                    answer \"Which repos are products?\" with no prompt: owner/name, separated by commas, or none" \
     "  --no-install-bun  fail instead of installing bun when it is missing" \
     "  -h, --help        this text" \
     "" \
@@ -230,6 +240,12 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --sites=*) SITES="${1#*=}" ;;
+    --projects)
+      [ $# -ge 2 ] || die "--projects needs repos as owner/name, or none"
+      PROJECTS="$2"
+      shift
+      ;;
+    --projects=*) PROJECTS="${1#*=}" ;;
     --no-install-bun) INSTALL_BUN=0 ;;
     -h | --help | help)
       usage
@@ -1363,6 +1379,159 @@ ask_sites() {
   toggle_sites "$reply"
 }
 
+repo_ok() {
+  case "$1" in
+    *[!A-Za-z0-9._/-]*) return 1 ;;
+    */*/*) return 1 ;;
+    */*) ;;
+    *) return 1 ;;
+  esac
+  case "${1%%/*}" in "" | -*) return 1 ;; esac
+  case "${1#*/}" in "" | -*) return 1 ;; esac
+  return 0
+}
+
+project_has() {
+  for ticked in $projects_ticked; do
+    if [ "$ticked" = "$1" ]; then return 0; fi
+  done
+  return 1
+}
+
+project_drop() {
+  kept_projects=""
+  for ticked in $projects_ticked; do
+    if [ "$ticked" != "$1" ]; then kept_projects="$kept_projects $ticked"; fi
+  done
+  projects_ticked="$kept_projects"
+}
+
+project_by_number() {
+  case "$1" in
+    "" | *[!0-9]*) return 1 ;;
+  esac
+  n=0
+  for repo in $project_repos; do
+    n=$((n + 1))
+    if [ "$n" -eq "$1" ]; then
+      printf '%s' "$repo"
+      return 0
+    fi
+  done
+  return 1
+}
+
+project_offer() {
+  for repo in $1; do
+    case " $project_repos " in
+      *" $repo "*) continue ;;
+    esac
+    project_repos="${project_repos:+$project_repos }$repo"
+  done
+}
+
+project_site() {
+  for pair in $project_matches; do
+    if [ "${pair%%|*}" = "$1" ]; then
+      printf '%s' "${pair#*|}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+toggle_projects() {
+  for token in $(printf '%s' "$1" | tr ',' ' '); do
+    case "$token" in
+      "") continue ;;
+      none) projects_ticked="" ;;
+      */*)
+        if repo_ok "$token"; then
+          if project_has "$token"; then
+            project_drop "$token"
+          else
+            projects_ticked="$projects_ticked $token"
+          fi
+        else
+          say "$token is not a repo: give owner/name"
+        fi
+        ;;
+      *)
+        if repo="$(project_by_number "$token")"; then
+          if project_has "$repo"; then
+            project_drop "$repo"
+          else
+            projects_ticked="$projects_ticked $repo"
+          fi
+        else
+          say "no repo is numbered $token"
+        fi
+        ;;
+    esac
+  done
+}
+
+show_projects() {
+  n=0
+  for repo in $project_repos; do
+    n=$((n + 1))
+    mark=" "
+    if project_has "$repo"; then mark=x; fi
+    site="$(project_site "$repo" || true)"
+    if [ -n "$site" ]; then
+      say "  $n. [$mark] $repo ($site)"
+    else
+      say "  $n. [$mark] $repo"
+    fi
+  done
+}
+
+read_projects() {
+  project_repos=""
+  projects_ticked=""
+  project_matches=""
+  project_found=""
+  project_existing=""
+  if [ "$github" = yes ]; then
+    project_found="$(gh repo list ${github_account:+"$github_account"} --limit 100 --no-archived --json nameWithOwner,pushedAt --jq 'sort_by(.pushedAt) | reverse | .[].nameWithOwner' 2>/dev/null || true)"
+    if [ -z "$project_found" ]; then
+      say "Collector found no repo in the GitHub account gh is signed in to."
+    fi
+    project_offer "$project_found"
+    if [ -n "$project_repos" ] && [ -n "$sites_ticked" ]; then
+      project_matches="$(bun "$src/scripts/projects.ts" --repos "$project_repos" --sites "$sites_ticked" 2>/dev/null || true)"
+    fi
+  fi
+  project_existing="$(bun -e '
+const fs = require("node:fs");
+let cfg = {};
+try {
+  cfg = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+} catch (e) {}
+const p = cfg.projects;
+const repos = Array.isArray(p) ? p : p && typeof p === "object" ? Object.keys(p) : [];
+process.stdout.write(repos.filter((r) => typeof r === "string").join("\n"));
+' "$CONFIG_PATH" 2>/dev/null)" || project_existing=""
+  project_offer "$project_existing"
+  for repo in $project_repos; do
+    projects_ticked="$projects_ticked $repo"
+  done
+}
+
+ask_projects() {
+  if [ -n "$project_matches" ]; then
+    say "Collector lists your GitHub repos, newest first, and the site each one serves:"
+  else
+    say "Collector lists your GitHub repos, newest first:"
+  fi
+  show_projects
+  printf '%s' "Enter keeps these, or type the numbers to change and the repos to add (owner/name): "
+  reply=""
+  IFS= read -r reply || die "no answer to: Which repos are products?"
+  if [ -t 0 ]; then :; else printf '\n'; fi
+  toggle_projects "$reply"
+}
+
 github_answers() { gh --version >/dev/null 2>&1; }
 
 github_login() { gh api user --jq .login 2>/dev/null || true; }
@@ -1526,6 +1695,17 @@ show_summary() {
       say "  $sites_item. [x] Monitor your sites: $sites_count sites"
     fi
   fi
+  if [ "$projects_answered" = 1 ]; then
+    projects_count=0
+    for ticked in $projects_ticked; do
+      projects_count=$((projects_count + 1))
+    done
+    if [ "$projects_count" -eq 0 ]; then
+      say "  $projects_item. [ ] Track your products: no"
+    else
+      say "  $projects_item. [x] Track your products: $projects_count repos"
+    fi
+  fi
 }
 
 save_answer() {
@@ -1606,6 +1786,17 @@ if (process.argv[20] === "1") {
   if (next.length) cfg.services = next;
   else delete cfg.services;
 }
+if (process.argv[23] === "1") {
+  const picked = (process.argv[24] || "").split(/\s+/).filter(Boolean);
+  const offered = (process.argv[25] || "").split(/\s+/).filter(Boolean);
+  const before = cfg.projects && typeof cfg.projects === "object" ? cfg.projects : {};
+  const known = Array.isArray(cfg.projects) ? cfg.projects.filter((r) => typeof r === "string") : Object.keys(before);
+  const kept = known.filter((repo) => !offered.includes(repo) && !picked.includes(repo));
+  const entry = (repo) => (before[repo] && typeof before[repo] === "object" ? before[repo] : {});
+  const next = [...new Set([...picked, ...kept])];
+  if (next.length) cfg.projects = Object.fromEntries(next.map((repo) => [repo, entry(repo)]));
+  else delete cfg.projects;
+}
 const youtubeChannel = (process.argv[19] || "").trim();
 if (youtubeChannel) {
   const before = cfg.youtube && typeof cfg.youtube === "object" && !Array.isArray(cfg.youtube) ? cfg.youtube : {};
@@ -1635,7 +1826,7 @@ if (storeUrl) {
   if (cfg.cards === "github" && !cfg.board.label_repos?.length && repos.length) cfg.board.label_repos = repos;
 }
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" "$machines_saved" "$machines_tried" "$ssh_hosts" "$machines_failed" "$ai_answered" "$ai_ticked" "$ai_readable" "$youtube_saved" "$sites_answered" "$sites_ticked" "$site_urls" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" "$machines_saved" "$machines_tried" "$ssh_hosts" "$machines_failed" "$ai_answered" "$ai_ticked" "$ai_readable" "$youtube_saved" "$sites_answered" "$sites_ticked" "$site_urls" "$projects_answered" "$projects_ticked" "$project_repos" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -1804,6 +1995,34 @@ else
   fi
 fi
 
+projects_item=$((sites_item + 1))
+if [ "$github" = yes ]; then
+  if [ -n "$PROJECTS" ]; then
+    projects_answered=1
+    read_projects
+    projects_ticked=""
+    if [ "$PROJECTS" != none ]; then
+      for token in $(printf '%s' "$PROJECTS" | tr ',' ' '); do
+        if ! repo_ok "$token"; then
+          usage >&2
+          die "--projects needs repos as owner/name, separated by commas, or none, and '$token' is not one"
+        fi
+        if ! project_has "$token"; then projects_ticked="$projects_ticked $token"; fi
+      done
+    fi
+  else
+    read_projects
+    if [ -n "$project_repos" ]; then
+      projects_answered=1
+      if [ "$script_on_stdin" = 0 ]; then
+        ask_projects
+      fi
+    fi
+  fi
+elif [ -n "$PROJECTS" ]; then
+  say "Collector is not reading GitHub: it asks which repos are products only when the GitHub answer is yes."
+fi
+
 youtube_saved=""
 if in_words youtube "$paid_ticked"; then
   youtube_saved="$youtube_channel"
@@ -1832,6 +2051,9 @@ else
     if [ "$sites_answered" = 1 ]; then
       menu="$menu, $sites_item to change the sites Collector monitors"
     fi
+    if [ "$projects_answered" = 1 ]; then
+      menu="$menu, $projects_item to change the repos Collector tracks"
+    fi
     printf '%s, or press Enter to start: ' "$menu"
     choice=""
     IFS= read -r choice || die "no answer to: $menu, or press Enter to start"
@@ -1852,6 +2074,7 @@ else
       "$ai_item") ask_ai_usage ;;
       "$services_item") ask_services ;;
       "$sites_item") ask_sites ;;
+      "$projects_item") ask_projects ;;
       *) say "no answer is numbered $choice" ;;
     esac
   done
