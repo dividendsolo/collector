@@ -114,7 +114,7 @@ usage() {
     "  --projects <repos>" \
     "                    answer \"Which repos are products?\" with no prompt: owner/name, separated by commas, or none" \
     "  --vendors <pages> answer \"Which status pages should Collector watch?\" with no prompt: github, anthropic," \
-    "                    nous, minimax, kimi-coding, x, vercel or cloudflare, separated by commas, or none" \
+    "                    minimax, kimi-coding, x, vercel or cloudflare, separated by commas, or none" \
     "  --no-install-bun  fail instead of installing bun when it is missing" \
     "  -h, --help        this text" \
     "" \
@@ -1957,7 +1957,7 @@ if (process.argv[26] === "1") {
   const words = (i) => (process.argv[i] || "").split(/\s+/).filter(Boolean);
   const field = (token, n) => (token.split("|")[n - 1] || "").trim();
   const made = (token) => {
-    const page = { name: field(token, 2), url: field(token, 3) };
+    const page = { name: field(token, 2), url: field(token, 3), attention: true };
     if (field(token, 4)) page.criticality = field(token, 4);
     if (field(token, 5)) page.feed = field(token, 5);
     if (field(token, 6)) page.probe = field(token, 6);
@@ -1970,7 +1970,7 @@ if (process.argv[26] === "1") {
   const kept = before.filter((v) =>
     typeof v.url === "string" ? !offered.includes(v.url) && !picked.some((p) => p.url === v.url) : true,
   );
-  const next = [...picked.map((p) => byUrl.get(p.url) ?? p), ...kept];
+  const next = [...picked.map((p) => ({ ...(byUrl.get(p.url) ?? p), attention: true })), ...kept];
   if (next.length) cfg.vendors = next;
   else delete cfg.vendors;
 }

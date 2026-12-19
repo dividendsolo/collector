@@ -11,14 +11,6 @@ export interface StatusPage {
 export const STATUS_PAGES: StatusPage[] = [
   { slug: "github", kind: "github", name: "GitHub", url: "https://www.githubstatus.com", criticality: "critical" },
   { slug: "anthropic", kind: "ai", name: "Claude", url: "https://status.claude.com", criticality: "high" },
-  {
-    slug: "nous",
-    kind: "ai",
-    name: "Nous",
-    url: "https://inference-api.nousresearch.com/v1/models",
-    criticality: "high",
-    probe: "https://inference-api.nousresearch.com/v1/models",
-  },
   { slug: "minimax", kind: "ai", name: "MiniMax", url: "https://status.minimaxi.com", criticality: "high" },
   { slug: "kimi-coding", kind: "ai", name: "Kimi", url: "https://status.moonshot.cn", criticality: "high" },
   {

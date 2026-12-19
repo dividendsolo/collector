@@ -16,8 +16,10 @@ describe("the status pages the install offers (collector#20)", () => {
       "Vercel",
     ]);
     expect(
-      statusPagesFor({ github: false, ai: ["nous", "kimi-coding"], services: ["cloudflare"] }).map((page) => page.name),
-    ).toEqual(["Nous", "Kimi", "Cloudflare"]);
+      statusPagesFor({ github: false, ai: ["minimax", "kimi-coding"], services: ["cloudflare"] }).map(
+        (page) => page.name,
+      ),
+    ).toEqual(["MiniMax", "Kimi", "Cloudflare"]);
   });
 
   it("offers one page per answer, in the install's own order, and names each slug once", () => {

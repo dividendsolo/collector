@@ -12,6 +12,7 @@ const section = (name: string) => README.split(`## ${name}`)[1].split("\n## ")[0
 
 import { readableProviders } from "@/lib/server/ai";
 import { badConfigValues, machinesOf } from "@/lib/server/config";
+import { warnings } from "@/lib/server/warnings";
 
 const ONE_COMMAND = "curl -fsSL https://raw.githubusercontent.com/dividendsolo/collector/main/install.sh | sh";
 const ours = () => /\.ts\.net|\/Users\/|\/home\/\w+|tail\d{4,}/i;
@@ -1647,16 +1648,10 @@ describe("install.sh asks which status pages to watch (collector#20)", () => {
   ];
   const world = { gh: "signed-in" as const, vendors: true };
   const chosen = [
-    { name: "GitHub", url: "https://www.githubstatus.com", criticality: "critical" },
-    { name: "Claude", url: "https://status.claude.com", criticality: "high" },
-    {
-      name: "Nous",
-      url: "https://inference-api.nousresearch.com/v1/models",
-      criticality: "high",
-      probe: "https://inference-api.nousresearch.com/v1/models",
-    },
-    { name: "Vercel", url: "https://www.vercel-status.com", criticality: "critical" },
-    { name: "Cloudflare", url: "https://www.cloudflarestatus.com", criticality: "critical" },
+    { name: "GitHub", url: "https://www.githubstatus.com", attention: true, criticality: "critical" },
+    { name: "Claude", url: "https://status.claude.com", attention: true, criticality: "high" },
+    { name: "Vercel", url: "https://www.vercel-status.com", attention: true, criticality: "critical" },
+    { name: "Cloudflare", url: "https://www.cloudflarestatus.com", attention: true, criticality: "critical" },
   ];
 
   it("ticks the status page of every service already chosen, and saves them", () => {
@@ -1667,31 +1662,53 @@ describe("install.sh asks which status pages to watch (collector#20)", () => {
     );
     expect(w.stdout).toContain("  1. [x] GitHub (https://www.githubstatus.com)");
     expect(w.stdout).toContain("  2. [x] Claude (https://status.claude.com)");
-    expect(w.stdout).toContain("  3. [x] Nous (https://inference-api.nousresearch.com/v1/models)");
-    expect(w.stdout).toContain("  4. [x] Vercel (https://www.vercel-status.com)");
-    expect(w.stdout).toContain("  5. [x] Cloudflare (https://www.cloudflarestatus.com)");
-    expect(w.stdout).toContain("Watch your services' status pages: 5 pages");
+    expect(w.stdout).toContain("  3. [x] Vercel (https://www.vercel-status.com)");
+    expect(w.stdout).toContain("  4. [x] Cloudflare (https://www.cloudflarestatus.com)");
+    expect(w.stdout).toContain("Watch your services' status pages: 4 pages");
     expect(w.cfg().vendors).toEqual(chosen);
     expect(badConfigValues(w.cfg())).toEqual([]);
+  });
+
+  it("warns on an incident at every page it ticks", () => {
+    const w = frameWorld(answers, "\n", undefined, world);
+    const cfg = w.cfg();
+    const rows = (cfg.vendors || []).map((page: { name: string; url: string }) => ({
+      name: page.name,
+      url: page.url,
+      state: "major",
+      incidents: [{ name: "API errors", impact: "major", url: page.url }],
+    }));
+    const found = warnings({
+      machines: [],
+      github: {},
+      cfg,
+      services: [],
+      domains: [],
+      ticketsError: null,
+      vendors: rows,
+      x: null,
+      ai: [],
+    } as never);
+    expect(found.map((row) => row.text).filter((text) => text.includes(" incident: "))).toEqual([
+      "GitHub incident: API errors (major)",
+      "Claude incident: API errors (major)",
+      "Vercel incident: API errors (major)",
+      "Cloudflare incident: API errors (major)",
+    ]);
   });
 
   it("unticks a page by its number, and the summary counts the rest", () => {
     const w = frameWorld(answers, "4\n", undefined, world);
     expect(w.code).toBe(0);
-    expect(w.cfg().vendors.map((page: { name: string }) => page.name)).toEqual([
-      "GitHub",
-      "Claude",
-      "Nous",
-      "Cloudflare",
-    ]);
-    expect(w.stdout).toContain("Watch your services' status pages: 4 pages");
+    expect(w.cfg().vendors.map((page: { name: string }) => page.name)).toEqual(["GitHub", "Claude", "Vercel"]);
+    expect(w.stdout).toContain("Watch your services' status pages: GitHub, Claude and Vercel");
   });
 
   it("answers with no prompt from --vendors, and writes only the pages it names", () => {
     const w = frameWorld([...answers, "--vendors", "github,cloudflare"], "", undefined, { gh: "signed-in" as const });
     expect(w.code).toBe(0);
     expect(w.stdout).not.toContain("Collector reads each service's public status page");
-    expect(w.cfg().vendors).toEqual([chosen[0], chosen[4]]);
+    expect(w.cfg().vendors).toEqual([chosen[0], chosen[3]]);
   });
 
   it("with --vendors none: watches no status page, and the summary says no", () => {
@@ -1711,8 +1728,8 @@ describe("install.sh asks which status pages to watch (collector#20)", () => {
     const existing = `${JSON.stringify({ vendors: [stripe] })}\n`;
     const w = frameWorld(answers, "\n", existing, world);
     expect(w.code).toBe(0);
-    expect(w.stdout).toContain("  6. [x] Stripe (https://www.stripe-status.com)");
-    expect(w.cfg().vendors).toEqual([...chosen, stripe]);
+    expect(w.stdout).toContain("  5. [x] Stripe (https://www.stripe-status.com)");
+    expect(w.cfg().vendors).toEqual([...chosen, { ...stripe, attention: true }]);
     expect(badConfigValues(w.cfg())).toEqual([]);
   });
 
