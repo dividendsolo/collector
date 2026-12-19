@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { type FullRoast, fullRoastHref, roastDayText } from "@/lib/full-roast";
 import { roastBand } from "@/lib/roast";
 import { useApi, useLive } from "./data";
-import { SetUp } from "./setup";
+import { SetUpNote } from "./setup";
 import { PanelHead, SkelItems } from "./ui";
 
 export interface Svc {
@@ -180,7 +180,7 @@ export function ServiceRows({ list }: { list: Svc[] }) {
     return (
       <li className="plain">
         <div className="sub">
-          No services in config.json yet. <SetUp id="sites" what="the sites to watch" />
+          <SetUpNote text="No services in config.json yet." id="sites" what="the sites to watch" />
         </div>
       </li>
     );

@@ -3,7 +3,8 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { SetUp } from "@/components/setup";
+import { ServiceHealthPanel } from "@/components/services";
+import { SetUp, SetUpNote } from "@/components/setup";
 import { settingsView } from "@/lib/server/settings";
 import { answerAsked, setupHref } from "@/lib/setup";
 
@@ -38,9 +39,25 @@ describe("a panel's setup link", () => {
       .filter((name) => name.endsWith(".tsx"))
       .flatMap((name) => {
         const text = fs.readFileSync(path.join(components, name), "utf8");
-        return [...text.matchAll(/<SetUp id="([\w-]+)"/g)].map((match) => [name, match[1]] as const);
+        return [...text.matchAll(/<SetUp(?:Note)? id="([\w-]+)"/g)].map((match) => [name, match[1]] as const);
       });
     expect(links.length).toBeGreaterThan(0);
     for (const [name, id] of links) expect(asked, `${name} points at ${id}`).toContain(id);
+  });
+});
+
+describe("an empty panel's setup line", () => {
+  it("keeps the sentence in its own element, with the button after it", () => {
+    const html = renderToStaticMarkup(
+      createElement(SetUpNote, { text: "No foreman on any machine.", id: "crew", what: "the crew" }),
+    );
+    expect(html).toContain(
+      '<span>No foreman on any machine.</span> <a class="btn set-up" href="#/settings?answer=crew">Set up the crew</a>',
+    );
+  });
+
+  it("leaves the empty Services panel's sentence whole for the reader", () => {
+    const html = renderToStaticMarkup(createElement(ServiceHealthPanel, { svc: [] }));
+    expect(html).toContain(">No services in config.json yet.<");
   });
 });

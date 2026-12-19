@@ -7,7 +7,7 @@ import { CardRef } from "./card-link";
 import { jobHref, useZones } from "./cron";
 import { useApi, useLive } from "./data";
 import { ModelCell, RunningNow, useRunning } from "./running";
-import { SetUp } from "./setup";
+import { SetUpNote } from "./setup";
 import { Dash, PanelHead, SkelRows } from "./ui";
 
 export interface Agent {
@@ -126,7 +126,7 @@ export function AgentsPage() {
               ) : (
                 <tr>
                   <td colSpan={7} className="sub">
-                    No Hermes profiles found. <SetUp id="hermes" what="the Hermes jobs and profiles" />
+                    <SetUpNote text="No Hermes profiles found." id="hermes" what="the Hermes jobs and profiles" />
                   </td>
                 </tr>
               )}

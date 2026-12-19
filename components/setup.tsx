@@ -11,6 +11,14 @@ export function SetUp({ id, what }: { id: string; what: string }) {
   );
 }
 
+export function SetUpNote({ text, id, what }: { text: string; id: string; what: string }) {
+  return (
+    <>
+      <span>{text}</span> <SetUp id={id} what={what} />
+    </>
+  );
+}
+
 const hashNow = () => window.location.hash;
 
 const watch = (report: () => void) => {
