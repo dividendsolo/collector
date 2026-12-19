@@ -1929,6 +1929,38 @@ describe("install.sh asks about the money each product takes in (collector#21)",
     expect(w.stdout).toContain("Press Enter to keep Polar");
   });
 
+  it("with a no to the question: takes out the billing an earlier install saved, and the summary says no", () => {
+    const existing = `${JSON.stringify({
+      projects: { "octo-user/example": {}, "octo-user/library": {} },
+      billing: { "octo-user/example": [{ provider: "stripe", key: "EXAMPLE_STRIPE_KEY" }] },
+    })}\n`;
+    const w = frameWorld(answers, "n\n", existing, world);
+    expect(w.code).toBe(0);
+    expect(w.cfg().billing).toBeUndefined();
+    expect(w.stdout).toContain("[ ] Read your products' money: no");
+    expect(w.stdout).not.toContain("[x] Read your products' money");
+  });
+
+  it("keeps every account of a product with two on Enter, and the summary names both providers", () => {
+    const twoAccounts = [
+      { provider: "stripe", key: "EXAMPLE_STRIPE_KEY" },
+      { provider: "polar", key: "EXAMPLE_POLAR_TOKEN" },
+    ];
+    const existing = `${JSON.stringify({
+      projects: { "octo-user/example": {}, "octo-user/library": {} },
+      billing: { "octo-user/example": twoAccounts },
+    })}\n`;
+    const w = frameWorld(answers, "\n\n\n", existing, {
+      ...world,
+      env: "EXAMPLE_STRIPE_KEY=rk_live_example\nEXAMPLE_POLAR_TOKEN=polar_live_token\n",
+    });
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("Press Enter to keep Stripe and Polar");
+    expect(w.stdout).not.toContain("Paste ");
+    expect(w.cfg().billing).toEqual({ "octo-user/example": twoAccounts });
+    expect(w.stdout).toContain("Read your products' money: octo-user/example (Stripe and Polar)");
+  });
+
   it("refuses a --payments value with no provider, with the help, and changes nothing", () => {
     const w = frameWorld([...answers, "--payments", "octo-user/example"], "", undefined, { gh: "signed-in" as const });
     expect(w.code).not.toBe(0);

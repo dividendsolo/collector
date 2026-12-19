@@ -1750,17 +1750,39 @@ payment_provider_name() {
 }
 
 payment_of() {
+  payment_found=""
   for payment_token in $payments_ticked; do
     if [ "$(field_of "$payment_token" 1)" = "$1" ]; then
-      field_of "$payment_token" 2
-      return 0
+      payment_found="$payment_found $(field_of "$payment_token" 2)"
     fi
   done
+  printf '%s' "${payment_found# }"
+}
+
+payment_providers_said() {
+  payment_said=""
+  for payment_one in $(payment_of "$1"); do
+    if [ -z "$payment_said" ]; then
+      payment_said="$(payment_provider_name "$payment_one")"
+    else
+      payment_said="$payment_said and $(payment_provider_name "$payment_one")"
+    fi
+  done
+  printf '%s' "$payment_said"
+}
+
+payment_repos() {
+  payment_repos_seen=""
+  for payment_token in $payments_ticked; do
+    payment_repo="$(field_of "$payment_token" 1)"
+    in_words "$payment_repo" "$payment_repos_seen" || payment_repos_seen="$payment_repos_seen $payment_repo"
+  done
+  printf '%s' "$payment_repos_seen"
 }
 
 payment_var_of() {
   for payment_token in $payments_ticked; do
-    if [ "$(field_of "$payment_token" 1)" = "$1" ]; then
+    if [ "$(field_of "$payment_token" 1)" = "$1" ] && [ "$(field_of "$payment_token" 2)" = "$2" ]; then
       field_of "$payment_token" 3
       return 0
     fi
@@ -1818,7 +1840,11 @@ try {
 } catch (e) {}
 ' "$CONFIG_PATH" 2>/dev/null)" || payment_existing=""
   for payment_token in $payment_existing; do
-    payment_tick "$(field_of "$payment_token" 1)" "$(field_of "$payment_token" 2)" "$(field_of "$payment_token" 3)"
+    payment_repo="$(field_of "$payment_token" 1)"
+    payment_pick="$(field_of "$payment_token" 2)"
+    payment_var="$(field_of "$payment_token" 3)"
+    [ -n "$payment_var" ] || payment_var="$(payment_env "$payment_repo" "$payment_pick")"
+    payments_ticked="$payments_ticked $payment_repo|$payment_pick|$payment_var"
   done
 }
 
@@ -1830,7 +1856,7 @@ report_payment_gaps() {
 }
 
 ask_payment_key() {
-  payment_var="$(payment_var_of "$1")"
+  payment_var="$(payment_var_of "$1" "$2")"
   env_has "$payment_var" && return 0
   while :; do
     printf 'Paste %s for %s (it goes in %s as %s), or press Enter to skip it: ' "$(payment_says "$2")" "$1" "$ENV_PATH" "$payment_var"
@@ -1854,7 +1880,7 @@ ask_payment_provider() {
   payment_current="$(payment_of "$payment_product")"
   while :; do
     if [ -n "$payment_current" ]; then
-      printf 'Which provider does %s take payments with (stripe, polar, or none)? Press Enter to keep %s: ' "$payment_product" "$(payment_provider_name "$payment_current")"
+      printf 'Which provider does %s take payments with (stripe, polar, or none)? Press Enter to keep %s: ' "$payment_product" "$(payment_providers_said "$payment_product")"
     else
       printf 'Which provider does %s take payments with (stripe, polar, or none)? ' "$payment_product"
     fi
@@ -1876,16 +1902,23 @@ ask_payment_provider() {
     payment_drop "$payment_product"
     return 0
   fi
-  payment_var=""
-  if [ "$payment_current" = "$payment_pick" ]; then payment_var="$(payment_var_of "$payment_product")"; fi
-  payment_tick "$payment_product" "$payment_pick" "$payment_var"
-  ask_payment_key "$payment_product" "$payment_pick"
+  if [ "$payment_current" != "$payment_pick" ]; then
+    payment_tick "$payment_product" "$payment_pick" "$(payment_var_of "$payment_product" "$payment_pick")"
+  fi
+  for payment_pick in $(payment_of "$payment_product"); do
+    ask_payment_key "$payment_product" "$payment_pick"
+  done
 }
 
 ask_payments() {
   say "Collector reads each product's monthly recurring revenue, subscribers and total revenue from its payment provider, and shows them on the Projects page."
   ask_yes_no "Do any of your products take payments?" payments
-  [ "$payments" = yes ] || return 0
+  if [ "$payments" != yes ]; then
+    for payment_product in $payment_products; do
+      payment_drop "$payment_product"
+    done
+    return 0
+  fi
   for payment_product in $payment_products; do
     ask_payment_provider "$payment_product"
   done
@@ -2085,7 +2118,7 @@ show_summary() {
   fi
   if [ "$payments_answered" = 1 ]; then
     payments_count=0
-    for payment_token in $payments_ticked; do
+    for payment_repo in $(payment_repos); do
       payments_count=$((payments_count + 1))
     done
     if [ "$payments_count" -eq 0 ]; then
@@ -2093,9 +2126,9 @@ show_summary() {
     elif [ "$payments_count" -le 3 ]; then
       payments_said=""
       payments_seen=0
-      for payment_token in $payments_ticked; do
+      for payment_repo in $(payment_repos); do
         payments_seen=$((payments_seen + 1))
-        payment_one="$(field_of "$payment_token" 1) ($(payment_provider_name "$(field_of "$payment_token" 2)"))"
+        payment_one="$payment_repo ($(payment_providers_said "$payment_repo"))"
         if [ "$payments_seen" -eq 1 ]; then
           payments_said="$payment_one"
         elif [ "$payments_seen" -eq "$payments_count" ]; then
@@ -2227,10 +2260,12 @@ if (process.argv[29] === "1") {
   const offered = words(31);
   const before = cfg.billing && typeof cfg.billing === "object" && !Array.isArray(cfg.billing) ? cfg.billing : {};
   const next = Object.fromEntries(Object.entries(before).filter(([repo]) => !offered.includes(repo)));
+  const picked = {};
   for (const token of words(30)) {
     const repo = field(token, 1);
-    if (repo) next[repo] = [{ provider: field(token, 2), key: field(token, 3) }];
+    if (repo) picked[repo] = [...(picked[repo] ?? []), { provider: field(token, 2), key: field(token, 3) }];
   }
+  Object.assign(next, picked);
   if (Object.keys(next).length) cfg.billing = next;
   else delete cfg.billing;
 }
