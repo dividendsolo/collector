@@ -39,6 +39,7 @@ import "./panels/store-card.css";
 import "./panels/theme.css";
 import "./panels/toasts.css";
 import "./panels/ui.css";
+import "./panels/update-bar.css";
 import "./panels/waiting.css";
 import "./panels/week.css";
 import "./panels/what-changed.css";

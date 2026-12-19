@@ -176,7 +176,8 @@ checkout: a folder inside one is refused at startup, because two servers there w
 which briefs you archived. The page reads machines and jobs every 15 seconds and the other panels once a minute. The board comes faster:
 the server reads it every 10 seconds and pushes each change to the page (server-sent events), so a lane change shows
 within about 10 seconds. No page waits on a slow reader: each panel shows skeleton rows, then fills. After a rebuild
-and a restart, an open page reloads itself.
+and a restart, an open page reloads itself. When the build the page serves is behind `origin/main`, the dashboard says
+so in a bar above the panels, and the bar's Update button builds and restarts now.
 
 To start it at login on macOS, and to fill in the plists the way a stranger's machine needs them, see
 [Set it up on a Mac](#set-it-up-on-a-mac). Once a checkout is the one being served, leave it alone: `install.sh`
@@ -225,6 +226,15 @@ and, when it is, pulls it and builds into `.next-rebuild` beside the served `.ne
 the server restarts on it, so open pages reload onto the new build with no click: at most once per new commit, and
 never twice within five minutes. A failed build is logged (`[rebuild] build failed`), the served `.next` is left as it
 was, and nothing restarts. `bun scripts/rebuild-if-stale.ts --check` is the read-only form of that check.
+
+The dashboard runs the same check against `origin/main` and, while a newer commit is waiting, a bar above the panels
+says which build the page is serving. Update runs that job on the spot: `--now` skips the five-minute wait, and
+`--status <file>` writes each phase to a file the page reads, so a failed build is reported in the bar and the page
+keeps serving the build it had. The page's server reads `origin/main` without holding up any other request: one fetch
+at a time, given up after 15 seconds, and the answer is kept for ten minutes.
+
+`install.sh` does not install that job, so a Collector installed the usual way never updates by itself: the bar is how
+it learns a new version is out, and Update is how it moves. `--rebuild` is for the machine that wants the job anyway.
 
 The login job is the third one: every five minutes it copies the `Claude Code-credentials` item from the macOS
 Keychain to `claude-login.json` beside `config.json` (mode 600, gitignored), which is the file the AI usage row reads

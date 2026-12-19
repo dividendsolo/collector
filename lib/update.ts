@@ -1,7 +1,8 @@
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { readStamp, SERVED, STAGING } from "./rebuild";
-import { ROOT } from "./server/paths";
+import { lastLine, readStamp, runGitAsync, SERVED, STAGING, short } from "./rebuild";
+import { ROOT, STATE_DIR } from "./server/paths";
 import { once } from "./server/store";
 
 export const BUILD_FILE = "BUILD_ID";
@@ -49,3 +50,153 @@ export function pendingCommit(dir = ROOT): string | null {
 
 export const restartCommand = (label = process.env.COLLECTOR_LABEL || "com.example.collector") =>
   `launchctl kickstart -k gui/${process.getuid ? process.getuid() : ""}/${label}`;
+
+export const NOTICE_TTL_MS = 10 * 60_000;
+
+export const RUN_STALE_MS = 30 * 60_000;
+
+export interface Notice {
+  available: boolean;
+  served: string | null;
+  latest: string | null;
+  why: string;
+}
+
+export const FETCH_TIMEOUT_MS = 15_000;
+
+interface Remote {
+  at: number;
+  latest: string | null;
+  why: string;
+  reading: Promise<void> | null;
+}
+
+const remote = (dir: string): Remote =>
+  once(`update-remote:${dir}`, () => ({ at: 0, latest: null, why: "", reading: null }) as Remote);
+
+async function readRemote(dir: string, cache: Remote, timeoutMs: number): Promise<void> {
+  const fetched = await runGitAsync(dir, ["fetch", "--quiet", "origin", "main"], timeoutMs);
+  const main = await runGitAsync(dir, ["rev-parse", "origin/main"], timeoutMs);
+  cache.at = Date.now();
+  if (main.ok && main.out) cache.latest = main.out;
+  cache.why = !fetched.ok
+    ? `could not read ${short(cache.latest ?? "")} or newer from origin (${lastLine(fetched.err)})`
+    : main.ok && main.out
+      ? ""
+      : `${dir} has no origin/main to compare a build with`;
+}
+
+async function latestOnMain(dir: string, fresh: boolean, timeoutMs: number): Promise<Remote> {
+  const cache = remote(dir);
+  if (!fresh && cache.at > 0 && Date.now() - cache.at < NOTICE_TTL_MS) return cache;
+  cache.reading ??= readRemote(dir, cache, timeoutMs).finally(() => {
+    cache.reading = null;
+  });
+  await cache.reading;
+  return cache;
+}
+
+export interface NoticeOptions {
+  fresh?: boolean;
+  timeoutMs?: number;
+}
+
+export async function updateNotice(
+  dir = ROOT,
+  { fresh = false, timeoutMs = FETCH_TIMEOUT_MS }: NoticeOptions = {},
+): Promise<Notice> {
+  const served = servedSide(dir).commit;
+  const { latest, why } = await latestOnMain(dir, fresh, timeoutMs);
+  if (!served) return { available: false, served: null, latest, why: "the build in service records no commit" };
+  if (!latest) return { available: false, served, latest: null, why };
+  if (latest === served)
+    return { available: false, served, latest, why: `the build in service is ${short(served)}, the newest version` };
+  if (!(await runGitAsync(dir, ["merge-base", "--is-ancestor", served, latest], timeoutMs)).ok)
+    return {
+      available: false,
+      served,
+      latest,
+      why: `${short(latest)} is not a newer version of the build in service (${short(served)})`,
+    };
+  return {
+    available: true,
+    served,
+    latest,
+    why: `${short(latest)} is newer than the build in service (${short(served)})`,
+  };
+}
+
+export type RunPhase = "updating" | "failed" | "restarted" | "current";
+
+export interface UpdateRun {
+  phase: RunPhase;
+  why: string;
+  at: string;
+}
+
+export const updateRunPath = (state = STATE_DIR) => path.join(state, "update.json");
+
+export function readUpdateRun(state = STATE_DIR): UpdateRun | null {
+  let parsed: Partial<UpdateRun>;
+  try {
+    parsed = JSON.parse(fs.readFileSync(updateRunPath(state), "utf8")) as Partial<UpdateRun>;
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed.phase !== "string" || typeof parsed.at !== "string") return null;
+  return { phase: parsed.phase as RunPhase, why: typeof parsed.why === "string" ? parsed.why : "", at: parsed.at };
+}
+
+export function updateRunning(run: UpdateRun | null, now = Date.now()): boolean {
+  if (run?.phase !== "updating") return false;
+  const at = Date.parse(run.at);
+  return !Number.isNaN(at) && now - at < RUN_STALE_MS;
+}
+
+export function writeUpdateRun(file: string, phase: RunPhase, why: string, at = new Date()): UpdateRun {
+  const run: UpdateRun = { phase, why, at: at.toISOString() };
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(tmp, `${JSON.stringify(run)}\n`);
+  fs.renameSync(tmp, file);
+  return run;
+}
+
+const bunBinary = () => (path.basename(process.execPath).includes("bun") ? process.execPath : "bun");
+
+export interface StartOptions {
+  dir?: string;
+  state?: string;
+  restart?: string;
+}
+
+export async function startUpdate({ dir = ROOT, state = STATE_DIR, restart }: StartOptions = {}): Promise<{
+  ok: boolean;
+  why: string;
+}> {
+  const notice = await updateNotice(dir, { fresh: true });
+  if (!notice.available) return { ok: false, why: notice.why };
+  if (updateRunning(readUpdateRun(state))) return { ok: false, why: "an update is already running" };
+  const file = updateRunPath(state);
+  writeUpdateRun(file, "updating", "an update started");
+  const args = [path.join(ROOT, "scripts", "rebuild-if-stale.ts"), "--dir", dir, "--now", "--status", file];
+  if (restart) args.push("--restart", restart);
+  try {
+    spawn(bunBinary(), args, { cwd: dir, detached: true, stdio: "ignore" }).unref();
+  } catch (e) {
+    const why = `could not start the update (${(e as Error).message})`;
+    writeUpdateRun(file, "failed", why);
+    return { ok: false, why };
+  }
+  return { ok: true, why: notice.why };
+}
+
+export interface UpdateView extends Notice {
+  run: UpdateRun | null;
+  running: boolean;
+}
+
+export async function updateView(dir = ROOT, state = STATE_DIR, options: NoticeOptions = {}): Promise<UpdateView> {
+  const run = readUpdateRun(state);
+  return { ...(await updateNotice(dir, options)), run, running: updateRunning(run) };
+}

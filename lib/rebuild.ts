@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { backoffDelay } from "./server/retry";
@@ -19,6 +19,39 @@ export function runGit(dir: string, ...args: string[]): GitResult {
   });
   const err = (r.stderr || "").trim() || (r.error ? r.error.message : "");
   return { ok: r.status === 0, out: (r.stdout || "").trim(), err };
+}
+
+export function runGitAsync(dir: string, args: string[], timeoutMs = GIT_TIMEOUT_MS): Promise<GitResult> {
+  return new Promise((resolve) => {
+    let out = "";
+    let err = "";
+    let settled = false;
+    const child = spawn("git", ["-C", dir, ...args], {
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    });
+    const finish = (r: GitResult) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(r);
+    };
+    const timer = setTimeout(() => {
+      try {
+        if (child.pid) process.kill(-child.pid, "SIGKILL");
+      } catch {}
+      finish({ ok: false, out: "", err: `git ${args[0]} gave no answer in ${Math.round(timeoutMs / 1000)} s` });
+    }, timeoutMs);
+    child.stdout.setEncoding("utf8").on("data", (d: string) => {
+      out += d;
+    });
+    child.stderr.setEncoding("utf8").on("data", (d: string) => {
+      err += d;
+    });
+    child.on("error", (e) => finish({ ok: false, out: "", err: e.message }));
+    child.on("close", (code) => finish({ ok: code === 0, out: out.trim(), err: err.trim() }));
+  });
 }
 
 export function sleepSync(ms: number): void {
