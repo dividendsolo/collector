@@ -63,7 +63,18 @@ are named in the summary and left out. A machine already in the config that the 
 type stays as it is, with its name; a listed host you did not pick is removed. Item 8 on the summary asks again and
 replaces the answer. `--machines dev,vps` answers it with no prompt, and `--machines none` adds no host. A `curl | sh`
 install watches this machine alone unless `--machines` names a
-host, so a headless install never opens a connection nobody asked for. Another
+host, so a headless install never opens a connection nobody asked for.
+
+Then it asks whether to show your AI providers' usage: "Show usage from your AI providers?" over one numbered line
+per provider Collector can read today, Claude subscription, Nous, MiniMax, Kimi and Grok, each line saying what
+Collector reads and where. A provider whose login or key Collector found on this Mac is ticked already, and a typed
+number takes a tick off or puts it back. Claude's line names the Claude Code login in the macOS Keychain. Only the
+ticked providers reach the AI usage panel, where each one shows its usage and warns you before a limit; a provider
+Collector has no reader for never appears in the question, and one you listed by hand that Collector cannot read
+stays in the config. `--ai-usage anthropic,minimax` answers it with no prompt, `--ai-usage none` shows none, and
+item 9 on the summary asks again and replaces the answer. A `curl | sh` install ticks the providers it found.
+
+Another
 folder or port: `COLLECTOR_DIR` and
 `COLLECTOR_PORT`, or `install.sh --help`. When it installs Bun, Bun goes into `~/.bun`, and `install.sh` runs it from
 there for the whole install. Bun's own installer adds it to your `PATH` only where your shell already has a startup

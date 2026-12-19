@@ -10,6 +10,7 @@ const INSTALL = read("install.sh");
 const README = read("README.md");
 const section = (name: string) => README.split(`## ${name}`)[1].split("\n## ")[0];
 
+import { readableProviders } from "@/lib/server/ai";
 import { badConfigValues, machinesOf } from "@/lib/server/config";
 
 const ONE_COMMAND = "curl -fsSL https://raw.githubusercontent.com/dividendsolo/collector/main/install.sh | sh";
@@ -142,6 +143,7 @@ function frameWorld(
     foreman?: boolean | string;
     scheduled?: { cron: number; launchd: number };
     ssh?: { config: string; answers: string[] };
+    ai?: { found?: string[] };
     hang?: string;
   } = { kiri: true, brew: true },
 ) {
@@ -284,8 +286,29 @@ exit 1
 `,
   );
   if (tools.hang) script(tools.hang, "printf 'waiting for an answer\\n' >&2\nexec /bin/sleep 30\n");
+  const aiFound = new Set(tools.ai?.found ?? []);
+  if (tools.ai) {
+    fs.mkdirSync(hermesHome, { recursive: true });
+    const keys: string[] = [];
+    if (aiFound.has("minimax")) keys.push("MINIMAX_API_KEY=test-minimax-key");
+    if (aiFound.has("kimi-coding")) keys.push("KIMI_API_KEY=test-kimi-key");
+    if (keys.length) fs.writeFileSync(path.join(hermesHome, ".env"), `${keys.join("\n")}\n`);
+    const providers: Record<string, unknown> = {};
+    if (aiFound.has("nous")) providers.nous = { tokens: { access_token: "test-nous-token" } };
+    if (aiFound.has("xai-oauth")) providers["xai-oauth"] = { tokens: { access_token: "test-xai-token" } };
+    if (Object.keys(providers).length)
+      fs.writeFileSync(path.join(hermesHome, "auth.json"), `${JSON.stringify({ providers })}\n`);
+  }
+  script("security", aiFound.has("anthropic") ? "exit 0\n" : "exit 1\n");
+  const answersAi = tools.ai || args.some((a) => a.startsWith("--ai-usage"));
   const asksMachines = args.length === 0 || tools.ssh || args.some((a) => a.startsWith("--machines"));
-  const command = ["/bin/sh", path.join(ROOT, "install.sh"), ...args, ...(asksMachines ? [] : ["--machines", "none"])];
+  const command = [
+    "/bin/sh",
+    path.join(ROOT, "install.sh"),
+    ...args,
+    ...(answersAi ? [] : ["--ai-usage", "none"]),
+    ...(asksMachines ? [] : ["--machines", "none"]),
+  ];
   const [program, ...argv] = tools.tty ? ["python3", "-c", IN_A_TERMINAL, ...command] : command;
   const r = spawnSync(program, argv, {
     cwd: ROOT,
@@ -1188,5 +1211,88 @@ describe("install.sh asks about the other machines to watch (collector#15)", () 
     expect(w.out).toContain("--machines needs");
     expect(w.cfg()).toBeNull();
     expect(w.ssh).toBe("");
+  });
+});
+
+describe("install.sh asks about the AI providers it can read (collector#16)", () => {
+  const answers = ["--container", "no", "--start-at-login", "no", "--github", "no", "--cards", "local"];
+  const claudeAndMinimax = { ai: { found: ["anthropic", "minimax"] } };
+  const everyProvider = { ai: { found: ["anthropic", "nous", "minimax", "kimi-coding", "xai-oauth"] } };
+
+  it("lists every provider Collector can read, ticks the ones it found, and saves the ticked ones", () => {
+    const w = frameWorld(answers, "\n", undefined, claudeAndMinimax);
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain(
+      "Show usage from your AI providers? Collector reads these, and warns you before a limit:",
+    );
+    expect(w.stdout).toContain(
+      "  1. [x] Claude subscription: Collector reads the Claude Code login in the macOS Keychain",
+    );
+    expect(w.stdout).toContain(
+      "  2. [ ] Nous: Collector reads the Nous portal credits with the Hermes login in ~/.hermes",
+    );
+    expect(w.stdout).toContain(
+      "  3. [x] MiniMax: Collector reads the MiniMax coding plan with MINIMAX_API_KEY in ~/.hermes/.env",
+    );
+    expect(w.stdout).toContain("  4. [ ] Kimi: Collector reads the Kimi coding plan with KIMI_API_KEY");
+    expect(w.stdout).toContain("  5. [ ] Grok: Collector reads the Grok login in ~/.hermes/auth.json");
+    expect(w.stdout).toContain("Type the numbers to change, or press Enter for the ticked ones:");
+    expect(w.cfg().aiProviders).toEqual(["anthropic", "minimax"]);
+    expect(w.stdout).toContain("9. [x] Show usage from your AI providers: Claude subscription, MiniMax");
+  });
+
+  it("answers with no prompt from --ai-usage, and saves the providers it names", () => {
+    const w = frameWorld([...answers, "--ai-usage", "nous,kimi-coding"], "", undefined, claudeAndMinimax);
+    expect(w.code).toBe(0);
+    expect(w.stdout).not.toContain("Show usage from your AI providers?");
+    expect(w.cfg().aiProviders).toEqual(["nous", "kimi-coding"]);
+  });
+
+  it("with --ai-usage none: shows none, and the summary says no", () => {
+    const w = frameWorld([...answers, "--ai-usage", "none"], "", undefined, everyProvider);
+    expect(w.code).toBe(0);
+    expect(w.cfg().aiProviders).toBeUndefined();
+    expect(w.stdout).toContain("[ ] Show usage from your AI providers: no");
+  });
+
+  it("a typed number toggles a provider off, and the summary follows", () => {
+    const w = frameWorld(answers, "1\n", undefined, claudeAndMinimax);
+    expect(w.code).toBe(0);
+    expect(w.cfg().aiProviders).toEqual(["minimax"]);
+    expect(w.stdout).toContain("9. [x] Show usage from your AI providers: MiniMax");
+  });
+
+  it("keeps a provider Collector cannot read, and replaces the ones it offers", () => {
+    const existing = `${JSON.stringify({ aiProviders: ["openai", "minimax"] })}\n`;
+    const w = frameWorld(answers, "\n", existing, everyProvider);
+    expect(w.code).toBe(0);
+    expect(w.cfg().aiProviders).toEqual(["minimax", "openai"]);
+  });
+
+  it("offers exactly the providers Collector has a reader for", () => {
+    const w = frameWorld(answers, "\n", undefined, everyProvider);
+    expect(w.code).toBe(0);
+    expect([...(w.cfg().aiProviders ?? [])].sort()).toEqual([...readableProviders()].sort());
+  });
+
+  it("saves a config Collector keeps", () => {
+    const w = frameWorld(answers, "\n", undefined, everyProvider);
+    expect(badConfigValues(w.cfg())).toEqual([]);
+  });
+
+  it("refuses a provider Collector cannot read, with the help, and changes nothing", () => {
+    const w = frameWorld([...answers, "--ai-usage", "openai"], "", undefined, everyProvider);
+    expect(w.code).not.toBe(0);
+    expect(w.out).toContain("Options:");
+    expect(w.out).toContain("--ai-usage names a provider Collector cannot read: openai");
+    expect(w.cfg()).toBeNull();
+  });
+
+  it("on a machine with no provider at all: asks, ticks none, and saves no key", () => {
+    const w = frameWorld(answers, "\n", undefined, { ai: { found: [] } });
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("  1. [ ] Claude subscription:");
+    expect(w.cfg().aiProviders).toBeUndefined();
+    expect(w.stdout).toContain("[ ] Show usage from your AI providers: no");
   });
 });
