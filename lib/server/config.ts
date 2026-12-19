@@ -156,6 +156,7 @@ export interface Config {
   fix_skills?: FixSkills;
   container?: "yes" | "no";
   start_at_login?: "yes" | "no";
+  github?: "yes" | "no";
   [key: string]: unknown;
 }
 
@@ -200,6 +201,7 @@ export const CONFIG_KEYS = [
   "fix_skills",
   "container",
   "start_at_login",
+  "github",
 ] as const;
 
 const KNOWN_KEYS = new Set<string>(CONFIG_KEYS);
@@ -311,6 +313,8 @@ export function badConfigValues(cfg: unknown): string[] {
     out.push(`container ${JSON.stringify(c.container)} is not yes or no`);
   if (c.start_at_login != null && c.start_at_login !== "yes" && c.start_at_login !== "no")
     out.push(`start_at_login ${JSON.stringify(c.start_at_login)} is not yes or no`);
+  if (c.github != null && c.github !== "yes" && c.github !== "no")
+    out.push(`github ${JSON.stringify(c.github)} is not yes or no`);
   if (c.card_start != null && !cardStartOf(c.card_start)) {
     const start = object(c.card_start);
     if (!start) out.push(`card_start ${JSON.stringify(c.card_start)} is not an object with action, profile and yolo`);

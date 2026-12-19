@@ -57,6 +57,15 @@ describe("container", () => {
   });
 });
 
+describe("github", () => {
+  it("takes yes or no, and refuses anything else", () => {
+    expect(badConfigValues({ github: "yes" })).toEqual([]);
+    expect(badConfigValues({ github: "no" })).toEqual([]);
+    expect(badConfigValues({ github: true })).toEqual(["github true is not yes or no"]);
+    expect(badConfigValues({ github: "maybe" })).toEqual(['github "maybe" is not yes or no']);
+  });
+});
+
 describe("Needs attention", () => {
   it("names a config.json key Collector does not read, so a typo is not silent", () => {
     const w = warnings({

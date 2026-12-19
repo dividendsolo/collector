@@ -9,6 +9,9 @@ PORT="${COLLECTOR_PORT:-}"
 INSTALL_BUN=1
 CONTAINER=""
 START_AT_LOGIN=""
+GITHUB=""
+github=""
+github_account=""
 
 say() { printf '%s\n' "$*"; }
 die() {
@@ -30,6 +33,7 @@ usage() {
     "                    answer \"Run Collector in a container?\" with no prompt" \
     "  --start-at-login <yes|no>" \
     "                    answer \"Start Collector when you log in?\" with no prompt" \
+    "  --github <yes|no> answer \"Use the GitHub account gh is signed in to?\" with no prompt" \
     "  --no-install-bun  fail instead of installing bun when it is missing" \
     "  -h, --help        this text" \
     "" \
@@ -73,6 +77,15 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --start-at-login=*) START_AT_LOGIN="${1#*=}" ;;
+    --github)
+      [ $# -ge 2 ] || {
+        usage >&2
+        die "--github needs yes or no"
+      }
+      GITHUB="$2"
+      shift
+      ;;
+    --github=*) GITHUB="${1#*=}" ;;
     --no-install-bun) INSTALL_BUN=0 ;;
     -h | --help | help)
       usage
@@ -96,6 +109,14 @@ case "$START_AT_LOGIN" in
   *)
     usage >&2
     die "--start-at-login needs yes or no: $START_AT_LOGIN"
+    ;;
+esac
+
+case "$GITHUB" in
+  "" | yes | no) ;;
+  *)
+    usage >&2
+    die "--github needs yes or no: $GITHUB"
     ;;
 esac
 
@@ -200,6 +221,38 @@ ask_yes_no() {
 ask_container() { ask_yes_no "Run Collector in a container?" container; }
 ask_start_at_login() { ask_yes_no "Start Collector when you log in?" start_at_login; }
 
+github_login() { gh api user --jq .login 2>/dev/null || true; }
+
+github_signed_in() { [ -n "$(github_login)" ]; }
+
+ask_github() {
+  if ! command -v gh >/dev/null 2>&1; then
+    say "Collector reads cards, pull requests, merges, CI and deploys from GitHub with the gh command, and gh is not installed: https://cli.github.com/"
+    github=no
+    return
+  fi
+  say "Collector reads cards, pull requests, merges, CI and deploys from GitHub with the gh command, and warns when its Actions minutes run out."
+  if ! github_signed_in; then
+    say "gh is not signed in."
+    if [ "$script_on_stdin" = 1 ]; then
+      say "  Run gh auth login, then run this install again."
+    else
+      say "  Starting gh auth login"
+      gh auth login >/dev/null 2>&1 || say "  gh auth login did not finish."
+    fi
+  fi
+  if github_signed_in; then
+    github_account="$(github_login)"
+    ask_yes_no "Use the GitHub account gh is signed in to, $github_account?" github
+  else
+    github=no
+  fi
+}
+
+show_github_off() {
+  say "GitHub stays off: no cards, pull requests, merges, CI, deploys or Actions minutes warning."
+}
+
 find_kiri() {
   if command -v kiri >/dev/null 2>&1; then
     command -v kiri
@@ -242,6 +295,15 @@ show_summary() {
   else
     say "  2. [ ] Start Collector when you log in: no"
   fi
+  if [ "$github" = yes ]; then
+    if [ -n "$github_account" ]; then
+      say "  3. [x] Use the GitHub account gh is signed in to, $github_account: yes"
+    else
+      say "  3. [x] Use the GitHub account gh is signed in to: yes (run gh auth login to sign in)"
+    fi
+  else
+    say "  3. [ ] Use GitHub: no"
+  fi
 }
 
 save_answer() {
@@ -272,8 +334,9 @@ if (text !== null) {
 }
 cfg.container = process.argv[2];
 cfg.start_at_login = process.argv[3];
+cfg.github = process.argv[4];
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$container" "$start_at_login" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+' "$CONFIG_PATH" "$container" "$start_at_login" "$github" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -292,12 +355,30 @@ else
   ask_start_at_login
 fi
 
-if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ "$script_on_stdin" = 1 ]; then
+if [ -n "$GITHUB" ]; then
+  github="$GITHUB"
+elif [ "$script_on_stdin" = 1 ]; then
+  if command -v gh >/dev/null 2>&1 && github_signed_in; then
+    github=yes
+  else
+    github=no
+  fi
+else
+  ask_github
+fi
+if [ "$github" = yes ] && [ -z "$github_account" ]; then
+  github_account="$(github_login)"
+fi
+if [ "$github" = no ]; then
+  show_github_off
+fi
+
+if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ -n "$GITHUB" ] || [ "$script_on_stdin" = 1 ]; then
   show_summary
 else
   while :; do
     show_summary
-    printf 'Type 1 to change Run Collector in a container, 2 to change Start Collector when you log in, or press Enter to start: '
+    printf 'Type 1 to change Run Collector in a container, 2 to change Start Collector when you log in, 3 to change the GitHub account, or press Enter to start: '
     choice=""
     IFS= read -r choice || choice=""
     if [ -t 0 ]; then :; else printf '\n'; fi
@@ -305,13 +386,14 @@ else
       "") break ;;
       1) ask_container ;;
       2) ask_start_at_login ;;
+      3) ask_github ;;
       *) say "no answer is numbered $choice" ;;
     esac
   done
 fi
 
 save_answer
-say "Saved container: $container and start_at_login: $start_at_login in $CONFIG_PATH"
+say "Saved container: $container, start_at_login: $start_at_login and github: $github in $CONFIG_PATH"
 
 mode=folder
 if [ "$container" = yes ]; then

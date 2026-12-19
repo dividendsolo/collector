@@ -3,6 +3,7 @@ import type { MachineRead, MachineRecord } from "../snapshot";
 import { swr } from "./cache";
 import { type Config, config, type Machine, type Watch } from "./config";
 import { hostSsh, overSsh, shellQuote } from "./host";
+import { githubOff } from "./gh";
 import { type JogUsage, jogUsage } from "./jog";
 import { withHostNames } from "./names";
 import { COLLECT } from "./paths";
@@ -129,6 +130,7 @@ const graphqlProbe = swr<GithubRefusal | null>("graphql-probe", 60_000, async ()
 });
 
 export async function githubLimit(): Promise<GithubLimit> {
+  if (githubOff()) return {};
   const [[data, err], probed] = await Promise.all([
     run(["gh", "api", "rate_limit"], { timeout: 10 }),
     graphqlProbe.get().catch(() => null),
