@@ -17,6 +17,13 @@ SCHEDULED=""
 MACHINES=""
 AI_USAGE=""
 SERVICES=""
+SITES=""
+sites_answered=0
+sites_item=0
+site_urls=""
+sites_ticked=""
+site_found=""
+site_existing=""
 ai_answered=0
 ai_ticked=""
 ai_readable="anthropic nous minimax kimi-coding xai-oauth"
@@ -87,6 +94,8 @@ usage() {
     "  --services <services>" \
     "                    answer \"Show other services you pay for?\" with no prompt: x, vercel, cloudflare," \
     "                    jog, youtube or analytics, separated by commas, or none" \
+    "  --sites <sites>   answer \"Which sites should Collector watch?\" with no prompt: the sites to watch," \
+    "                    separated by commas, or none" \
     "  --no-install-bun  fail instead of installing bun when it is missing" \
     "  -h, --help        this text" \
     "" \
@@ -215,6 +224,12 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --services=*) SERVICES="${1#*=}" ;;
+    --sites)
+      [ $# -ge 2 ] || die "--sites needs site addresses, or none"
+      SITES="$2"
+      shift
+      ;;
+    --sites=*) SITES="${1#*=}" ;;
     --no-install-bun) INSTALL_BUN=0 ;;
     -h | --help | help)
       usage
@@ -1192,6 +1207,162 @@ ask_services() {
   ask_service_keys
 }
 
+site_url() {
+  case "$1" in
+    *://*) printf '%s' "$1" ;;
+    *) printf 'https://%s' "$1" ;;
+  esac
+}
+
+site_name() {
+  host="$1"
+  case "$host" in
+    *://*) host="${host#*://}" ;;
+  esac
+  case "$host" in
+    */*) host="${host%%/*}" ;;
+  esac
+  case "$host" in
+    www.*) host="${host#www.}" ;;
+  esac
+  printf '%s' "$host"
+}
+
+site_add() {
+  case "$1" in
+    "" | -*) return 1 ;;
+  esac
+  case "$1" in
+    *[!A-Za-z0-9._:/~-]*) return 1 ;;
+  esac
+  site_addr="$(site_url "$1")"
+  site_host="$(site_name "$site_addr")"
+  case "$site_host" in
+    "" | -* | *. | *[!A-Za-z0-9.:-]*) return 1 ;;
+  esac
+  case "$site_host" in
+    *.*) ;;
+    *) return 1 ;;
+  esac
+  if site_has "$site_addr"; then return 0; fi
+  sites_ticked="$sites_ticked $site_host|$site_addr"
+  return 0
+}
+
+site_has() {
+  for ticked in $sites_ticked; do
+    if [ "${ticked#*|}" = "$1" ]; then return 0; fi
+  done
+  return 1
+}
+
+site_drop() {
+  kept_sites=""
+  for ticked in $sites_ticked; do
+    if [ "${ticked#*|}" != "$1" ]; then kept_sites="$kept_sites $ticked"; fi
+  done
+  sites_ticked="$kept_sites"
+}
+
+site_by_number() {
+  case "$1" in
+    "" | *[!0-9]*) return 1 ;;
+  esac
+  n=0
+  for url in $site_urls; do
+    n=$((n + 1))
+    if [ "$n" -eq "$1" ]; then
+      printf '%s' "$url"
+      return 0
+    fi
+  done
+  return 1
+}
+
+site_offer() {
+  for url in $1; do
+    case " $site_urls " in
+      *" $url "*) continue ;;
+    esac
+    site_urls="${site_urls:+$site_urls }$url"
+  done
+}
+
+toggle_sites() {
+  for token in $(printf '%s' "$1" | tr ',' ' '); do
+    case "$token" in
+      "") continue ;;
+      none) sites_ticked="" ;;
+      *[!0-9]*)
+        site_add "$token" || say "$token is not a site: give a domain name or an http:// address"
+        ;;
+      *)
+        if url="$(site_by_number "$token")"; then
+          if site_has "$url"; then
+            site_drop "$url"
+          else
+            host="$(site_name "$url")"
+            sites_ticked="$sites_ticked $host|$url"
+          fi
+        else
+          say "no site is numbered $token"
+        fi
+        ;;
+    esac
+  done
+}
+
+show_sites() {
+  n=0
+  for url in $site_urls; do
+    n=$((n + 1))
+    mark=" "
+    if site_has "$url"; then mark=x; fi
+    say "  $n. [$mark] $url"
+  done
+}
+
+read_sites() {
+  site_urls=""
+  sites_ticked=""
+  site_found=""
+  if in_words vercel "$paid_ticked" || in_words cloudflare "$paid_ticked"; then
+    sources=""
+    if in_words vercel "$paid_ticked"; then sources="$sources --vercel"; fi
+    if in_words cloudflare "$paid_ticked"; then sources="$sources --cloudflare"; fi
+    site_found="$(bun "$src/scripts/sites.ts" --env "$ENV_PATH" $sources 2>/dev/null)" || site_found=""
+    if [ -z "$site_found" ]; then
+      say "Collector found no site in the Vercel projects or Cloudflare domains it can read."
+    fi
+  fi
+  site_existing="$(bun -e '
+const fs = require("node:fs");
+let cfg = {};
+try {
+  cfg = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+} catch (e) {}
+const list = Array.isArray(cfg.services) ? cfg.services : [];
+const urls = list.map((s) => (s && typeof s.url === "string" ? s.url.trim() : "")).filter(Boolean);
+process.stdout.write(urls.join("\n"));
+' "$CONFIG_PATH" 2>/dev/null)" || site_existing=""
+  site_offer "$site_found"
+  site_offer "$site_existing"
+  for url in $site_urls; do
+    host="$(site_name "$url")"
+    sites_ticked="$sites_ticked $host|$url"
+  done
+}
+
+ask_sites() {
+  say "Collector opens each site once a minute and warns you when one goes down:"
+  show_sites
+  printf '%s' "Enter keeps these, or type the numbers to change and the sites to add: "
+  reply=""
+  IFS= read -r reply || die "no answer to: Which sites should Collector watch?"
+  if [ -t 0 ]; then :; else printf '\n'; fi
+  toggle_sites "$reply"
+}
+
 github_answers() { gh --version >/dev/null 2>&1; }
 
 github_login() { gh api user --jq .login 2>/dev/null || true; }
@@ -1340,6 +1511,21 @@ show_summary() {
   else
     say "  $services_item. [ ] Show other services you pay for: no"
   fi
+  if [ "$sites_answered" = 1 ]; then
+    sites_count=0
+    sites_names=""
+    for ticked in $sites_ticked; do
+      sites_count=$((sites_count + 1))
+      sites_names="$sites_names ${ticked%%|*}"
+    done
+    if [ "$sites_count" -eq 0 ]; then
+      say "  $sites_item. [ ] Monitor your sites: no"
+    elif [ "$sites_count" -le 3 ]; then
+      say "  $sites_item. [x] Monitor your sites: $(list_words "$sites_names")"
+    else
+      say "  $sites_item. [x] Monitor your sites: $sites_count sites"
+    fi
+  fi
 }
 
 save_answer() {
@@ -1402,6 +1588,24 @@ if (aiAnswered) {
   if (next.length) cfg.aiProviders = next;
   else delete cfg.aiProviders;
 }
+if (process.argv[20] === "1") {
+  const picked = (process.argv[21] || "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => {
+      const [name, url] = word.split("|");
+      return { name, url: url || name };
+    });
+  const offered = (process.argv[22] || "").split(/\s+/).filter(Boolean);
+  const before = Array.isArray(cfg.services) ? cfg.services.filter((s) => s && typeof s === "object") : [];
+  const byUrl = new Map(before.filter((s) => typeof s.url === "string").map((s) => [s.url, s]));
+  const kept = before.filter((s) =>
+    typeof s.url === "string" ? !offered.includes(s.url) && !picked.some((p) => p.url === s.url) : true,
+  );
+  const next = [...picked.map((p) => byUrl.get(p.url) ?? p), ...kept];
+  if (next.length) cfg.services = next;
+  else delete cfg.services;
+}
 const youtubeChannel = (process.argv[19] || "").trim();
 if (youtubeChannel) {
   const before = cfg.youtube && typeof cfg.youtube === "object" && !Array.isArray(cfg.youtube) ? cfg.youtube : {};
@@ -1431,7 +1635,7 @@ if (storeUrl) {
   if (cfg.cards === "github" && !cfg.board.label_repos?.length && repos.length) cfg.board.label_repos = repos;
 }
 fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" "$machines_saved" "$machines_tried" "$ssh_hosts" "$machines_failed" "$ai_answered" "$ai_ticked" "$ai_readable" "$youtube_saved" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" "$machines_saved" "$machines_tried" "$ssh_hosts" "$machines_failed" "$ai_answered" "$ai_ticked" "$ai_readable" "$youtube_saved" "$sites_answered" "$sites_ticked" "$site_urls" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -1577,6 +1781,29 @@ elif [ "$script_on_stdin" = 0 ]; then
   ask_services
 fi
 
+sites_item=$((services_item + 1))
+if [ -n "$SITES" ]; then
+  sites_answered=1
+  read_sites
+  sites_ticked=""
+  if [ "$SITES" != none ]; then
+    for token in $(printf '%s' "$SITES" | tr ',' ' '); do
+      site_add "$token" || {
+        usage >&2
+        die "--sites needs site addresses separated by commas, or none, and '$token' is not one: give a domain name or an http:// address"
+      }
+    done
+  fi
+else
+  read_sites
+  if [ -n "$site_urls" ]; then
+    sites_answered=1
+    if [ "$script_on_stdin" = 0 ]; then
+      ask_sites
+    fi
+  fi
+fi
+
 youtube_saved=""
 if in_words youtube "$paid_ticked"; then
   youtube_saved="$youtube_channel"
@@ -1602,6 +1829,9 @@ else
     fi
     menu="$menu, $ai_item to change whether Collector shows your AI provider usage"
     menu="$menu, $services_item to change the other services you pay for"
+    if [ "$sites_answered" = 1 ]; then
+      menu="$menu, $sites_item to change the sites Collector monitors"
+    fi
     printf '%s, or press Enter to start: ' "$menu"
     choice=""
     IFS= read -r choice || die "no answer to: $menu, or press Enter to start"
@@ -1621,6 +1851,7 @@ else
       8) choose_hosts ;;
       "$ai_item") ask_ai_usage ;;
       "$services_item") ask_services ;;
+      "$sites_item") ask_sites ;;
       *) say "no answer is numbered $choice" ;;
     esac
   done

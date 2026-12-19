@@ -66,6 +66,26 @@ describe("the Services page splits paid from non-paid (collector#263)", () => {
   });
 });
 
+describe("the sites the install saves (collector#18)", () => {
+  it("shows each site the install wrote to config.json on the Services page, once Collector checked it", async () => {
+    const saved = [
+      { name: "app-one.vercel.app", url: "https://app-one.vercel.app" },
+      { name: "two.example.com", url: "https://two.example.com" },
+    ];
+    expect(badConfigValues({ services: saved })).toEqual([]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null)),
+    );
+    const checked = (await Promise.all(saved.map((service) => check(service)))) as Svc[];
+    vi.unstubAllGlobals();
+    const html = renderPage(checked);
+    expect(html).toContain("<h2>Non-paid</h2>");
+    expect(html).toContain("app-one.vercel.app");
+    expect(html).toContain("two.example.com");
+  });
+});
+
 describe("a service's paid flag in config.json", () => {
   it("reads a service with no flag as non-paid, on the server", async () => {
     vi.stubGlobal(

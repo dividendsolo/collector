@@ -85,6 +85,17 @@ names or on this one. A key never goes in `config.json`. `--services x,jog` answ
 `--services none` ticks none, and the summary's next item asks again. A `curl | sh` install ticks the services whose
 keys are in `.env`.
 
+Then it asks which sites to watch: "Collector opens each site once a minute and warns you when one goes down:" over
+one numbered line each, made of the sites it found in your Vercel projects and your Cloudflare registrar domains
+(the two services ticked above, read with `VERCEL_TOKEN` and `CLOUDFLARE_REGISTRAR_TOKEN`) and any site `config.json`
+already holds. Every one starts ticked, a typed number takes a tick off or puts it back, and a domain typed on that
+line (`shop.example.com`, or `https://shop.example.com/up`) is added as a site. The answer is `services` in
+`config.json`, which is what the Services page lists and what Collector checks once a minute, warning you when a site
+stops answering. A site already in the config that the install did not offer keeps its own name, `paid` and `headers`,
+and one you took the tick off is removed. `--sites shop.example.com,api.example.com/health` answers it with no prompt,
+`--sites none` watches no site, and the summary's next item asks again. A machine with neither Vercel nor Cloudflare
+ticked and no site in its config is not asked.
+
 Another
 folder or port: `COLLECTOR_DIR` and
 `COLLECTOR_PORT`, or `install.sh --help`. When it installs Bun, Bun goes into `~/.bun`, and `install.sh` runs it from
