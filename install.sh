@@ -39,6 +39,9 @@ vendor_pages=""
 vendors_ticked=""
 vendor_found=""
 vendor_existing=""
+vendor_nl='
+'
+vendor_ifs=" $(printf '\t')$vendor_nl"
 ai_answered=0
 ai_ticked=""
 ai_readable="anthropic nous minimax kimi-coding xai-oauth"
@@ -1558,17 +1561,36 @@ vendor_field() {
 }
 
 vendor_has() {
+  IFS=$vendor_nl
   for ticked in $vendors_ticked; do
-    if [ "$(vendor_field "$ticked" 3)" = "$1" ]; then return 0; fi
+    if [ "$(vendor_field "$ticked" 3)" = "$1" ]; then
+      IFS=$vendor_ifs
+      return 0
+    fi
   done
+  IFS=$vendor_ifs
+  return 1
+}
+
+vendor_listed() {
+  IFS=$vendor_nl
+  for page in $vendor_pages; do
+    if [ "$(vendor_field "$page" 3)" = "$1" ]; then
+      IFS=$vendor_ifs
+      return 0
+    fi
+  done
+  IFS=$vendor_ifs
   return 1
 }
 
 vendor_drop() {
   vendor_kept=""
+  IFS=$vendor_nl
   for ticked in $vendors_ticked; do
-    if [ "$(vendor_field "$ticked" 3)" != "$1" ]; then vendor_kept="$vendor_kept $ticked"; fi
+    if [ "$(vendor_field "$ticked" 3)" != "$1" ]; then vendor_kept="${vendor_kept:+$vendor_kept$vendor_nl}$ticked"; fi
   done
+  IFS=$vendor_ifs
   vendors_ticked="$vendor_kept"
 }
 
@@ -1577,33 +1599,43 @@ vendor_by_number() {
     "" | *[!0-9]*) return 1 ;;
   esac
   vendor_count=0
+  IFS=$vendor_nl
   for page in $vendor_pages; do
     vendor_count=$((vendor_count + 1))
     if [ "$vendor_count" -eq "$1" ]; then
+      IFS=$vendor_ifs
       printf '%s' "$page"
       return 0
     fi
   done
+  IFS=$vendor_ifs
   return 1
 }
 
 vendor_named() {
+  IFS=$vendor_nl
   for page in $vendor_pages; do
     if [ "$(vendor_field "$page" 1)" = "$1" ]; then
+      IFS=$vendor_ifs
       printf '%s' "$page"
       return 0
     fi
   done
+  IFS=$vendor_ifs
   return 1
 }
 
 vendor_offer() {
-  for page in $1; do
-    case " $vendor_pages " in
-      *" $page "*) continue ;;
-    esac
-    vendor_pages="${vendor_pages:+$vendor_pages }$page"
+  IFS=$vendor_nl
+  for offered in $1; do
+    if vendor_listed "$(vendor_field "$offered" 3)"; then continue; fi
+    vendor_pages="${vendor_pages:+$vendor_pages$vendor_nl}$offered"
   done
+  IFS=$vendor_ifs
+}
+
+vendor_tick() {
+  vendors_ticked="${vendors_ticked:+$vendors_ticked$vendor_nl}$1"
 }
 
 toggle_vendors() {
@@ -1618,7 +1650,7 @@ toggle_vendors() {
           if vendor_has "$vendor_url"; then
             vendor_drop "$vendor_url"
           else
-            vendors_ticked="$vendors_ticked $page"
+            vendor_tick "$page"
           fi
         else
           say "no status page is numbered $token"
@@ -1630,12 +1662,14 @@ toggle_vendors() {
 
 show_vendors() {
   vendor_count=0
-  for page in $vendor_pages; do
+  IFS=$vendor_nl
+  for shown in $vendor_pages; do
     vendor_count=$((vendor_count + 1))
     mark=" "
-    if vendor_has "$(vendor_field "$page" 3)"; then mark=x; fi
-    say "  $vendor_count. [$mark] $(vendor_field "$page" 2) ($(vendor_field "$page" 3))"
+    if vendor_has "$(vendor_field "$shown" 3)"; then mark=x; fi
+    say "  $vendor_count. [$mark] $(vendor_field "$shown" 2) ($(vendor_field "$shown" 3))"
   done
+  IFS=$vendor_ifs
 }
 
 read_vendor_pages() {
@@ -1658,9 +1692,7 @@ process.stdout.write(pages.filter((v) => v && typeof v.url === "string" && v.url
 ' "$CONFIG_PATH" 2>/dev/null)" || vendor_existing=""
   vendor_offer "$vendor_found"
   vendor_offer "$vendor_existing"
-  for page in $vendor_pages; do
-    vendors_ticked="$vendors_ticked $page"
-  done
+  vendors_ticked="$vendor_pages"
 }
 
 ask_vendors() {
@@ -1850,14 +1882,17 @@ show_summary() {
   if [ "$vendors_answered" = 1 ]; then
     vendors_count=0
     vendors_names=""
+    IFS=$vendor_nl
     for ticked in $vendors_ticked; do
       vendors_count=$((vendors_count + 1))
-      vendors_names="$vendors_names $(vendor_field "$ticked" 2)"
+      vendors_names="${vendors_names:+$vendors_names$vendor_nl}$(vendor_field "$ticked" 2)"
     done
+    vendors_said="$(list_words "$vendors_names")"
+    IFS=$vendor_ifs
     if [ "$vendors_count" -eq 0 ]; then
       say "  $vendors_item. [ ] Watch your services' status pages: no"
     elif [ "$vendors_count" -le 3 ]; then
-      say "  $vendors_item. [x] Watch your services' status pages: $(list_words "$vendors_names")"
+      say "  $vendors_item. [x] Watch your services' status pages: $vendors_said"
     else
       say "  $vendors_item. [x] Watch your services' status pages: $vendors_count pages"
     fi
@@ -1954,7 +1989,7 @@ if (process.argv[23] === "1") {
   else delete cfg.projects;
 }
 if (process.argv[26] === "1") {
-  const words = (i) => (process.argv[i] || "").split(/\s+/).filter(Boolean);
+  const lines = (i) => (process.argv[i] || "").split("\n").filter((line) => line.trim());
   const field = (token, n) => (token.split("|")[n - 1] || "").trim();
   const made = (token) => {
     const page = { name: field(token, 2), url: field(token, 3), attention: true };
@@ -1963,8 +1998,8 @@ if (process.argv[26] === "1") {
     if (field(token, 6)) page.probe = field(token, 6);
     return page;
   };
-  const picked = words(27).map(made);
-  const offered = words(28).map((token) => field(token, 3));
+  const picked = lines(27).map(made);
+  const offered = lines(28).map((token) => field(token, 3));
   const before = Array.isArray(cfg.vendors) ? cfg.vendors.filter((v) => v && typeof v === "object") : [];
   const byUrl = new Map(before.filter((v) => typeof v.url === "string").map((v) => [v.url, v]));
   const kept = before.filter((v) =>
@@ -2212,7 +2247,7 @@ if [ -n "$VENDORS" ]; then
         die "--vendors names a status page Collector does not offer: $token"
       fi
       vendor_status_url="$(vendor_field "$page" 3)"
-      if ! vendor_has "$vendor_status_url"; then vendors_ticked="$vendors_ticked $page"; fi
+      if ! vendor_has "$vendor_status_url"; then vendor_tick "$page"; fi
     done
   fi
 else

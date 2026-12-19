@@ -1733,6 +1733,43 @@ describe("install.sh asks which status pages to watch (collector#20)", () => {
     expect(badConfigValues(w.cfg())).toEqual([]);
   });
 
+  it("ticks the X API page through --services x, its name whole with its space", () => {
+    const withX = answers.map((answer) => (answer === "vercel,cloudflare" ? "x" : answer));
+    const w = frameWorld(withX, "\n", undefined, { ...world, env: "X_BEARER_TOKEN=test-x-token\n" });
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("  3. [x] X API (https://docs.x.com/status)");
+    expect(w.stdout).toContain("Watch your services' status pages: GitHub, Claude and X API");
+    expect(w.cfg().vendors).toEqual([
+      chosen[0],
+      chosen[1],
+      {
+        name: "X API",
+        url: "https://docs.x.com/status",
+        feed: "https://developer.x.com/api/status",
+        attention: true,
+        criticality: "medium",
+      },
+    ]);
+  });
+
+  it("keeps a hand-written page whose name holds a space, and adds no other entry", () => {
+    const google = { name: "Google Cloud", url: "https://status.cloud.google.com", criticality: "high" };
+    const existing = `${JSON.stringify({ vendors: [google] })}\n`;
+    const w = frameWorld(answers, "\n", existing, world);
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("  5. [x] Google Cloud (https://status.cloud.google.com)");
+    expect(w.cfg().vendors).toEqual([...chosen, { ...google, attention: true }]);
+  });
+
+  it("offers each page once on a second install, when config.json already holds it", () => {
+    const existing = `${JSON.stringify({ vendors: chosen })}\n`;
+    const w = frameWorld(answers, "\n", existing, world);
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("  4. [x] Cloudflare (https://www.cloudflarestatus.com)");
+    expect(w.stdout).not.toContain("  5. [x]");
+    expect(w.cfg().vendors).toEqual(chosen);
+  });
+
   it("asks about no status page when no answer chose a service and config.json holds none", () => {
     const noService = answers.map((answer) =>
       answer === "anthropic,nous" ? "none" : answer === "vercel,cloudflare" ? "none" : answer === "yes" ? "no" : answer,
