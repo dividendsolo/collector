@@ -61,7 +61,7 @@ except Exception as e:
 async function readChannel(): Promise<YoutubeRead> {
   const source = config().youtube;
   const channel = source?.channel?.trim();
-  if (!source || !channel) return { weeks: [], error: "youtube.channel is not in config.json" };
+  if (!source || !channel) return { weeks: [], error: "youtube.channel is not in config.json", unset: true };
   const machine = machinesOf(config()).find((m) => m.name === source.machine);
   if (!machine) return { weeks: [], error: `config.json's machines has no ${source.machine ?? "youtube.machine"}` };
   const remote = ["python3", "-", shellQuote(channel), String(YOUTUBE_DAYS)];

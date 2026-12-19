@@ -25,6 +25,7 @@ import { runWait } from "@/lib/work";
 import { useLive } from "./data";
 import { useKinds } from "./kinds-context";
 import { RepoCard } from "./repo-mark";
+import { SetUpNote } from "./setup";
 import { Icon, type IconName, PanelHead, SkelRows } from "./ui";
 
 function agentFacts(r: CrewRow, crewModel?: string, since = 0): string | undefined {
@@ -493,7 +494,7 @@ export function CrewPanel() {
             ) : (
               <tr>
                 <td colSpan={4} className="sub">
-                  No foreman on any machine.
+                  <SetUpNote text="No foreman on any machine." id="crew" what="the crew" />
                 </td>
               </tr>
             )}

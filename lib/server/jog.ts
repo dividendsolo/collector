@@ -20,6 +20,7 @@ export interface JogRun {
 
 export interface JogUsage {
   error?: string | null;
+  unset?: true;
   used?: number;
   limit?: number;
   reset?: number;
@@ -195,7 +196,7 @@ async function runsSince(
 const cache = swr<JogUsage>("jog", 5 * 60_000, async () => {
   const token = secret("JOG_TOKEN");
   const missing = missingToken(token);
-  if (missing) return { error: missing };
+  if (missing) return { error: missing, unset: true };
   const now = Math.floor(Date.now() / 1000);
   const auth = { ...bearer(token), "Jog-Route-Version": ROUTE_VERSION };
   const override = secret("JOG_ACCOUNT").trim();

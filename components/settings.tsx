@@ -1,8 +1,9 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { MoneyAnswer, SettingAnswer, SettingValue } from "@/lib/settings";
 import { useApi } from "./data";
+import { useAskedQuestion } from "./setup";
 import { PanelHead, SkelRows } from "./ui";
 
 type Answers = { answers: SettingAnswer[] };
@@ -14,6 +15,7 @@ type Save = (id: string, value: unknown) => Promise<void>;
 
 export function SettingsPage() {
   const { data, error, mutate } = useApi<Answers>("/api/settings");
+  const asked = useAskedQuestion();
   const [saving, setSaving] = useState<string | null>(null);
   const [why, setWhy] = useState<string | null>(null);
   const save: Save = async (id, value) => {
@@ -61,7 +63,13 @@ export function SettingsPage() {
         {data ? (
           <div className="settings-list">
             {data.answers.map((answer) => (
-              <Row key={answer.id} answer={answer} save={save} busy={saving === answer.id} />
+              <Row
+                key={answer.id}
+                answer={answer}
+                save={save}
+                busy={saving === answer.id}
+                asked={asked === answer.id}
+              />
             ))}
           </div>
         ) : (
@@ -72,9 +80,13 @@ export function SettingsPage() {
   );
 }
 
-function Row({ answer, save, busy }: { answer: SettingAnswer; save: Save; busy: boolean }) {
+function Row({ answer, save, busy, asked }: { answer: SettingAnswer; save: Save; busy: boolean; asked: boolean }) {
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (asked) row.current?.scrollIntoView({ block: "center" });
+  }, [asked]);
   return (
-    <div className="settings-row">
+    <div className="settings-row" ref={row} data-hit={asked ? "true" : undefined}>
       <div className="settings-row-head">
         <span className="settings-question">{answer.question}</span>
         <span className="settings-shows">{answer.shows}</span>
