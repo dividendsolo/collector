@@ -2,6 +2,7 @@
 
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { ago } from "@/lib/format";
+import { READ_INTERVALS } from "@/lib/intervals";
 import { cardRowId } from "@/lib/jump";
 import { byKind, kindClass } from "@/lib/kinds";
 import { ageTone, fullRepo, TRIAGE_LANE } from "@/lib/priority";
@@ -394,7 +395,7 @@ function TicketForm({
   onCancel: () => void;
   onMade: (m: { url: string; number: number }) => void;
 }) {
-  const { data } = useApi<{ repos: string[]; storeRepos: string[] }>("/api/ticket", 0);
+  const { data } = useApi<{ repos: string[]; storeRepos: string[] }>("/api/ticket", READ_INTERVALS.ticket);
   const repos = data?.repos || [];
   const stores = data?.storeRepos || [];
   const [f, setF] = useState<TicketDraft>(newTicket());
