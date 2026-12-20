@@ -3,7 +3,7 @@ import type { ProposalEdit, ProposalFields } from "../proposal-schema";
 import { type Proposal, pipelineValue } from "../proposals";
 import { cardStore } from "./card-store";
 import { config } from "./config";
-import { ProposalSourceError, removeSource } from "./proposal-source";
+import { removeSource } from "./proposal-source";
 import {
   addProposal as addInFile,
   deleteProposal as deleteInFile,
@@ -18,7 +18,6 @@ import {
   listProposals as listInStore,
   ProposalsStoreError,
 } from "./proposals-store";
-import { json } from "./respond";
 import { StateFileError } from "./state-file";
 
 export { ProposalsStoreError };
@@ -63,13 +62,6 @@ export async function deleteProposal(id: string): Promise<Proposal[] | null> {
 }
 
 export type ProposalsRead = Awaited<ReturnType<typeof proposalsRead>>;
-
-export function proposalRefusal(e: unknown): Response {
-  if (e instanceof ProposalSourceError) return json({ why: e.message }, e.code);
-  if (e instanceof StateFileError) return json({ why: e.message }, 409);
-  if (e instanceof ProposalsStoreError) return json({ why: e.message }, e.status === 404 ? 404 : 503);
-  throw e;
-}
 
 export async function proposalsRead(): Promise<ReturnType<typeof proposalsView> & { why?: string }> {
   if (!proposalsInStore()) {

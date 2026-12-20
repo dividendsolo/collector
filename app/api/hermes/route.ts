@@ -1,11 +1,11 @@
 import { startGateway } from "@/lib/server/hermes";
 import { snapshot } from "@/lib/server/machines";
 import { json } from "@/lib/server/respond";
-import { route } from "@/lib/server/route";
+import { write } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
 
-export const POST = route(
+export const POST = write(
   async () => {
     const r = await startGateway();
     if (!r.ok) return json(r, 500);

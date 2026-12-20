@@ -1,6 +1,9 @@
-import { sendProposalRequest } from "@/lib/server/proposal-send";
-import { route } from "@/lib/server/route";
+import { sendProposalRequest, sendSchema } from "@/lib/server/proposal-send";
+import { write } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
 
-export const POST = route(async (req: Request) => sendProposalRequest(req), { phone: true });
+export const POST = write(async (body) => sendProposalRequest(body), {
+  body: sendSchema,
+  phone: true,
+});

@@ -1,36 +1,26 @@
+import { z } from "zod";
 import { HANDLED_BY_PAGE, isAgent, isCardRow, isInboxId, isNote, keyOf, leaseMinutes } from "@/lib/inbox";
-import { claimInboxRow, InboxConflict, inboxView, setInboxHandled } from "@/lib/server/inbox";
+import { claimInboxRow, inboxView, setInboxHandled } from "@/lib/server/inbox";
 import { json } from "@/lib/server/respond";
-import { route } from "@/lib/server/route";
-import { StateFileError } from "@/lib/server/state-file";
+import { route, write } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
 
-async function body(req: Request): Promise<Record<string, unknown>> {
-  try {
-    const raw = await req.json();
-    return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
-
 export const GET = route(async () => inboxView());
 
-async function answer(write: () => Promise<unknown>) {
-  try {
-    await write();
-  } catch (e) {
-    if (e instanceof StateFileError || e instanceof InboxConflict) return json({ why: e.message }, 409);
-    throw e;
-  }
-  return json(await inboxView());
-}
+const inboxWrite = z.object({
+  machine: z.string().optional(),
+  id: z.unknown().optional(),
+  agent: z.unknown().optional(),
+  claim: z.unknown().optional(),
+  minutes: z.unknown().optional(),
+  handled: z.unknown().optional(),
+  note: z.unknown().optional(),
+});
 
-export const POST = route(
-  async (req: Request) => {
-    const input = await body(req);
-    const machine = typeof input.machine === "string" ? input.machine : "";
+export const POST = write(
+  async (input) => {
+    const machine = input.machine ?? "";
     const id = input.id;
     if (!machine || !isInboxId(id)) return json({ why: "a row is a machine and one message id" }, 400);
     if (isCardRow({ machine }))
@@ -44,20 +34,20 @@ export const POST = route(
       if (agent === undefined) return json({ why: "a lease names the agent" }, 400);
       const minutes = leaseMinutes(input.minutes);
       if (minutes === null) return json({ why: "minutes is a number of minutes, 1 at least" }, 400);
-      return answer(() => claimInboxRow(key, agent, minutes));
+      await claimInboxRow(key, agent, minutes);
+      return json(await inboxView());
     }
     if (typeof input.handled !== "boolean") return json({ why: "a write claims the row or sets handled" }, 400);
     const note = input.note;
     if (note !== undefined && !isNote(note)) {
       return json({ why: "a note is plain text, 500 characters at most" }, 400);
     }
-    return answer(() =>
-      setInboxHandled(key, {
-        handled: input.handled as boolean,
-        by: agent ?? HANDLED_BY_PAGE,
-        note: typeof note === "string" ? note : "",
-      }),
-    );
+    await setInboxHandled(key, {
+      handled: input.handled,
+      by: agent ?? HANDLED_BY_PAGE,
+      note: typeof note === "string" ? note : "",
+    });
+    return json(await inboxView());
   },
-  { phone: "anyone" },
+  { body: inboxWrite, phone: "anyone" },
 );

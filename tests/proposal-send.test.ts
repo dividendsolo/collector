@@ -28,10 +28,16 @@ const FILE = path.join(dir, "proposals.json");
 
 type Handler = (req: Request) => Response | Promise<Response>;
 type SendModule = typeof import("@/lib/server/proposal-send");
+type SendProposal = (
+  input: { id: string },
+  mailer?: Parameters<SendModule["sendProposalRequest"]>[1],
+) => Promise<Response>;
 
 let POST: Handler;
-let send: SendModule["sendProposalRequest"];
+let send: SendProposal;
 let ProposalSendError: SendModule["ProposalSendError"];
+let seam: typeof import("@/lib/server/route").write;
+let sendSchema: SendModule["sendSchema"];
 
 const sent: { to: string[]; subject: string; text: string }[] = [];
 let refuse = "";
@@ -46,6 +52,8 @@ beforeAll(async () => {
   const route = await import("@/lib/server/proposal-send");
   ProposalSendError = route.ProposalSendError;
   send = route.sendProposalRequest;
+  sendSchema = route.sendSchema;
+  seam = (await import("@/lib/server/route")).write;
   POST = (await import("@/app/api/proposals/route")).POST;
 });
 
@@ -95,9 +103,12 @@ const row = async (over: Record<string, unknown> = {}): Promise<Proposal> => {
 };
 
 const sendIt = (id: string) =>
-  send(
-    new Request(`http://${HOST}/api/proposals/send`, { method: "POST", headers: PAGE, body: JSON.stringify({ id }) }),
-    fake,
+  seam(async (body: { id: string }) => send(body, fake), { body: sendSchema, phone: true })(
+    new Request(`http://${HOST}/api/proposals/send`, {
+      method: "POST",
+      headers: PAGE,
+      body: JSON.stringify({ id }),
+    }),
   );
 
 const stored = () => fs.readFileSync(FILE, "utf8");

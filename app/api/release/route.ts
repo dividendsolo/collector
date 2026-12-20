@@ -1,16 +1,22 @@
+import { z } from "zod";
 import { poll } from "@/lib/server/board";
 import { expandHome } from "@/lib/server/paths";
 import { json } from "@/lib/server/respond";
-import { route } from "@/lib/server/route";
+import { write } from "@/lib/server/route";
 import { runText } from "@/lib/server/run";
 import { AGENT_STACK_STATUSES } from "@/lib/statuses";
 
 export const dynamic = "force-dynamic";
 
-export const POST = route(
-  async (req: Request) => {
-    const body = await req.json().catch(() => ({}));
-    const { repo, number, from } = body as { repo?: unknown; number?: unknown; from?: unknown };
+const releaseWrite = z.object({
+  repo: z.unknown().optional(),
+  number: z.unknown().optional(),
+  from: z.unknown().optional(),
+});
+
+export const POST = write(
+  async (body) => {
+    const { repo, number, from } = body;
     if (typeof repo !== "string" || !/^[\w.-]+$/.test(repo) || repo.includes(".."))
       return json({ ok: false, why: "bad repo" }, 400);
     if (typeof number !== "number" || !Number.isInteger(number) || number < 1)
@@ -25,5 +31,5 @@ export const POST = route(
     await poll("release").catch(() => {});
     return json({ ok: true });
   },
-  { phone: true },
+  { body: releaseWrite, phone: true },
 );

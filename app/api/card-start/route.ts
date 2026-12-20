@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { cardStartOf } from "@/lib/card-start";
 import { ready, ticketsView, workView } from "@/lib/server/board";
 import { startCardPane } from "@/lib/server/card-start";
@@ -5,17 +6,18 @@ import { config } from "@/lib/server/config";
 import { openFixes } from "@/lib/server/debug-fix";
 import { snapshot } from "@/lib/server/machines";
 import { json } from "@/lib/server/respond";
-import { route } from "@/lib/server/route";
+import { write } from "@/lib/server/route";
 import { isRead } from "@/lib/snapshot";
 import { crewCards } from "@/lib/work";
 
 export const dynamic = "force-dynamic";
 
-export const POST = route(
-  async (req: Request) => {
-    const body = await req.json().catch(() => null);
-    const repo = typeof body?.repo === "string" ? body.repo : "";
-    const number = Number(body?.number);
+const startWrite = z.object({ repo: z.string().optional(), number: z.unknown().optional() });
+
+export const POST = write(
+  async (body) => {
+    const repo = body.repo ?? "";
+    const number = Number(body.number);
     if (!/^[\w.-]+$/.test(repo) || !Number.isInteger(number) || number < 1)
       return json({ ok: false, why: "a start needs a card's repo and number" }, 400);
     await ready();
@@ -34,5 +36,5 @@ export const POST = route(
     const r = await startCardPane({ ...card, repo, number }, start);
     return json(r, r.ok ? 200 : 500);
   },
-  { phone: true },
+  { body: startWrite, phone: true },
 );
