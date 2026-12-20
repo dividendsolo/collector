@@ -1,13 +1,12 @@
-import { BriefsFileError, BriefsStoreError } from "@/lib/server/briefs";
+import { BriefsStoreError } from "@/lib/server/briefs";
 import { CardStoreError } from "@/lib/server/card-store";
-import { ConfigFileError } from "@/lib/server/config";
-import { InboxConflict, InboxFileError } from "@/lib/server/inbox";
+import { InboxConflict } from "@/lib/server/inbox";
 import { ProposalSendError } from "@/lib/server/proposal-send";
 import { ProposalSourceError } from "@/lib/server/proposal-source";
-import { ProposalsFileError } from "@/lib/server/proposals-file";
 import { ProposalsStoreError } from "@/lib/server/proposals-store";
 import { json } from "@/lib/server/respond";
 import { SettingsError } from "@/lib/server/settings";
+import { StateFileError } from "@/lib/server/state-file";
 
 export class Refused extends Error {
   constructor(
@@ -30,14 +29,12 @@ const inRange = (status: number | null | undefined) => (status && status >= 400 
 
 export function refusalOf(error: unknown): Refusal | null {
   if (error instanceof Refused) return { why: error.message, status: error.status };
-  if (error instanceof ConfigFileError) return { why: error.message, status: 409 };
-  if (error instanceof BriefsFileError) return { why: error.message, status: 409 };
+  if (error instanceof StateFileError) return { why: error.message, status: 409 };
   if (error instanceof BriefsStoreError) return { why: error.message, status: inRange(error.status) };
-  if (error instanceof InboxFileError || error instanceof InboxConflict) return { why: error.message, status: 409 };
+  if (error instanceof InboxConflict) return { why: error.message, status: 409 };
   if (error instanceof SettingsError) return { why: error.message, status: 400 };
   if (error instanceof CardStoreError) return { why: error.message, status: inRange(error.code) };
   if (error instanceof ProposalSourceError) return { why: error.message, status: inRange(error.code) };
-  if (error instanceof ProposalsFileError) return { why: error.message, status: inRange(error.code) };
   if (error instanceof ProposalsStoreError) return { why: error.message, status: error.status === 404 ? 404 : 503 };
   if (error instanceof ProposalSendError) return { why: error.message, status: inRange(error.status) };
   return null;

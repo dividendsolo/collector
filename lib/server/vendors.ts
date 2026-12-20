@@ -6,6 +6,7 @@ import { config, type Vendor } from "./config";
 import { getJson } from "./http";
 import { ROOT } from "./paths";
 import { check } from "./services";
+import { saveStateFile } from "./state-file";
 
 export const IMPACT: Record<string, number> = { none: 0, minor: 1, major: 2, critical: 3 };
 const DATADOG_IMPACT: Record<string, string> = {
@@ -223,7 +224,7 @@ type VendorRead = { at: number; vendors: VendorRow[] };
 
 export function saveVendors(read: VendorRead) {
   try {
-    fs.writeFileSync(VENDORS_SEEN(), `${JSON.stringify(read)}\n`);
+    saveStateFile(VENDORS_SEEN(), read);
   } catch {}
 }
 

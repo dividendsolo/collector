@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import path from "node:path";
 import {
   AI_LABELS,
   CHANNEL_OK,
@@ -26,6 +25,7 @@ import {
 } from "./config";
 import { parseEnv } from "./env";
 import { ENV_PATH } from "./paths";
+import { saveStateText } from "./state-file";
 
 export class SettingsError extends Error {}
 
@@ -53,8 +53,7 @@ const writeEnv = (changes: Record<string, string | null>) => {
     const value = changes[name];
     if (value !== null) kept.push(`${name}=${value}`);
   }
-  fs.mkdirSync(path.dirname(ENV_PATH), { recursive: true });
-  fs.writeFileSync(ENV_PATH, `${kept.join("\n")}\n`, { mode: 0o600 });
+  saveStateText(ENV_PATH, `${kept.join("\n")}\n`, 0o600);
 };
 
 const on = (v: unknown, fallback: boolean): boolean => (v === "yes" ? true : v === "no" ? false : fallback);

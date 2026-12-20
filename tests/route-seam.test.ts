@@ -19,9 +19,9 @@ import * as settings from "@/app/api/settings/route";
 import * as ticket from "@/app/api/ticket/route";
 import * as update from "@/app/api/update/route";
 import * as walkBrief from "@/app/api/walk-brief/route";
-import { ConfigFileError } from "@/lib/server/config";
 import { refuse } from "@/lib/server/refusal";
 import { route, write } from "@/lib/server/route";
+import { StateFileError } from "@/lib/server/state-file";
 
 const PHONE = "100.64.0.7";
 const dirs = vi.hoisted(() => ({ root: "" }));
@@ -221,7 +221,7 @@ describe("route seam: the body a write takes", () => {
 
   it("maps a module's own error class in one place", async () => {
     const POST = write(async () => {
-      throw new ConfigFileError("config.json is not readable");
+      throw new StateFileError("config.json is not readable");
     });
     const res = await POST(post(""));
     expect(res.status).toBe(409);

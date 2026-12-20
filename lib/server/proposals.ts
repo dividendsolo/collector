@@ -9,7 +9,6 @@ import {
   deleteProposal as deleteInFile,
   editProposal as editInFile,
   listProposals as listInFile,
-  ProposalsFileError,
   readProposals as readInFile,
 } from "./proposals-file";
 import {
@@ -19,8 +18,9 @@ import {
   listProposals as listInStore,
   ProposalsStoreError,
 } from "./proposals-store";
+import { StateFileError } from "./state-file";
 
-export { ProposalsFileError, ProposalsStoreError };
+export { ProposalsStoreError };
 
 export const proposalsInStore = (): boolean => cardStore() !== null;
 
@@ -69,7 +69,7 @@ export async function proposalsRead(): Promise<ReturnType<typeof proposalsView> 
       const read = readInFile();
       return read.why ? { ...proposalsView(read.list), why: read.why } : proposalsView(read.list);
     } catch (e) {
-      if (e instanceof ProposalsFileError) return { ...proposalsView([]), why: e.message };
+      if (e instanceof StateFileError) return { ...proposalsView([]), why: e.message };
       throw e;
     }
   }
