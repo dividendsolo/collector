@@ -39,35 +39,79 @@ function parse(argv: string[]): { mode: Mode; question: string; start: string | 
   return { mode: mode as Mode, question: question as string, start, options };
 }
 
+function fit(text: string, room: number): string {
+  const chars = Array.from(text);
+  if (chars.length <= room) return text;
+  return `${chars.slice(0, Math.max(1, room - 1)).join("")}…`;
+}
+
+const HINT_LINES = 3;
+
+const nameOf = (label: string) => label.split(": ")[0];
+const detailOf = (label: string) => {
+  const at = label.indexOf(": ");
+  return at < 0 ? "" : label.slice(at + 2);
+};
+
+function wrap(text: string, room: number, most: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${word}` : word;
+    if (Array.from(next).length <= room) {
+      line = next;
+      continue;
+    }
+    if (line) lines.push(line);
+    line = fit(word, room);
+  }
+  if (line) lines.push(line);
+  if (lines.length > most) {
+    const kept = lines.slice(0, most);
+    kept[most - 1] = fit(`${kept[most - 1]} …`, room);
+    return kept;
+  }
+  return lines;
+}
+
+let drawn = 0;
+
 function draw(out: tty.WriteStream, mode: Mode, options: Option[], at: number, first: boolean): void {
+  const width = Math.max(20, out.columns || 80);
+  const room = width - (mode === "many" ? 7 : 5) - 1;
+  const hints = options.some((o) => detailOf(o.label));
   const lines = options.map((o, i) => {
     const here = i === at;
     const pointer = here ? `${CYAN}❯${RESET}` : " ";
     const box = mode === "many" ? `${o.ticked ? `${CYAN}◉${RESET}` : "◯"} ` : "";
-    const label = here ? `${BOLD}${o.label}${RESET}` : o.label;
+    const text = fit(nameOf(o.label), room);
+    const label = here ? `${BOLD}${text}${RESET}` : text;
     return `${CLEAR_LINE}  ${pointer} ${box}${label}`;
   });
-  const keys =
-    mode === "many"
-      ? `${CLEAR_LINE}  ${DIM}↑↓ to move, Space to tick, Enter to confirm${RESET}`
-      : `${CLEAR_LINE}  ${DIM}↑↓ to move, Enter to pick${RESET}`;
-  if (!first) out.write(`${ESC}${options.length + 1}A\r`);
-  out.write(`${[...lines, keys].join("\n")}\n`);
+  if (hints) {
+    const hint = wrap(detailOf(options[at].label), width - 5, HINT_LINES);
+    for (let i = 0; i < HINT_LINES; i++) lines.push(`${CLEAR_LINE}    ${DIM}${hint[i] ?? ""}${RESET}`);
+  }
+  lines.push(
+    `${CLEAR_LINE}  ${DIM}${fit(mode === "many" ? "↑↓ to move, Space to tick, Enter to confirm" : "↑↓ to move, Enter to pick", width - 3)}${RESET}`,
+  );
+  if (!first && drawn) out.write(`${ESC}${drawn}A\r`);
+  out.write(`${lines.join("\n")}\n`);
+  drawn = lines.length;
 }
 
-function answered(out: tty.WriteStream, question: string, mode: Mode, options: Option[], at: number): void {
-  out.write(`${ESC}${options.length + 1}A\r`);
-  for (let i = 0; i <= options.length; i++) out.write(`${CLEAR_LINE}\n`);
-  out.write(`${ESC}${options.length + 1}A\r`);
+function answered(out: tty.WriteStream, mode: Mode, options: Option[], at: number): void {
+  out.write(`${ESC}${drawn}A\r`);
+  for (let i = 0; i < drawn; i++) out.write(`${CLEAR_LINE}\n`);
+  out.write(`${ESC}${drawn}A\r`);
   const chosen =
     mode === "one"
-      ? options[at].label
+      ? nameOf(options[at].label)
       : options
           .filter((o) => o.ticked)
-          .map((o) => o.label)
+          .map((o) => nameOf(o.label))
           .join(", ") || "none";
-  out.write(`${CLEAR_LINE}${DIM}  ${chosen}${RESET}\n`);
-  void question;
+  out.write(`${CLEAR_LINE}${DIM}  ${fit(chosen, Math.max(20, out.columns || 80) - 3)}${RESET}\n`);
 }
 
 function main(): void {
@@ -129,7 +173,7 @@ function main(): void {
     } else if (key === " " && mode === "many") {
       options[at].ticked = !options[at].ticked;
     } else if (key === "\r" || key === "\n") {
-      answered(out, question, mode, options, at);
+      answered(out, mode, options, at);
       const answer =
         mode === "one"
           ? options[at].value

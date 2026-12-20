@@ -12,10 +12,13 @@ const SPACE = " ";
 const ENTER = "\r";
 
 const KEYS_IN_A_TERMINAL = [
-  "import os, pty, sys, time, select",
+  "import os, pty, sys, time, select, fcntl, termios, struct",
   "keys = sys.argv[1].encode().decode('unicode_escape').encode('latin-1')",
+  "cols = int(os.environ.get('PICK_COLS', '200'))",
   "pid, fd = pty.fork()",
+  "if pid != 0: fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 50, cols, 0, 0))",
   "if pid == 0:",
+  "  time.sleep(0.2)",
   "  out = os.open(sys.argv[2], os.O_WRONLY | os.O_CREAT | os.O_TRUNC)",
   "  os.dup2(out, 1)",
   "  os.execvp(sys.argv[3], sys.argv[3:])",
@@ -40,16 +43,63 @@ const KEYS_IN_A_TERMINAL = [
   "sys.exit(os.WEXITSTATUS(st) if os.WIFEXITED(st) else 1)",
 ].join("\n");
 
-function pick(args: string[], keys: string) {
+function screenOf(raw: string, cols: number): string[] {
+  const rows: string[][] = [[]];
+  let row = 0;
+  let col = 0;
+  const put = (ch: string) => {
+    if (col >= cols) {
+      row++;
+      col = 0;
+    }
+    while (rows.length <= row) rows.push([]);
+    rows[row][col] = ch;
+    col++;
+  };
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === "\x1b" && raw[i + 1] === "[") {
+      let j = i + 2;
+      while (j < raw.length && !/[A-Za-z]/.test(raw[j])) j++;
+      const args = raw.slice(i + 2, j);
+      const cmd = raw[j];
+      const n = Number.parseInt(args.replace("?", ""), 10);
+      if (cmd === "A") row = Math.max(0, row - (Number.isNaN(n) ? 1 : n));
+      if (cmd === "B") row += Number.isNaN(n) ? 1 : n;
+      if (cmd === "K") {
+        while (rows.length <= row) rows.push([]);
+        rows[row] = [];
+      }
+      if (cmd === "J") rows.splice(row + 1);
+      if (cmd === "G") col = 0;
+      i = j;
+      continue;
+    }
+    if (ch === "\r") col = 0;
+    else if (ch === "\n") {
+      row++;
+      col = 0;
+      while (rows.length <= row) rows.push([]);
+    } else put(ch);
+  }
+  return rows.map((r) =>
+    Array.from(r, (c) => c ?? " ")
+      .join("")
+      .trimEnd(),
+  );
+}
+
+function pick(args: string[], keys: string, cols = 200) {
   const out = path.join(require("node:os").tmpdir(), `collector-pick-${process.pid}-${Math.random()}.txt`);
   const escaped = keys.split(String.fromCharCode(27)).join("\\x1b").split("\r").join("\\r");
   const r = spawnSync("python3", ["-c", KEYS_IN_A_TERMINAL, escaped, out, BUN, PICK, ...args], {
+    env: { ...process.env, PICK_COLS: String(cols) },
     encoding: "utf8",
     timeout: 20_000,
   });
   const fs = require("node:fs");
   const answer = fs.existsSync(out) ? fs.readFileSync(out, "utf8") : "";
-  return { code: r.status, screen: r.stdout, answer };
+  return { code: r.status, screen: r.stdout, answer, lines: screenOf(r.stdout, cols) };
 }
 
 describe("scripts/pick.ts: a vertical menu the install draws for every question with options", () => {
@@ -113,5 +163,37 @@ describe("scripts/pick.ts: a vertical menu the install draws for every question 
   it("refuses a menu with no options", () => {
     const r = spawnSync(BUN, [PICK, "one", "Pick"], { encoding: "utf8" });
     expect(r.status).not.toBe(0);
+  });
+
+  it("in a narrow terminal, options that wrap onto several lines still redraw in place: each one shows once", () => {
+    const long = (name: string) =>
+      `${name}=${name}: Collector reads the login in the macOS Keychain, to show the 5-hour and weekly usage; nothing is copied.`;
+    const r = pick(
+      ["many", "Show usage?", long("Claude"), long("Nous"), long("MiniMax"), long("Kimi")],
+      `${DOWN}${DOWN}${DOWN}${UP}${UP}${ENTER}`,
+      50,
+    );
+    expect(r.code).toBe(0);
+    for (const name of ["Claude", "Nous", "MiniMax", "Kimi"])
+      expect(
+        r.lines.filter((l) => l.includes(`${name}: Collector`)).length,
+        `${name} on screen: ${r.lines.join("\n")}`,
+      ).toBeLessThanOrEqual(1);
+  });
+
+  it("shows each option's name on one line, and the highlighted option's detail under the list", () => {
+    const r = pick(
+      [
+        "many",
+        "Show usage?",
+        "+claude=Claude subscription: Collector reads the Claude Code login in the macOS Keychain.",
+        "nous=Nous: Collector reads the Nous portal credits.",
+      ],
+      `${DOWN}${ENTER}`,
+      60,
+    );
+    expect(r.code).toBe(0);
+    expect(r.screen).toContain("Collector reads the Nous portal credits.");
+    expect(r.lines.some((l) => /◉ Claude subscription$/.test(l) || l.endsWith("Claude subscription"))).toBe(true);
   });
 });
