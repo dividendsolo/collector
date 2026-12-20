@@ -1242,6 +1242,24 @@ describe("install.sh asks about the other machines to watch (collector#15)", () 
     "Host dev\n  HostName dev.example.com\n\nHost vps\n  HostName vps.example.com\n\nHost *\n  ServerAliveInterval 30\n";
   const withHosts = { ssh: { config: SSH_CONFIG, answers: ["dev"] } };
 
+  it("never offers a code host (github.com, gitlab.com, bitbucket.org) as a machine to watch", () => {
+    const config =
+      "Host *\n  AddKeysToAgent yes\n\nHost github.com\n  IdentityFile ~/.ssh/id_ed25519\n\nHost gitlab.com bitbucket.org\n\nHost dev\n  HostName dev.example.com\n";
+    const w = frameWorld(answers, "\n", undefined, { ssh: { config, answers: [] } });
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("Collector found 1 host in ~/.ssh/config:\n  1. dev\n");
+    expect(w.stdout).not.toContain("github.com");
+    expect(w.stdout).not.toContain("gitlab.com");
+  });
+
+  it("with only a code host in ~/.ssh/config, says it found no host, and asks for one to type", () => {
+    const w = frameWorld(answers, "\n", undefined, {
+      ssh: { config: "Host github.com\n  IdentityFile ~/.ssh/k\n", answers: [] },
+    });
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("Collector found no host in ~/.ssh/config.");
+  });
+
   it("lists the hosts in ~/.ssh/config, tests each, and saves only the one that answers", () => {
     const w = frameWorld(answers, "1,2\n", undefined, withHosts);
     expect(w.code).toBe(0);

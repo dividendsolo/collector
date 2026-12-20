@@ -863,11 +863,12 @@ try {
   text = fs.readFileSync(path.join(process.argv[1], ".ssh", "config"), "utf8");
 } catch (e) {}
 const names = [];
+const codeHosts = /^(ssh\.)?(github\.com|gitlab\.com|bitbucket\.org|codeberg\.org|ssh\.dev\.azure\.com|vs-ssh\.visualstudio\.com)$/i;
 for (const raw of text.split("\n")) {
   const parts = raw.trim().split(/\s+/);
   if (!parts.length || parts[0].toLowerCase() !== "host") continue;
   for (const name of parts.slice(1)) {
-    if (name.startsWith("-") || /[*?!]/.test(name) || names.includes(name)) continue;
+    if (name.startsWith("-") || /[*?!]/.test(name) || codeHosts.test(name) || names.includes(name)) continue;
     names.push(name);
   }
 }
