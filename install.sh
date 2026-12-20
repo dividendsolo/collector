@@ -417,9 +417,13 @@ case "$CONFIG_PATH" in
   "~/"*) CONFIG_PATH="$HOME/${CONFIG_PATH#??}" ;;
 esac
 
-script_on_stdin=1
+headless=1
 if [ -f "$0" ] && [ "$(head -c 2 "$0" 2>/dev/null)" = "#!" ]; then
-  script_on_stdin=0
+  exec 3<&0
+  headless=0
+elif [ -z "${COLLECTOR_NO_TTY:-}" ] && (: < /dev/tty) 2>/dev/null; then
+  exec 3< /dev/tty
+  headless=0
 fi
 
 here=""
@@ -510,10 +514,10 @@ ask_yes_no() {
   while :; do
     printf '%s [Y/n] ' "$prompt"
     reply=""
-    if [ "$script_on_stdin" = 0 ]; then
-      IFS= read -r reply || die "no answer to: $prompt"
+    if [ "$headless" = 0 ]; then
+      IFS= read -r reply <&3 || die "no answer to: $prompt"
     fi
-    if [ -t 0 ]; then :; else printf '\n'; fi
+    if [ -t 3 ]; then :; else printf '\n'; fi
     case "$reply" in
       "" | y | Y | yes | YES | Yes) eval "$target=yes"; return ;;
       n | N | no | NO | No) eval "$target=no"; return ;;
@@ -544,10 +548,10 @@ ask_name() {
   while :; do
     printf 'Collector shows your name in the Inbox and on every card it moves. Your first name? [%s] ' "$default"
     answer=""
-    if [ "$script_on_stdin" = 0 ]; then
-      IFS= read -r answer || die "no answer to: Your first name"
+    if [ "$headless" = 0 ]; then
+      IFS= read -r answer <&3 || die "no answer to: Your first name"
     fi
-    if [ -t 0 ]; then :; else printf '\n'; fi
+    if [ -t 3 ]; then :; else printf '\n'; fi
     [ -n "$answer" ] || answer="$default"
     if name_ok "$answer"; then
       name="$answer"
@@ -573,14 +577,14 @@ ask_card_store() {
   while [ -z "$store_address" ]; do
     printf "The card store's address (for example http://192.0.2.10:4100): "
     answer=""
-    if [ "$script_on_stdin" = 0 ]; then
-      IFS= read -r answer || die "no answer to: The card store's address (for example http://192.0.2.10:4100). a card store on a server needs its address: answer --cards local or --cards github to skip it"
+    if [ "$headless" = 0 ]; then
+      IFS= read -r answer <&3 || die "no answer to: The card store's address (for example http://192.0.2.10:4100). a card store on a server needs its address: answer --cards local or --cards github to skip it"
     fi
-    if [ -t 0 ]; then :; else printf '\n'; fi
+    if [ -t 3 ]; then :; else printf '\n'; fi
     case "$answer" in
       http://?* | https://?*) store_address="${answer%/}" ;;
       "")
-        if [ -t 0 ]; then
+        if [ -t 3 ]; then
           say "a card store on a server needs its address: answer 1 or 2 to keep the cards where they are"
         else
           die "a card store on a server needs its address: answer --cards local or --cards github to skip it"
@@ -592,13 +596,13 @@ ask_card_store() {
   while [ -z "$store_key" ]; do
     printf "This machine's key for that store: "
     answer=""
-    if [ "$script_on_stdin" = 0 ]; then
-      IFS= read -r answer || die "no answer to: This machine's key for that store. a card store on a server needs its key: answer --card-store-key <key>, or --cards local"
+    if [ "$headless" = 0 ]; then
+      IFS= read -r answer <&3 || die "no answer to: This machine's key for that store. a card store on a server needs its key: answer --card-store-key <key>, or --cards local"
     fi
-    if [ -t 0 ]; then :; else printf '\n'; fi
+    if [ -t 3 ]; then :; else printf '\n'; fi
     if [ "${#answer}" -ge 16 ]; then
       store_key="$answer"
-    elif [ -t 0 ]; then
+    elif [ -t 3 ]; then
       say "the key is at least 16 characters"
     else
       die "a card store on a server needs its key: answer --card-store-key <key>, or --cards local"
@@ -615,10 +619,10 @@ ask_cards() {
       printf 'Cards live in 1) a card store on this Mac, 3) a card store on a server? [1] '
     fi
     answer=""
-    if [ "$script_on_stdin" = 0 ]; then
-      IFS= read -r answer || die "no answer to: Cards live in 1) a card store on this Mac, 2) GitHub issues, or 3) a card store on a server"
+    if [ "$headless" = 0 ]; then
+      IFS= read -r answer <&3 || die "no answer to: Cards live in 1) a card store on this Mac, 2) GitHub issues, or 3) a card store on a server"
     fi
-    if [ -t 0 ]; then :; else printf '\n'; fi
+    if [ -t 3 ]; then :; else printf '\n'; fi
     case "$answer" in
       "" | 1 | local)
         cards=local
@@ -645,10 +649,10 @@ settle_cards() {
   store_port=""
   [ "$cards" = local ] || return 0
   store_port=4100
-  while [ "$store_port" -lt 4120 ] && ! port_free "$store_port"; do
+  while [ "$store_port" -lt 4120 ] && { [ "$store_port" = "$PORT" ] || ! port_free "$store_port"; }; do
     store_port=$((store_port + 1))
   done
-  port_free "$store_port" ||
+  [ "$store_port" != "$PORT" ] && port_free "$store_port" ||
     die "ports 4100 to 4120 are all in use: free one, or run the store on a server with --cards server"
 }
 
@@ -922,8 +926,8 @@ choose_hosts() {
   say "Collector reads another machine's jobs by running python3 there over ssh, and warns you when a run on it fails."
   printf '%s ' "Do you have a VPS, a server or another computer you want Collector to watch? $how"
   reply=""
-  IFS= read -r reply || die "no answer to: Do you have a VPS, a server or another computer you want Collector to watch?"
-  if [ -t 0 ]; then :; else printf '\n'; fi
+  IFS= read -r reply <&3 || die "no answer to: Do you have a VPS, a server or another computer you want Collector to watch?"
+  if [ -t 3 ]; then :; else printf '\n'; fi
   read_hosts "$reply"
 }
 
@@ -1089,8 +1093,8 @@ ask_ai_usage() {
   show_ai_providers
   printf '%s ' "Type the numbers to change, or press Enter for the ticked ones:"
   reply=""
-  IFS= read -r reply || die "no answer to: Show usage from your AI providers?"
-  if [ -t 0 ]; then :; else printf '\n'; fi
+  IFS= read -r reply <&3 || die "no answer to: Show usage from your AI providers?"
+  if [ -t 3 ]; then :; else printf '\n'; fi
   toggle_ai "$reply"
 }
 
@@ -1237,8 +1241,8 @@ ask_service_key() {
   while :; do
     printf 'Paste %s (it goes in %s as %s), or press Enter to skip it: ' "$(service_hint "$1")" "$ENV_PATH" "$var"
     answer=""
-    IFS= read -r answer || die "no answer to: Paste $(service_hint "$1")"
-    if [ -t 0 ]; then :; else printf '\n'; fi
+    IFS= read -r answer <&3 || die "no answer to: Paste $(service_hint "$1")"
+    if [ -t 3 ]; then :; else printf '\n'; fi
     case "$answer" in
       "") return 0 ;;
       *" "*) say "a key has no spaces in it" ;;
@@ -1256,8 +1260,8 @@ ask_youtube_channel() {
   while :; do
     printf "Your YouTube channel's ID (it starts with UC), or press Enter to skip it: "
     answer=""
-    IFS= read -r answer || die "no answer to: Your YouTube channel's ID"
-    if [ -t 0 ]; then :; else printf '\n'; fi
+    IFS= read -r answer <&3 || die "no answer to: Your YouTube channel's ID"
+    if [ -t 3 ]; then :; else printf '\n'; fi
     case "$answer" in
       "") return 0 ;;
       UC*)
@@ -1301,8 +1305,8 @@ ask_services() {
   show_services
   printf '%s ' "Type the numbers to change, or press Enter for the ticked ones:"
   reply=""
-  IFS= read -r reply || die "no answer to: Show other services you pay for?"
-  if [ -t 0 ]; then :; else printf '\n'; fi
+  IFS= read -r reply <&3 || die "no answer to: Show other services you pay for?"
+  if [ -t 3 ]; then :; else printf '\n'; fi
   toggle_services "$reply"
   ask_service_keys
 }
@@ -1458,8 +1462,8 @@ ask_sites() {
   show_sites
   printf '%s' "Enter keeps these, or type the numbers to change and the sites to add: "
   reply=""
-  IFS= read -r reply || die "no answer to: Which sites should Collector watch?"
-  if [ -t 0 ]; then :; else printf '\n'; fi
+  IFS= read -r reply <&3 || die "no answer to: Which sites should Collector watch?"
+  if [ -t 3 ]; then :; else printf '\n'; fi
   toggle_sites "$reply"
 }
 
@@ -1611,8 +1615,8 @@ ask_projects() {
   show_projects
   printf '%s' "Enter keeps these, or type the numbers to change and the repos to add (owner/name): "
   reply=""
-  IFS= read -r reply || die "no answer to: Which repos are products?"
-  if [ -t 0 ]; then :; else printf '\n'; fi
+  IFS= read -r reply <&3 || die "no answer to: Which repos are products?"
+  if [ -t 3 ]; then :; else printf '\n'; fi
   toggle_projects "$reply"
 }
 
@@ -1768,8 +1772,8 @@ ask_vendors() {
   show_vendors
   printf '%s' "Enter keeps these, or type the numbers to change: "
   reply=""
-  IFS= read -r reply || die "no answer to: Which status pages should Collector watch?"
-  if [ -t 0 ]; then :; else printf '\n'; fi
+  IFS= read -r reply <&3 || die "no answer to: Which status pages should Collector watch?"
+  if [ -t 3 ]; then :; else printf '\n'; fi
   toggle_vendors "$reply"
 }
 
@@ -1912,8 +1916,8 @@ ask_payment_key() {
   while :; do
     printf 'Paste %s for %s (it goes in %s as %s), or press Enter to skip it: ' "$(payment_says "$2")" "$1" "$ENV_PATH" "$payment_var"
     payment_key=""
-    IFS= read -r payment_key || die "no answer to: Paste $(payment_says "$2")"
-    if [ -t 0 ]; then :; else printf '\n'; fi
+    IFS= read -r payment_key <&3 || die "no answer to: Paste $(payment_says "$2")"
+    if [ -t 3 ]; then :; else printf '\n'; fi
     case "$payment_key" in
       "") return 0 ;;
       *" "*) say "a key has no spaces in it" ;;
@@ -1936,8 +1940,8 @@ ask_payment_provider() {
       printf 'Which provider does %s take payments with (stripe, polar, or none)? ' "$payment_product"
     fi
     payment_reply=""
-    IFS= read -r payment_reply || die "no answer to: Which provider does $payment_product take payments with"
-    if [ -t 0 ]; then :; else printf '\n'; fi
+    IFS= read -r payment_reply <&3 || die "no answer to: Which provider does $payment_product take payments with"
+    if [ -t 3 ]; then :; else printf '\n'; fi
     case "$payment_reply" in
       "") payment_pick="$payment_current" ;;
       none | no) payment_pick="" ;;
@@ -1990,10 +1994,10 @@ ask_github() {
   say "Collector reads cards, pull requests, merges, CI and deploys from GitHub with the gh command, and warns when its Actions minutes run out."
   if ! github_signed_in; then
     say "gh is not signed in."
-    if [ -t 0 ]; then
+    if [ -t 3 ]; then
       ask_yes_no "Sign in now with gh auth login?" sign_in
       if [ "$sign_in" = yes ]; then
-        gh auth login && github_signed_in || say "  gh auth login did not finish."
+        gh auth login <&3 && github_signed_in || say "  gh auth login did not finish."
       fi
     else
       say "  Run gh auth login, then run this install again."
@@ -2355,7 +2359,7 @@ fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
 
 if [ -n "$CONTAINER" ]; then
   container="$CONTAINER"
-elif [ "$script_on_stdin" = 1 ]; then
+elif [ "$headless" = 1 ]; then
   container=yes
 else
   ask_container
@@ -2363,7 +2367,7 @@ fi
 
 if [ -n "$START_AT_LOGIN" ]; then
   start_at_login="$START_AT_LOGIN"
-elif [ "$script_on_stdin" = 1 ]; then
+elif [ "$headless" = 1 ]; then
   start_at_login=yes
 else
   ask_start_at_login
@@ -2371,7 +2375,7 @@ fi
 
 if [ -n "$GITHUB" ]; then
   github="$GITHUB"
-elif [ "$script_on_stdin" = 1 ]; then
+elif [ "$headless" = 1 ]; then
   if github_answers && github_signed_in; then
     github=yes
   else
@@ -2389,7 +2393,7 @@ fi
 
 if [ -n "$CARDS" ]; then
   cards="$CARDS"
-elif [ "$script_on_stdin" = 1 ]; then
+elif [ "$headless" = 1 ]; then
   cards=local
 else
   ask_cards
@@ -2406,7 +2410,7 @@ if [ "$cards" = server ]; then
     store_key="$SERVER_KEY"
   fi
   if [ -z "$store_address" ] || [ -z "$store_key" ]; then
-    if [ "$script_on_stdin" = 1 ]; then
+    if [ "$headless" = 1 ]; then
       die "--cards server needs --card-store-url and --card-store-key"
     fi
     ask_card_store
@@ -2420,14 +2424,14 @@ hermes=""
 crew=""
 if hermes_here && [ -n "$HERMES" ]; then
   hermes="$HERMES"
-elif hermes_here && [ "$script_on_stdin" = 1 ]; then
+elif hermes_here && [ "$headless" = 1 ]; then
   hermes=yes
 elif hermes_here; then
   ask_hermes
 fi
 if crew_here && [ -n "$CREW" ]; then
   crew="$CREW"
-elif crew_here && [ "$script_on_stdin" = 1 ]; then
+elif crew_here && [ "$headless" = 1 ]; then
   crew=yes
 elif crew_here; then
   ask_crew
@@ -2436,7 +2440,7 @@ read_scheduled
 scheduled=""
 if scheduled_here && [ -n "$SCHEDULED" ]; then
   scheduled="$SCHEDULED"
-elif scheduled_here && [ "$script_on_stdin" = 1 ]; then
+elif scheduled_here && [ "$headless" = 1 ]; then
   scheduled=yes
 elif scheduled_here; then
   ask_scheduled
@@ -2450,7 +2454,7 @@ if [ -n "$MACHINES" ]; then
   if [ "$MACHINES" != none ]; then
     read_hosts "$MACHINES"
   fi
-elif [ "$script_on_stdin" = 1 ]; then
+elif [ "$headless" = 1 ]; then
   machines_tried=0
 else
   machines_tried=1
@@ -2476,7 +2480,7 @@ if [ -n "$AI_USAGE" ]; then
       fi
     done
   fi
-elif [ "$script_on_stdin" = 0 ]; then
+elif [ "$headless" = 0 ]; then
   ask_ai_usage
 fi
 
@@ -2492,7 +2496,7 @@ if [ -n "$SERVICES" ]; then
     done
   fi
   report_service_gaps
-elif [ "$script_on_stdin" = 0 ]; then
+elif [ "$headless" = 0 ]; then
   ask_services
 fi
 
@@ -2513,7 +2517,7 @@ else
   read_sites
   if [ -n "$site_urls" ]; then
     sites_answered=1
-    if [ "$script_on_stdin" = 0 ]; then
+    if [ "$headless" = 0 ]; then
       ask_sites
     fi
   fi
@@ -2538,7 +2542,7 @@ if [ "$github" = yes ]; then
     read_projects
     if [ -n "$project_repos" ]; then
       projects_answered=1
-      if [ "$script_on_stdin" = 0 ]; then
+      if [ "$headless" = 0 ]; then
         ask_projects
       fi
     fi
@@ -2566,7 +2570,7 @@ else
   read_vendor_pages
   if [ -n "$vendor_pages" ]; then
     vendors_answered=1
-    if [ "$script_on_stdin" = 0 ]; then
+    if [ "$headless" = 0 ]; then
       ask_vendors
     fi
   fi
@@ -2602,7 +2606,7 @@ if [ -n "$PAYMENTS" ]; then
   report_payment_gaps
 else
   read_payments
-  if [ -n "$payment_products" ] && [ "$script_on_stdin" = 0 ]; then
+  if [ -n "$payment_products" ] && [ "$headless" = 0 ]; then
     payments_answered=1
     ask_payments
   fi
@@ -2611,7 +2615,7 @@ fi
 name_item=$((payments_item + 1))
 if [ -n "$NAME" ]; then
   name="$NAME"
-elif [ "$script_on_stdin" = 1 ]; then
+elif [ "$headless" = 1 ]; then
   name="$(env_value COLLECTOR_OWNER)"
   [ -n "$name" ] || name="$(account_name)"
 else
@@ -2623,7 +2627,7 @@ if in_words youtube "$paid_ticked"; then
   youtube_saved="$youtube_channel"
 fi
 
-if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ -n "$GITHUB" ] || [ -n "$CARDS" ] || [ -n "$HERMES" ] || [ -n "$CREW" ] || [ -n "$SCHEDULED" ] || [ -n "$MACHINES" ] || [ "$script_on_stdin" = 1 ]; then
+if [ -n "$CONTAINER" ] || [ -n "$START_AT_LOGIN" ] || [ -n "$GITHUB" ] || [ -n "$CARDS" ] || [ -n "$HERMES" ] || [ -n "$CREW" ] || [ -n "$SCHEDULED" ] || [ -n "$MACHINES" ] || [ "$headless" = 1 ]; then
   show_summary
 else
   while :; do
@@ -2658,8 +2662,8 @@ else
     menu="$menu, $name_item to change your first name"
     printf '%s, or press Enter to start: ' "$menu"
     choice=""
-    IFS= read -r choice || die "no answer to: $menu, or press Enter to start"
-    if [ -t 0 ]; then :; else printf '\n'; fi
+    IFS= read -r choice <&3 || die "no answer to: $menu, or press Enter to start"
+    if [ -t 3 ]; then :; else printf '\n'; fi
     case "$choice" in
       "") break ;;
       1) ask_container ;;
@@ -2880,6 +2884,8 @@ export COLLECTOR_OWNER
 
 if [ "$mode" = kiri ]; then
   kiri_bin="$(find_kiri)"
+  COLLECTOR_COMMIT="$(git -C "$src" rev-parse HEAD 2>/dev/null || true)"
+  export COLLECTOR_COMMIT
   say "Building and starting Collector in Kiri"
   if [ "$cards" = local ] || [ "$cards" = server ]; then
     CARD_STORE_KEY="$store_key"
