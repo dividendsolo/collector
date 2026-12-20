@@ -456,6 +456,33 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
     expect(w.kiri).toBe("");
   });
 
+  it("with no terminal at all, under dash (Linux's sh), a piped install still runs instead of dying on /dev/tty", () => {
+    const dash = spawnSync("which", ["dash"], { encoding: "utf8" }).stdout.trim();
+    expect(dash).not.toBe("");
+    const r = spawnSync(
+      "python3",
+      ["-c", "import os, sys\nos.setsid()\nos.execvp(sys.argv[1], sys.argv[1:])", dash, "-s", "--", "--help"],
+      { input: INSTALL, encoding: "utf8" },
+    );
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("--start-at-login");
+    const probe = spawnSync(
+      "python3",
+      [
+        "-c",
+        "import os, sys\nos.setsid()\nos.execvp(sys.argv[1], sys.argv[1:])",
+        dash,
+        "-c",
+        INSTALL.split("\nhere=")[0].split("\nheadless=1")[1]
+          ? `set -eu\nheadless=1${INSTALL.split("\nheadless=1")[1].split("\nhere=")[0]}\necho headless=$headless`
+          : "exit 9",
+      ],
+      { encoding: "utf8" },
+    );
+    expect(probe.status).toBe(0);
+    expect(probe.stdout).toContain("headless=1");
+  });
+
   it("with no terminal at all, a piped install takes the defaults and waits for nothing", () => {
     const w = frameWorld(["--start-at-login", "no"], "", undefined, { kiri: true, brew: true, piped: true });
     expect(w.code).toBe(0);

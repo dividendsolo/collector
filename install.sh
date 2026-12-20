@@ -421,7 +421,7 @@ headless=1
 if [ -f "$0" ] && [ "$(head -c 2 "$0" 2>/dev/null)" = "#!" ]; then
   exec 3<&0
   headless=0
-elif [ -z "${COLLECTOR_NO_TTY:-}" ] && { : < /dev/tty; } 2>/dev/null; then
+elif [ -z "${COLLECTOR_NO_TTY:-}" ] && (: < /dev/tty) 2>/dev/null; then
   exec 3< /dev/tty
   headless=0
 fi

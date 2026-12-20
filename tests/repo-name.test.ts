@@ -10,7 +10,7 @@ const OWNER = "dividendsolo";
 const PUBLIC_REPO = `${OWNER}/collector`;
 const PRIVATE_REPO = `${PUBLIC_REPO}-private`;
 
-const PUBLIC_FILES = new Set(["install.sh", "README.md"]);
+const PUBLIC_FILES = new Set(["install.sh", "uninstall.sh", "README.md"]);
 
 const RENAMER = "lib/rename-repo.ts";
 
@@ -19,7 +19,7 @@ const MAY_NAME_THE_PUBLIC_REPO = new Set([...PUBLIC_FILES, RENAMER]);
 const OLD = new RegExp(`${OWNER}\\\\?/collector(?![\\w-])`, "g");
 const PUBLIC_ADDRESSES: [RegExp, RegExp][] = [
   [/github\.com\/$/, /^(?:\.git)?(?!\.?[\w/-])/],
-  [/raw\.githubusercontent\.com\/$/, /^\/main\/install\.sh(?!\.?[\w/-])/],
+  [/raw\.githubusercontent\.com\/$/, /^\/main\/(?:un)?install\.sh(?!\.?[\w/-])/],
 ];
 
 const publicAddress = (before: string, after: string) =>

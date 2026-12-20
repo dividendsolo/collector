@@ -68,11 +68,15 @@ describe("uninstall.sh takes back everything install.sh put on the machine", () 
 
   it("asks before it deletes anything, and a no deletes nothing", () => {
     const w = installed();
-    const r = spawnSync("/bin/sh", [UNINSTALL], {
-      encoding: "utf8",
-      input: "n\n",
-      env: { HOME: w.home, PATH: `${path.dirname(w.checkout)}/../bin:/usr/bin:/bin`, NODE_ENV: "test" },
-    });
+    const r = spawnSync(
+      "python3",
+      ["-c", "import os, sys\nos.setsid()\nos.execvp(sys.argv[1], sys.argv[1:])", "/bin/sh", UNINSTALL],
+      {
+        encoding: "utf8",
+        input: "n\n",
+        env: { HOME: w.home, PATH: `${path.dirname(w.checkout)}/../bin:/usr/bin:/bin`, NODE_ENV: "test" },
+      },
+    );
     expect(r.stdout).toContain("Remove Collector");
     expect(fs.existsSync(w.checkout)).toBe(true);
     expect(fs.existsSync(w.state)).toBe(true);

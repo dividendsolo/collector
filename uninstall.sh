@@ -75,7 +75,7 @@ fi
 
 if [ "$YES" = 0 ]; then
   answer=""
-  if { : < /dev/tty; } 2>/dev/null; then
+  if (: < /dev/tty) 2>/dev/null; then
     printf 'Remove Collector? [y/N] '
     IFS= read -r answer < /dev/tty || answer=""
   else
