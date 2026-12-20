@@ -12,7 +12,6 @@ or review run of every card this machine has run, and with `crew-runs <from> <to
 time falls in that window, for the Crew page's replay.
 """
 import glob
-import hashlib
 import json
 import os
 import platform
@@ -29,7 +28,7 @@ import time
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
-from readers import crontab, docker, hermes, launchd, network, ufw
+from readers import crontab, docker, hermes, inbox, launchd, network, notices, ufw
 
 HOME = os.path.expanduser("~")
 HERMES = os.path.join(HOME, ".hermes")
@@ -2646,126 +2645,33 @@ def watch_rows(now, entries=None, ps_out=None, jobs=None, self_pid=None):
 
 
 NOTICES = os.path.join(".hermes", "notices")
-NOTICE_KEEP_S = 21 * 86400
 NOTICE_TAIL = 64 * 1024
-NOTICE_SCHEMES = ("http://", "https://")
-PAGE_SCHEME = "#/"
 
 
-def iso_epoch(at):
-    """The epoch second an ISO `at` names, or None when it is missing or unreadable."""
-    try:
-        return datetime.fromisoformat(str(at).replace("Z", "+00:00")).timestamp()
-    except (TypeError, ValueError):
-        return None
-
-
-def notice_resolved(entry, later):
-    """A sign-in line resolves every notice before it for the same machine and provider."""
-    if not entry.get("machine") or not entry.get("provider"):
-        return False
-    return any(isinstance(e, dict) and e.get("resolved") and e.get("machine") == entry["machine"]
-               and e.get("provider") == entry["provider"] for e in later)
-
-
-def notices_rows(now, home=HOME, keep_s=NOTICE_KEEP_S):
-    """One row per notice line under `<home>/.hermes/notices/*.jsonl` (collector#82), oldest first.
-
-    Nothing here is another job's failure: a file that is not there, a line that is not JSON, a line that is not an
-    object, a line with no `text` and a line older than `keep_s` are each skipped, so one bad file cannot take a
-    machine's whole read down. A line with no readable `at` is kept — a job that wrote one meant it.
+def notices_rows(now, home=HOME, keep_s=notices.KEEP_S):
+    """One row per notice line under `<home>/.hermes/notices/*.jsonl` (collector#82), oldest first: the text of each
+    file, handed to `notices.read`, which keeps a bad line, an old line and a resolved line out of the rows.
     """
-    rows = []
-    for path in sorted(glob.glob(os.path.join(home, NOTICES, "*.jsonl"))):
-        entries = []
-        for line in tail_text(path, NOTICE_TAIL).splitlines():
-            try:
-                entries.append(json.loads(line))
-            except ValueError:
-                continue
-        for i, entry in enumerate(entries):
-            if not isinstance(entry, dict) or not str(entry.get("text") or "").strip():
-                continue
-            if notice_resolved(entry, entries[i + 1:]):
-                continue
-            at = iso_epoch(entry.get("at"))
-            if at is not None and now.timestamp() - at > keep_s:
-                continue
-            href = str(entry["href"]) if entry.get("href") else ""
-            if not (href.lower().startswith(NOTICE_SCHEMES) or href.startswith(PAGE_SCHEME)):
-                href = None
-            row = {
-                "key": str(entry.get("key") or entry["text"]),
-                "level": str(entry.get("level") or "info"),
-                "text": str(entry["text"]),
-                "href": href,
-                "at": at,
-            }
-            if entry.get("machine") and entry.get("provider"):
-                row["login"] = {"machine": str(entry["machine"]), "provider": str(entry["provider"])}
-            rows.append(row)
-    return sorted(rows, key=lambda r: r["at"] or 0)
+    texts = [tail_text(path, NOTICE_TAIL) for path in sorted(glob.glob(os.path.join(home, NOTICES, "*.jsonl")))]
+    value, _ = notices.read(texts, now, keep_s)
+    return value
 
 
 INBOX = os.path.join(".hermes", "inbox")
 INBOX_TAIL = 512 * 1024
-INBOX_SCHEMES = ("http://", "https://")
-OWNER = (os.environ.get("COLLECTOR_OWNER") or "owner").strip().lower() or "owner"
-
-
-def inbox_id(entry):
-    """The row's own identity: the `id` its writer set, else a digest of the line's own facts.
-
-    Handled is kept per id, so a line the writer gave no id still reads as the same row every time the machine is
-    read. A writer's own id wins, since it is the writer that knows one message from another.
-    """
-    given = str(entry.get("id") or "").strip()
-    if given:
-        return given
-    seed = "\x1f".join(str(entry.get(key) or "") for key in ("at", "source", "text"))
-    return hashlib.sha1(seed.encode("utf-8")).hexdigest()[:16]
-
-
-def inbox_to(entry):
-    """The name a message line is addressed to (collector#577).
-
-    A line's own `to` is who it is for: a sender that writes a lane's name is talking to that lane, and the page
-    keeps the line as the agents' log. A line with no `to`, and every line written before this field existed, was
-    meant for the owner.
-    """
-    to = entry.get("to")
-    return to.strip() if isinstance(to, str) and to.strip() else OWNER
+OWNER = (os.environ.get("COLLECTOR_OWNER") or inbox.OWNER).strip().lower() or inbox.OWNER
 
 
 def inbox_rows(home=HOME, tail=INBOX_TAIL):
-    """One row per message line under `<home>/.hermes/inbox/*.jsonl` (collector#250), oldest first.
+    """One row per message line under `<home>/.hermes/inbox/*.jsonl` (collector#250), oldest first: the text of each
+    file, handed to `inbox.read` with the name this machine's owner reads as.
 
     Every message Hermes or a job sends the owner on Signal is one line here, and the page shows one row per line until
-    it is Handled. Nothing here is another job's failure: a file that is not there, a line that is not JSON, a line
-    that is not an object and a line with no `text` are each skipped, so one bad file cannot take a machine's whole
-    read down. A line with no readable `at` is kept — a job that wrote one meant it — and sorts as the oldest.
+    it is Handled.
     """
-    rows = []
-    for path in sorted(glob.glob(os.path.join(home, INBOX, "*.jsonl"))):
-        for line in tail_text(path, tail).splitlines():
-            try:
-                entry = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(entry, dict) or not str(entry.get("text") or "").strip():
-                continue
-            href = str(entry["href"]) if entry.get("href") else ""
-            if not href.lower().startswith(INBOX_SCHEMES):
-                href = None
-            rows.append({
-                "id": inbox_id(entry),
-                "source": str(entry.get("source") or ""),
-                "to": inbox_to(entry),
-                "text": str(entry["text"]),
-                "href": href,
-                "at": iso_epoch(entry.get("at")),
-            })
-    return sorted(rows, key=lambda r: r["at"] or 0)
+    texts = [tail_text(path, tail) for path in sorted(glob.glob(os.path.join(home, INBOX, "*.jsonl")))]
+    value, _ = inbox.read(texts, OWNER)
+    return value
 
 
 def main():
