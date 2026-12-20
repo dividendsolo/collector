@@ -42,7 +42,7 @@ function installed({ container = true, otherJob = true } = {}) {
     spawnSync("/bin/sh", [UNINSTALL, ...args], {
       cwd: dir,
       encoding: "utf8",
-      env: { HOME: home, PATH: `${bin}:/usr/bin:/bin` },
+      env: { HOME: home, PATH: `${bin}:/usr/bin:/bin`, NODE_ENV: "test" },
     });
   const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "");
   return { home, agents, checkout, state, run, calls };
@@ -71,7 +71,7 @@ describe("uninstall.sh takes back everything install.sh put on the machine", () 
     const r = spawnSync("/bin/sh", [UNINSTALL], {
       encoding: "utf8",
       input: "n\n",
-      env: { HOME: w.home, PATH: `${path.dirname(w.checkout)}/../bin:/usr/bin:/bin` },
+      env: { HOME: w.home, PATH: `${path.dirname(w.checkout)}/../bin:/usr/bin:/bin`, NODE_ENV: "test" },
     });
     expect(r.stdout).toContain("Remove Collector");
     expect(fs.existsSync(w.checkout)).toBe(true);
