@@ -77,15 +77,11 @@ interface Row {
 function read(files: Record<string, { content: string }>, env?: NodeJS.ProcessEnv): Row[] {
   const owner = (env?.COLLECTOR_OWNER ?? "owner").trim().toLowerCase() || "owner";
   return JSON.parse(
-    execFileSync(
-      "python3",
-      [path.join(ROOT, "tests", "snapshot-readers.driver.py")],
-      {
-        cwd: ROOT,
-        input: JSON.stringify({ reader: "inbox", args: [textsOf(files), owner] }),
-        encoding: "utf8",
-      },
-    ),
+    execFileSync("python3", [path.join(ROOT, "tests", "snapshot-readers.driver.py")], {
+      cwd: ROOT,
+      input: JSON.stringify({ reader: "inbox", args: [textsOf(files), owner] }),
+      encoding: "utf8",
+    }),
   ).value as Row[];
 }
 

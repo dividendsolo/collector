@@ -12,7 +12,12 @@ const at = (day: string, clock: string) => Math.floor(new Date(`${day}T${clock}`
 const FROM = at("2026-12-03", "00:00:00");
 const TO = at("2026-12-04", "00:00:00");
 
-const read = (testCase: { from: number; to: number; files?: Record<string, { mtime?: number }>; missing?: boolean }) => {
+const read = (testCase: {
+  from: number;
+  to: number;
+  files?: Record<string, { mtime?: number }>;
+  missing?: boolean;
+}) => {
   const dir = folder(testCase.files ?? {});
   return ask("replay", { args: [testCase.from, testCase.to, testCase.missing ? path.join(dir, "not-there") : dir] })
     .value as Listing;
