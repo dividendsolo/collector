@@ -1,14 +1,16 @@
+import { z } from "zod";
 import { config } from "@/lib/server/config";
 import { snapshot } from "@/lib/server/machines";
 import { loginCommand, startLogin } from "@/lib/server/model-login";
 import { json } from "@/lib/server/respond";
-import { route } from "@/lib/server/route";
+import { write } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
 
-export const POST = route(
-  async (req: Request) => {
-    const body = await req.json().catch(() => ({}));
+const loginWrite = z.object({ machine: z.string().optional(), provider: z.unknown().optional() });
+
+export const POST = write(
+  async (body) => {
     const machine = (config().machines || []).find((m) => m.name === body.machine);
     if (!machine) return json({ ok: false, why: "no such machine" }, 400);
     const cmd = loginCommand(machine, String(body.provider ?? ""));
@@ -19,5 +21,5 @@ export const POST = route(
     else setTimeout(() => snapshot.get({ force: true }).catch(() => {}), 60_000);
     return json(r);
   },
-  { phone: true },
+  { body: loginWrite, phone: true },
 );

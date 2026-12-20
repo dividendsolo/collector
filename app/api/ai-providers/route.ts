@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { type ChainMachine, removalRefusal } from "@/lib/providers";
 import { ai, hideProvider, readableProviders, readerFor, shownSlugs, showProvider } from "@/lib/server/ai";
 import { modelCatalog } from "@/lib/server/catalog";
@@ -13,7 +14,7 @@ import {
 } from "@/lib/server/fallbacks";
 import { snapshot } from "@/lib/server/machines";
 import { json } from "@/lib/server/respond";
-import { route } from "@/lib/server/route";
+import { route, write } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
 
@@ -38,19 +39,25 @@ const answer = (action: string, provider: string, machines: MachineWrite[]) => {
   return json({ ok: true, action, provider, machines });
 };
 
-export const POST = route(
-  async (req: Request) => {
-    const body = await req.json().catch(() => ({}));
-    const action = typeof body?.action === "string" ? body.action : "";
-    const provider = typeof body?.provider === "string" ? body.provider.trim() : "";
-    const model = typeof body?.model === "string" ? body.model.trim() : "";
+const providerWrite = z.object({
+  action: z.string().optional(),
+  provider: z.string().optional(),
+  model: z.string().optional(),
+  machine: z.string().optional(),
+  profile: z.string().optional(),
+  order: z.array(z.unknown()).optional(),
+});
+
+export const POST = write(
+  async (body) => {
+    const action = body.action ?? "";
+    const provider = body.provider?.trim() ?? "";
+    const model = body.model?.trim() ?? "";
 
     if (action === "order") {
-      const target = typeof body?.machine === "string" ? body.machine.trim() : "";
-      const profile = typeof body?.profile === "string" ? body.profile.trim() : "";
-      const order = Array.isArray(body?.order)
-        ? body.order.filter((name: unknown): name is string => typeof name === "string")
-        : [];
+      const target = body.machine?.trim() ?? "";
+      const profile = body.profile?.trim() ?? "";
+      const order = (body.order ?? []).filter((name): name is string => typeof name === "string");
       if (!PROFILE.test(profile)) return json({ ok: false, why: "Name a Hermes profile." }, 400);
       if (!order.length || !order.every((name: string) => PROVIDER.test(name)))
         return json({ ok: false, why: "Name the fallback providers in their new order." }, 400);
@@ -97,5 +104,5 @@ export const POST = route(
 
     return json({ ok: false, why: "Say whether to show, hide, add or remove a provider." }, 400);
   },
-  { phone: true },
+  { body: providerWrite, phone: true },
 );

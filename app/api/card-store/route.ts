@@ -1,26 +1,17 @@
+import { z } from "zod";
 import { closesCard } from "@/lib/card-move";
 import { checkCardWrite, SHORT_REPO } from "@/lib/card-store";
-import {
-  CardStoreError,
-  COMMENT_MAX_BYTES,
-  readStoreCardFor,
-  writeStoreCard,
-  writeStoreCommentFor,
-} from "@/lib/server/card-store";
+import { COMMENT_MAX_BYTES, readStoreCardFor, writeStoreCard, writeStoreCommentFor } from "@/lib/server/card-store";
 import { config } from "@/lib/server/config";
 import { caller } from "@/lib/server/guard";
+import { refusalResponse } from "@/lib/server/refusal";
 import { json } from "@/lib/server/respond";
-import { route } from "@/lib/server/route";
+import { route, write } from "@/lib/server/route";
 import { statusSets } from "@/lib/statuses";
 
 export const dynamic = "force-dynamic";
 
-const statusOf = (code: number | null) => (code && code >= 400 && code < 600 ? code : 502);
-
-const fail = (error: unknown) =>
-  error instanceof CardStoreError
-    ? json({ why: error.message }, statusOf(error.code))
-    : json({ why: String(error) }, 500);
+const fail = (error: unknown) => refusalResponse(error) ?? json({ why: String(error) }, 500);
 
 export const GET = route(async (req) => {
   const q = new URL(req.url).searchParams;
@@ -59,18 +50,23 @@ export const POST = route(
   { phone: "anyone" },
 );
 
-export const PATCH = route(
-  async (req: Request) => {
-    const checked = checkCardWrite(await req.json().catch(() => null));
+const cardWrite = z.object({
+  repo: z.string().optional(),
+  number: z.number().optional(),
+  status: z.string().optional(),
+  priority: z.string().optional(),
+  type: z.string().optional(),
+  area: z.string().optional(),
+});
+
+export const PATCH = write(
+  async (body, req) => {
+    const checked = checkCardWrite(body);
     if (!checked.ok) return json({ why: checked.why }, 400);
     const { status } = checked.write;
     if (caller(req) === "phone" && status && closesCard(status, statusSets(config()).done))
       return json({ why: "closing a card stays on the Mac" }, 403);
-    try {
-      return json(await writeStoreCard(checked.write));
-    } catch (error) {
-      return fail(error);
-    }
+    return json(await writeStoreCard(checked.write));
   },
-  { phone: "anyone" },
+  { body: cardWrite, phone: "anyone" },
 );

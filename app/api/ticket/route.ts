@@ -1,9 +1,10 @@
+import { z } from "zod";
 import { typeLabel } from "@/lib/card-store";
 import { poll, readStatusRepos } from "@/lib/server/board";
 import { cardStoreFailure, cardUrl, createStoreCard, storeRepoSet } from "@/lib/server/card-store";
 import { expandHome } from "@/lib/server/paths";
 import { json } from "@/lib/server/respond";
-import { route } from "@/lib/server/route";
+import { route, write } from "@/lib/server/route";
 import { runText } from "@/lib/server/run";
 import {
   cardFailed,
@@ -27,9 +28,18 @@ export const GET = route(async () => {
   return { repos, storeRepos: [...(held ?? [])] };
 });
 
-export const POST = route(
-  async (req: Request) => {
-    const input = await req.json().catch(() => ({}));
+const ticketWrite = z.object({
+  repo: z.unknown().optional(),
+  title: z.unknown().optional(),
+  body: z.unknown().optional(),
+  type: z.unknown().optional(),
+  priority: z.unknown().optional(),
+  status: z.unknown().optional(),
+  area: z.unknown().optional(),
+});
+
+export const POST = write(
+  async (input) => {
     const roster = (await readStatusRepos()) || [];
     const picked = await targetOf(input, roster);
     if (!picked.ok) return json({ ok: false, why: cardFailed("store", picked.why) }, 502);
@@ -37,7 +47,7 @@ export const POST = route(
     if (!check.ok) return json({ ok: false, why: check.why }, 400);
     return picked.target === "store" ? madeInStore(check.ticket) : madeOnGitHub(check.ticket);
   },
-  { phone: true },
+  { body: ticketWrite, phone: true },
 );
 
 type Picked = { ok: true; target: TicketTarget } | { ok: false; why: string };

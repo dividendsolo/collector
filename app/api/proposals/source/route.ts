@@ -1,49 +1,30 @@
 import { z } from "zod";
 import { readSource, writeSource } from "@/lib/server/proposal-source";
-import { editProposal, listProposals, proposalRefusal, proposalsView } from "@/lib/server/proposals";
+import { editProposal, listProposals, proposalsView } from "@/lib/server/proposals";
 import { json } from "@/lib/server/respond";
-import { route } from "@/lib/server/route";
+import { route, write } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
 
 const saveSchema = z.object({ id: z.string().trim().min(1).max(100), text: z.string() });
 
-async function body(req: Request): Promise<unknown> {
-  try {
-    return await req.json();
-  } catch {
-    return undefined;
-  }
-}
-
 export const GET = route((req) => {
   const source = new URL(req.url).searchParams.get("path") || "";
-  try {
-    return new Response(readSource(source), {
-      headers: {
-        "content-type": "text/plain; charset=utf-8",
-        "content-security-policy": "sandbox",
-        "x-content-type-options": "nosniff",
-      },
-    });
-  } catch (e) {
-    return proposalRefusal(e);
-  }
+  return new Response(readSource(source), {
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Security-Policy": "sandbox",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 });
 
-export const PUT = route(
-  async (req: Request) => {
-    const parsed = saveSchema.safeParse(await body(req));
-    if (!parsed.success) return json({ why: parsed.error.issues[0]?.message ?? "bad request" }, 400);
-    const { id, text } = parsed.data;
-    try {
-      const held = (await listProposals()).find((one) => one.id === id);
-      if (!held) return json({ why: `no proposal with the id ${id}` }, 404);
-      const next = await editProposal(id, { ...held, source: writeSource(id, text) });
-      return next ? json(proposalsView(next)) : json({ why: `no proposal with the id ${id}` }, 404);
-    } catch (e) {
-      return proposalRefusal(e);
-    }
+export const PUT = write(
+  async ({ id, text }) => {
+    const held = (await listProposals()).find((one) => one.id === id);
+    if (!held) return json({ why: `no proposal with the id ${id}` }, 404);
+    const next = await editProposal(id, { ...held, source: writeSource(id, text) });
+    return next ? json(proposalsView(next)) : json({ why: `no proposal with the id ${id}` }, 404);
   },
-  { phone: true },
+  { body: saveSchema, phone: true },
 );
