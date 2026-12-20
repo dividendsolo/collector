@@ -25,7 +25,10 @@ packages and builds it. Then it asks four questions, `Run Collector in a contain
 `Start Collector when you log in? [Y/n]`, `Use the GitHub account gh is signed in to, <login>? [Y/n]` and
 `Cards live in 1) a card store on this Mac, 2) GitHub issues, 3) a card store on a server? [1]`, shows a
 summary with a tick you can change, saves the answers in
-`~/.collector/config.json`, starts Collector on http://127.0.0.1:4000 and opens the dashboard in your browser. A yes
+`~/.collector/config.json`, starts Collector on http://127.0.0.1:4000 and opens the dashboard in your browser. The
+`curl | sh` command asks every question in your terminal too; only an install with no terminal at all, such as an
+agent running it, takes each default and waits for nothing. `--port 4100` serves on another port, and the card store
+on this Mac then takes the next free port. A yes
 to the container question runs Collector in [Kiri](https://runkiri.com/); a missing Kiri is installed with Homebrew,
 and with no Homebrew the install shows https://runkiri.com/ and runs from the folder, the way a no does. When Kiri's
 engine is stopped, the install opens Kiri and waits up to 60 seconds for it; an engine that does not start runs
@@ -61,8 +64,8 @@ with the same `ssh <host> python3 -` read Collector sends every refresh; only th
 `machines` entries after this machine's (`{"name": "loopbox", "ssh": "loopbox"}`), and the ones that do not answer
 are named in the summary and left out. A machine already in the config that the install did not offer and you did not
 type stays as it is, with its name; a listed host you did not pick is removed. Item 8 on the summary asks again and
-replaces the answer. `--machines dev,vps` answers it with no prompt, and `--machines none` adds no host. A `curl | sh`
-install watches this machine alone unless `--machines` names a
+replaces the answer. `--machines dev,vps` answers it with no prompt, and `--machines none` adds no host. An install
+with no terminal to ask in watches this machine alone unless `--machines` names a
 host, so a headless install never opens a connection nobody asked for.
 
 Then it asks whether to show your AI providers' usage: "Show usage from your AI providers?" over one numbered line
@@ -73,7 +76,7 @@ Collector reads it and nothing is copied. Only the
 ticked providers reach the AI usage panel, where each one shows its usage and warns you before a limit; a provider
 Collector has no reader for never appears in the question, and one you listed by hand that Collector cannot read
 stays in the config. `--ai-usage anthropic,minimax` answers it with no prompt, `--ai-usage none` shows none, and
-item 9 on the summary asks again and replaces the answer. A `curl | sh` install ticks the providers it found.
+item 9 on the summary asks again and replaces the answer. An install with no terminal to ask in ticks the providers it found.
 
 Then it asks which other services you pay for: "Show other services you pay for?" over one numbered line each for X API,
 Vercel, Cloudflare, Jog, YouTube and Analytics, every line saying what Collector reads, when it warns you, and the
@@ -83,7 +86,7 @@ takes a tick off or puts it back. For each ticked service the install asks for i
 line is there. YouTube takes no key: Collector charts the channel with the Google token on the machine that holds it, so
 the install asks for the channel's ID and saves it as `youtube` in `config.json`, on the machine that answer already
 names or on this one. A key never goes in `config.json`. `--services x,jog` answers the question with no prompt,
-`--services none` ticks none, and the summary's next item asks again. A `curl | sh` install ticks the services whose
+`--services none` ticks none, and the summary's next item asks again. An install with no terminal to ask in ticks the services whose
 keys are in `.env`.
 
 Then it asks which sites to watch: "Collector opens each site once a minute and warns you when one goes down:" over
@@ -183,6 +186,19 @@ so in a bar above the panels, and the bar's Update button builds and restarts no
 To start it at login on macOS, and to fill in the plists the way a stranger's machine needs them, see
 [Set it up on a Mac](#set-it-up-on-a-mac). Once a checkout is the one being served, leave it alone: `install.sh`
 builds into the `.next` that server is reading, so updates go through `main` and the rebuild job.
+
+## Uninstall
+
+One command takes back everything the install put on the machine: the login jobs, the containers with their card
+store volume and images, the `~/collector` folder and the `~/.collector` state folder. It lists what it removes and
+asks first.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dividendsolo/collector/main/uninstall.sh | sh
+```
+
+`--keep-config` keeps `~/.collector`, so a new install starts from the same answers and cards, and `--yes` removes
+with no question.
 
 ## Set it up on a Mac
 

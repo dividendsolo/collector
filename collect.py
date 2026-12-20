@@ -599,6 +599,8 @@ def launchd_jobs():
             p = plistlib.load(open(path, "rb"))
         except Exception:
             continue
+        if not isinstance(p, dict):
+            continue
         if p.get("StartInterval"):
             schedule = f"every {p['StartInterval'] // 60} min"
         elif p.get("StartCalendarInterval"):
@@ -618,7 +620,7 @@ def launchd_jobs():
             "schedule": schedule,
             "state": "not loaded" if status is None else ("running" if pid not in ("", "-") else "scheduled"),
             "enabled": status is not None,
-            "script": os.path.basename(args[-1].split()[0]) if args else "",
+            "script": os.path.basename(next(iter(args[-1].split()), "")) if args else "",
             "agent": False,
             "last_run_at": None,
             "last_status": None if status is None else ("ok" if status == "0" or pid not in ("", "-") else OK_EXITS.get(label, {}).get(status) or f"exit {status}"),

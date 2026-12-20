@@ -156,6 +156,7 @@ function frameWorld(
     hang?: string;
     account?: string;
     name?: boolean;
+    piped?: boolean;
   } = { kiri: true, brew: true },
 ) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "collector-frame-")));
@@ -214,7 +215,8 @@ function frameWorld(
     `printf 'args=%s\\n' "$*" >> ${kiriLog}\n` +
     `printf 'port=%s\\n' "\${COLLECTOR_HOST_PORT:-}" >> ${kiriLog}\n` +
     `printf 'card_store_key=%s\\n' "\${CARD_STORE_KEY:-}" >> ${kiriLog}\n` +
-    `printf 'card_store_keys=%s\\n' "\${CARD_STORE_KEYS:-}" >> ${kiriLog}\n`;
+    `printf 'card_store_keys=%s\\n' "\${CARD_STORE_KEYS:-}" >> ${kiriLog}\n` +
+    `printf 'commit=%s\\n' "\${COLLECTOR_COMMIT:-}" >> ${kiriLog}\n`;
   const startsEngine = tools.engine === "never" ? "" : `[ "$1" = "-a" ] && [ "$2" = "Kiri" ] && : > ${engine}\n`;
   const cannedSites = (tools.sites ?? []).map((url) => `printf '%s\\n' '${url}'\n`).join("");
   const cannedRepos = (tools.projects ?? ["octo-user/one", "octo-user/two"])
@@ -334,9 +336,11 @@ exit 1
   const answersVendors = tools.vendors !== undefined || args.some((a) => a.startsWith("--vendors"));
   const answersPayments = tools.payments !== undefined || args.some((a) => a.startsWith("--payments"));
   const answersName = tools.name === true || args.some((a) => a.startsWith("--name"));
+  if (tools.piped) script("git", `[ "$1" = "clone" ] || exit 1\nfor last; do :; done\nln -s ${ROOT} "$last"\n`);
   const command = [
-    "/bin/sh",
-    path.join(ROOT, "install.sh"),
+    ...(tools.piped
+      ? ["/bin/sh", "-c", 'exec /bin/sh -s -- "$@" < "$0"', path.join(ROOT, "install.sh")]
+      : ["/bin/sh", path.join(ROOT, "install.sh")]),
     ...args,
     ...(answersAi ? [] : ["--ai-usage", "none"]),
     ...(asksMachines ? [] : ["--machines", "none"]),
@@ -346,7 +350,10 @@ exit 1
     ...(answersPayments ? [] : ["--payments", "none"]),
     ...(answersName ? [] : ["--name", "ada"]),
   ];
-  const [program, ...argv] = tools.tty ? ["python3", "-c", IN_A_TERMINAL, ...command] : command;
+  const NO_TERMINAL = "import os, sys\nos.setsid()\nos.execvp(sys.argv[1], sys.argv[1:])";
+  const [program, ...argv] = tools.tty
+    ? ["python3", "-c", IN_A_TERMINAL, ...command]
+    : ["python3", "-c", NO_TERMINAL, ...command];
   const r = spawnSync(program, argv, {
     cwd: ROOT,
     encoding: "utf8",
@@ -439,6 +446,41 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
     expect(yes.launchctl).toContain("bootstrap");
   });
 
+  it("asks every question in a terminal when the script itself comes down the pipe (`curl | sh`)", () => {
+    const w = frameWorld([], "n\nn\n\n\n\n", undefined, { kiri: true, brew: true, piped: true, tty: true });
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("Run Collector in a container? [Y/n]");
+    expect(w.stdout).toContain("Start Collector when you log in? [Y/n]");
+    expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "no", ...localCards });
+    expect(w.launchctl).toBe("");
+    expect(w.kiri).toBe("");
+  });
+
+  it("with no terminal at all, a piped install takes the defaults and waits for nothing", () => {
+    const w = frameWorld(["--start-at-login", "no"], "", undefined, { kiri: true, brew: true, piped: true });
+    expect(w.code).toBe(0);
+    expect(w.stdout).not.toContain("[Y/n]");
+    expect(w.cfg()).toMatchObject({ container: "yes", start_at_login: "no" });
+  });
+
+  it("with --port on the store's first free port, the card store takes the next one, so the two never share a port", () => {
+    const free = (port: number) =>
+      spawnSync("python3", [
+        "-c",
+        "import socket,sys; s=socket.socket(); sys.exit(0 if s.connect_ex(('127.0.0.1', int(sys.argv[1]))) else 1)",
+        String(port),
+      ]).status === 0;
+    let port = 4100;
+    while (!free(port)) port++;
+    const w = frameWorld(["--container", "no", "--start-at-login", "no", "--port", String(port)], "\n");
+    expect(w.code).toBe(0);
+    const store = w.env().match(/^CARD_STORE_PORT=(\d+)$/m)?.[1];
+    expect(store).toBeDefined();
+    expect(store).not.toBe(String(port));
+    expect(w.cfg().store.url).toBe(`http://127.0.0.1:${store}`);
+    expect(w.opened.trim()).toBe(`http://127.0.0.1:${port}`);
+  });
+
   it("shows a summary whose tick the user can change before starting", () => {
     const w = frameWorld([], "n\nn\n\n\n2\ny\n\n");
     expect(w.code).toBe(0);
@@ -459,6 +501,13 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
 });
 
 describe("install.sh asks about a container and runs it in Kiri (collector#10)", () => {
+  it("builds the container with the commit it holds, so the login job does not rebuild it while the dashboard opens", () => {
+    const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
+    const w = frameWorld(["--container", "yes", "--start-at-login", "yes"], "\n");
+    expect(w.code).toBe(0);
+    expect(w.kiri).toContain(`commit=${head}`);
+  });
+
   it("with --container yes and Kiri running: answers with no prompt, builds and starts Collector in Kiri, and the summary says Kiri", () => {
     const w = frameWorld(["--container", "yes", "--start-at-login", "no"], "\n");
     expect(w.code).toBe(0);
