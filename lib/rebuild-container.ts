@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { lastLine, runGit, short } from "./rebuild";
+import { ghCliSync } from "./server/gh";
 import { STATE_DIR } from "./server/paths";
 
 export const COMMIT_LABEL = "dev.collector.commit";
@@ -80,8 +81,8 @@ export function publishes(port = hostPort()): boolean {
 }
 
 export function ghToken(): string | null {
-  const r = runCommand("gh", ["auth", "token"]);
-  return r.ok && r.stdout ? r.stdout : null;
+  const r = ghCliSync(["auth", "token"], { timeout: 15 });
+  return r.ok && r.data.trim() ? r.data.trim() : null;
 }
 
 export function dnsSuffix(): string | null {

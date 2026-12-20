@@ -1,9 +1,9 @@
 import { swr } from "./cache";
 import { secret } from "./env";
+import { ghApi } from "./gh";
 import { bearer, getJson, HttpError, why } from "./http";
 import { JogRunStoreError, mergeRuns, readRunStore, writeRunStore } from "./jog-runs";
 import { JOG_RUNS_PATH } from "./paths";
-import { run } from "./run";
 
 const API = "https://usejog.com/api";
 const FREE_MINUTES = 5000;
@@ -150,11 +150,12 @@ export function jogError(code: number): string {
 }
 
 async function knownLogins(): Promise<string[]> {
-  const [[user], [orgs]] = await Promise.all([
-    run<{ login?: string }>(["gh", "api", "user"], { timeout: 10 }),
-    run<{ login?: string }[]>(["gh", "api", "user/orgs"], { timeout: 15 }),
+  const [user, orgs] = await Promise.all([
+    ghApi<{ login?: string }>("user", { timeout: 10 }),
+    ghApi<{ login?: string }[]>("user/orgs", { timeout: 15 }),
   ]);
-  return [user?.login, ...(orgs || []).map((o) => o?.login)].filter((l): l is string => Boolean(l));
+  const logins = orgs.ok ? orgs.data.map((o) => o?.login) : [];
+  return [user.ok ? user.data.login : undefined, ...logins].filter((l): l is string => Boolean(l));
 }
 
 const adviceUrl = (login: string, path: string) => `${API}/orgs/${encodeURIComponent(login)}/${path}`;

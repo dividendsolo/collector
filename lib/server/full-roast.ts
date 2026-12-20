@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import { type Config, config, type Service } from "./config";
 import { envFile } from "./env";
+import { ghCli } from "./gh";
 import { fetchWithTimeout } from "./http";
 import { FULL_ROASTS_PATH } from "./paths";
-import { runText } from "./run";
 import { writeJson } from "./write-json";
 
 export const ROAST_MODEL = "claude-sonnet-5-5";
@@ -93,14 +93,13 @@ export async function fullPrompt(repo = promptRepo()): Promise<string> {
       `${PROMPT_REPO_ENV} names no repo that holds ${PROMPT_FILE}, and COLLECTOR_FULL_PROMPT names no local copy`,
     );
   }
-  const r = await runText(
-    ["gh", "api", `repos/${repo}/contents/${PROMPT_FILE}`, "-H", "Accept: application/vnd.github.raw"],
-    { timeout: 20 },
-  );
-  if (!r.ok || !r.stdout.trim()) {
-    throw new Error(`could not read ${PROMPT_FILE} from ${repo}: ${r.error || "an empty answer"}`);
+  const r = await ghCli(["api", `repos/${repo}/contents/${PROMPT_FILE}`, "-H", "Accept: application/vnd.github.raw"], {
+    timeout: 20,
+  });
+  if (!r.ok || !r.data.trim()) {
+    throw new Error(`could not read ${PROMPT_FILE} from ${repo}: ${r.ok ? "an empty answer" : r.error}`);
   }
-  return r.stdout;
+  return r.data;
 }
 
 const strip = (s: string) =>

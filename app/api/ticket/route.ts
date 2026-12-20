@@ -1,6 +1,7 @@
 import { typeLabel } from "@/lib/card-store";
 import { poll, readStatusRepos } from "@/lib/server/board";
 import { cardStoreFailure, cardUrl, createStoreCard, storeRepoSet } from "@/lib/server/card-store";
+import { ghCli } from "@/lib/server/gh";
 import { expandHome } from "@/lib/server/paths";
 import { json } from "@/lib/server/respond";
 import { route } from "@/lib/server/route";
@@ -73,14 +74,15 @@ async function madeInStore(t: TicketDraft) {
 }
 
 async function madeOnGitHub(t: TicketDraft) {
-  const made = await runText(
-    ["gh", "issue", "create", "-R", t.repo, "--title", t.title, "--label", typeLabel(t.type), "--body-file", "-"],
+  const made = await ghCli(
+    ["issue", "create", "-R", t.repo, "--title", t.title, "--label", typeLabel(t.type), "--body-file", "-"],
     { timeout: 30, input: t.body },
   );
-  const url = made.stdout.trim().split("\n").pop() || "";
+  const madeOut = { error: made.ok ? null : made.error, stdout: made.ok ? made.data : "" };
+  const url = madeOut.stdout.trim().split("\n").pop() || "";
   const number = issueNumber(url);
   if (!made.ok || !number)
-    return json({ ok: false, why: cardFailed("github", said(made, "gh gave no issue URL")) }, 502);
+    return json({ ok: false, why: cardFailed("github", said(madeOut, "gh gave no issue URL")) }, 502);
 
   const card = `${t.repo}#${number}`;
   const why = await moveCard(card, t.status, t.priority);

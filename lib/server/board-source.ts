@@ -1,6 +1,7 @@
 import type { Blocker, Hold, Row } from "./board";
 import { BLOCKED, type CardSource, type ReadUsage } from "./card-source";
 import type { Board } from "./config";
+import { ghGraphql } from "./gh";
 import { expandHome } from "./paths";
 import { run } from "./run";
 import { type Comment, pickReason, type Reason } from "./text";
@@ -104,10 +105,16 @@ export async function readCommand(cmd: string[], lanes: string[]): Promise<Row[]
   return out.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
 }
 
+interface BoardResponse {
+  data?: {
+    search?: { nodes?: any[]; pageInfo?: { hasNextPage?: boolean; endCursor?: string } };
+    rateLimit?: { cost: number; remaining: number; resetAt: string };
+  };
+  errors?: unknown;
+}
+
 async function gql(query: string, vars: Record<string, string>) {
-  const args = ["gh", "api", "graphql", "-f", `query=${query}`];
-  for (const [k, v] of Object.entries(vars)) args.push("-f", `${k}=${v}`);
-  return run(args, { timeout: 30 });
+  return ghGraphql<BoardResponse>(query, { vars, timeout: 30 });
 }
 
 interface BoardRead {
@@ -129,8 +136,10 @@ async function readOnce(board: Board, lanes: Set<string>): Promise<BoardRead> {
   while (search !== undefined) {
     const vars: Record<string, string> = { q: `${q} is:issue is:open` };
     if (search) vars.s = search;
-    const [data, err] = await gql(BOARD_QUERY, vars);
-    if (!data || data.errors) throw new Error(err || JSON.stringify(data?.errors).slice(0, 300));
+    const read = await gql(BOARD_QUERY, vars);
+    if (!read.ok) throw new Error(read.error);
+    const data = read.data;
+    if (!data || data.errors) throw new Error(JSON.stringify(data?.errors ?? "no board answer").slice(0, 300));
     const page = parseBoard(data.data, board, lanes);
     rows.push(...page.rows);
     for (const c of data.data?.search?.nodes || []) if (c?.url) holds.set(c.url, parseHold(c.body, c.url));
@@ -232,7 +241,10 @@ export function boardSource(o: BoardSourceOptions): CardSource {
     const want = rows.filter((r) => mine.has(r.url) && ON_GITHUB.test(r.url));
     for (let i = 0; i < want.length; i += 10) {
       const batch = want.slice(i, i + 10);
-      const [data] = await run(["gh", "api", "graphql", "-f", `query=${reasonQuery(batch)}`], { timeout: 30 });
+      const read = await ghGraphql<{ data?: Record<string, { issue?: unknown } | undefined> }>(reasonQuery(batch), {
+        timeout: 30,
+      });
+      const data = read.ok ? read.data : undefined;
       batch.forEach((r, k) => {
         const issue = data?.data?.[`i${k}`]?.issue;
         if (issue || data) answer.set(r.url, issue ? reasonOf(issue, r.lane) : null);
@@ -249,10 +261,13 @@ export function boardSource(o: BoardSourceOptions): CardSource {
     });
     for (let i = 0; i < stale.length; i += 10) {
       const batch = stale.slice(i, i + 10);
-      const [data] = await run(["gh", "api", "graphql", "-f", `query=${blockerQuery(batch)}`], { timeout: 30 });
-      if (!data?.data) continue;
+      const read = await ghGraphql<{ data?: Record<string, { issue?: unknown } | undefined> }>(blockerQuery(batch), {
+        timeout: 30,
+      });
+      const body = read.ok ? read.data.data : undefined;
+      if (!body) continue;
       batch.forEach((r, k) => {
-        blockerCache.set(r.url, { at: Date.now(), blockers: blockersOf(data.data[`i${k}`]?.issue) });
+        blockerCache.set(r.url, { at: Date.now(), blockers: blockersOf(body[`i${k}`]?.issue) });
       });
     }
     return new Map(want.map((r) => [r.url, blockerCache.get(r.url)?.blockers ?? r.blockers ?? []]));

@@ -2,8 +2,8 @@ import { type Bucket, PERIODS, type Period, periodBuckets } from "../history";
 import { swr } from "./cache";
 import { isoLocal } from "./dates";
 import { readDeployHistory } from "./deploys";
+import { ghGraphql } from "./gh";
 import { snapshot } from "./machines";
-import { run } from "./run";
 import { mergedTerm, NO_NAMED_REPOS, workOwners, workRepos } from "./workstats";
 
 export interface HistoryBucket {
@@ -59,6 +59,11 @@ interface Counted {
   error: string | null;
 }
 
+interface HistoryResponse {
+  errors?: { message?: unknown }[];
+  data?: Record<string, { issueCount?: number } | undefined>;
+}
+
 interface CountContext {
   repos: string[];
   owners: string[];
@@ -75,13 +80,16 @@ async function searchCounts(term: (from: string, to: string) => string, owners: 
       searches.push({ alias: `${period[0]}${i}`, query: bucketQuery(term, bucket, owners) });
     });
   }
-  const [body, err] = await run(["gh", "api", "graphql", "-f", `query=${historyQuery(searches)}`], { timeout: 60 });
-  if (!body?.data) return { buckets: noBuckets(), error: err || graphqlError(body) || "no answer from GitHub" };
+  const res = await ghGraphql<HistoryResponse>(historyQuery(searches), { timeout: 60 });
+  if (!res.ok) return { buckets: noBuckets(), error: res.error };
+  const body = res.data;
+  if (!body?.data) return { buckets: noBuckets(), error: graphqlError(body) || "no answer from GitHub" };
+  const data = body.data;
   const buckets = {} as Record<Period, HistoryBucket[]>;
   for (const period of PERIODS)
     buckets[period] = ranges[period].map((bucket, i) => ({
       key: bucket.key,
-      count: Number(body.data[`${period[0]}${i}`]?.issueCount) || 0,
+      count: Number(data[`${period[0]}${i}`]?.issueCount) || 0,
     }));
   return { buckets, error: null };
 }

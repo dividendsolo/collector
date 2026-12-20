@@ -2,7 +2,7 @@ import { queueFacts } from "../queue";
 import { boardRows } from "./board";
 import { readStoreCardFor, storeTip } from "./card-store";
 import { config, productOrder, repoNames } from "./config";
-import { run } from "./run";
+import { ghCli } from "./gh";
 import { once } from "./store";
 import { cardText } from "./text";
 
@@ -30,10 +30,12 @@ async function read(repo: string, number: number) {
     return stored;
   }
   for (const name of repoNames(config(), repo)) {
-    const [data] = await run(["gh", "issue", "view", String(number), "-R", name, "--json", "title,body,url"], {
-      timeout: 20,
-    });
-    if (data) {
+    const read = await ghCli<{ title: string; body?: string | null; url: string }>(
+      ["issue", "view", String(number), "-R", name, "--json", "title,body,url"],
+      { json: true, timeout: 20 },
+    );
+    if (read.ok) {
+      const data = read.data;
       const found = { title: data.title, text: cardText(data.body || ""), url: data.url };
       cards.set(key, { at: Date.now(), card: found });
       return found;

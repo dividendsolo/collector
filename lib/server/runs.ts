@@ -2,6 +2,7 @@ import { mergeRuns, type RunFile, type RunLine, type RunRow, runRows, runWhat } 
 import { boardRows } from "./board";
 import { card } from "./card";
 import { type Config, config, type Machine } from "./config";
+import { ghCli } from "./gh";
 import { pythonOver } from "./machines";
 import { COLLECT } from "./paths";
 import { run } from "./run";
@@ -26,8 +27,8 @@ const prNames = once("run-pr-titles", () => new Map<string, { at: number; title:
 export async function prTitle(url: string): Promise<string | null> {
   const hit = prNames.get(url);
   if (hit && Date.now() - hit.at < TITLE_SECONDS * 1000) return hit.title;
-  const [data] = await run<{ title?: string }>(["gh", "pr", "view", url, "--json", "title"], { timeout: 20 });
-  const title = data?.title ?? null;
+  const res = await ghCli<{ title?: string }>(["pr", "view", url, "--json", "title"], { json: true, timeout: 20 });
+  const title = res.ok ? (res.data.title ?? null) : null;
   prNames.set(url, { at: Date.now(), title });
   return title;
 }
