@@ -10,8 +10,8 @@ import { secret } from "./env";
 import { onHost, shellQuote } from "./host";
 import { STATE_DIR } from "./paths";
 import { addProposal, listProposals } from "./proposals";
+import { saveStateFile } from "./state-file";
 import { once } from "./store";
-import { writeJson } from "./write-json";
 
 const run = promisify(execFile);
 
@@ -100,8 +100,7 @@ const markOf = (): string => {
 };
 
 const mark = (since: string): void => {
-  fs.mkdirSync(path.dirname(LEADS_MARK_PATH), { recursive: true });
-  writeJson(LEADS_MARK_PATH, { since });
+  saveStateFile(LEADS_MARK_PATH, { since });
 };
 
 export type NoticeLine = {

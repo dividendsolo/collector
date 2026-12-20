@@ -1,16 +1,12 @@
 import { SHORT_REPO } from "@/lib/card-store";
-import { CardStoreError, COMMENT_TYPES, readStoreAttachment } from "@/lib/server/card-store";
+import { COMMENT_TYPES, readStoreAttachment } from "@/lib/server/card-store";
+import { refusalResponse } from "@/lib/server/refusal";
 import { json } from "@/lib/server/respond";
 import { route } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
 
-const statusOf = (code: number | null) => (code && code >= 400 && code < 600 ? code : 502);
-
-const fail = (error: unknown) =>
-  error instanceof CardStoreError
-    ? json({ why: error.message }, statusOf(error.code))
-    : json({ why: String(error) }, 500);
+const fail = (error: unknown) => refusalResponse(error) ?? json({ why: String(error) }, 500);
 
 export const GET = route(async (req) => {
   const q = new URL(req.url).searchParams;
@@ -25,9 +21,9 @@ export const GET = route(async (req) => {
     const type = Object.values(COMMENT_TYPES).includes(found.type) ? found.type : "application/octet-stream";
     return new Response(new Uint8Array(found.bytes), {
       headers: {
-        "content-type": type,
-        "content-length": String(found.bytes.length),
-        "x-content-type-options": "nosniff",
+        "Content-Type": type,
+        "Content-Length": String(found.bytes.length),
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (error) {

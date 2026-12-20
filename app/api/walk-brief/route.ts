@@ -1,17 +1,23 @@
+import { z } from "zod";
 import { isBriefFile, walkKey, walkPrompt, walkSkill } from "@/lib/briefs";
 import { dateTime } from "@/lib/clock";
 import { config } from "@/lib/server/config";
 import { openFixes, openFixPane } from "@/lib/server/debug-fix";
 import { json } from "@/lib/server/respond";
-import { route } from "@/lib/server/route";
+import { write } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
 
 const MACHINE = /^[\w.-]+$/;
 
-export const POST = route(
-  async (req: Request) => {
-    const body = (await req.json().catch(() => ({}))) as { brief?: unknown; machine?: unknown; file?: unknown };
+const walkWrite = z.object({
+  brief: z.unknown().optional(),
+  machine: z.unknown().optional(),
+  file: z.unknown().optional(),
+});
+
+export const POST = write(
+  async (body) => {
     const skill = walkSkill(typeof body.brief === "string" ? body.brief : null, config().briefs);
     const machine = typeof body.machine === "string" ? body.machine : "";
     if (!skill || !MACHINE.test(machine) || !isBriefFile(body.file))
@@ -30,5 +36,5 @@ export const POST = route(
     const r = await openFixPane(key, walkPrompt(skill, machine, file), `${body.brief} · ${day}`);
     return json(r, r.ok ? 200 : 409);
   },
-  { phone: true },
+  { body: walkWrite, phone: true },
 );

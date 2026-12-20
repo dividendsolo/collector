@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import { activeLease, CARD_ROW, HANDLED_BY_PAGE, type InboxMessage, inboxRows, keyOf, toOf, unhandled } from "../inbox";
 import { cardMessages, literalStart, OWNER } from "../messages";
 import { isRead } from "../snapshot";
@@ -7,7 +5,7 @@ import { cardStore, cardUrl, readStoreComments } from "./card-store";
 import { messagePatterns } from "./comment-kinds";
 import { snapshot } from "./machines";
 import { INBOX_PATH } from "./paths";
-import { writeJson } from "./write-json";
+import { readStateFile, saveStateFile } from "./state-file";
 
 interface Handled {
   by: string;
@@ -25,7 +23,6 @@ interface State {
   leases: Record<string, Lease>;
 }
 
-export class InboxFileError extends Error {}
 export class InboxConflict extends Error {}
 
 const EMPTY: State = { handled: {}, leases: {} };
@@ -69,25 +66,12 @@ const clean = (v: unknown): State => {
 };
 
 function load(): State {
-  let text: string;
-  try {
-    text = fs.readFileSync(INBOX_PATH, "utf8");
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return EMPTY;
-    throw new InboxFileError(`${INBOX_PATH} could not be read (${(e as Error).message}); nothing was written`);
-  }
-  try {
-    return clean(JSON.parse(text));
-  } catch (e) {
-    throw new InboxFileError(
-      `${INBOX_PATH} is not JSON (${(e as Error).message}); fix it by hand, nothing was written`,
-    );
-  }
+  const read = readStateFile(INBOX_PATH);
+  return read.found ? clean(read.value) : EMPTY;
 }
 
 function save(state: State): State {
-  fs.mkdirSync(path.dirname(INBOX_PATH), { recursive: true });
-  writeJson(INBOX_PATH, state);
+  saveStateFile(INBOX_PATH, state);
   return state;
 }
 

@@ -3,13 +3,12 @@ import type { ProposalEdit, ProposalFields } from "../proposal-schema";
 import { type Proposal, pipelineValue } from "../proposals";
 import { cardStore } from "./card-store";
 import { config } from "./config";
-import { ProposalSourceError, removeSource } from "./proposal-source";
+import { removeSource } from "./proposal-source";
 import {
   addProposal as addInFile,
   deleteProposal as deleteInFile,
   editProposal as editInFile,
   listProposals as listInFile,
-  ProposalsFileError,
   readProposals as readInFile,
 } from "./proposals-file";
 import {
@@ -19,9 +18,9 @@ import {
   listProposals as listInStore,
   ProposalsStoreError,
 } from "./proposals-store";
-import { json } from "./respond";
+import { StateFileError } from "./state-file";
 
-export { ProposalsFileError, ProposalsStoreError };
+export { ProposalsStoreError };
 
 export const proposalsInStore = (): boolean => cardStore() !== null;
 
@@ -64,20 +63,13 @@ export async function deleteProposal(id: string): Promise<Proposal[] | null> {
 
 export type ProposalsRead = Awaited<ReturnType<typeof proposalsRead>>;
 
-export function proposalRefusal(e: unknown): Response {
-  if (e instanceof ProposalSourceError) return json({ why: e.message }, e.code);
-  if (e instanceof ProposalsFileError) return json({ why: e.message }, e.code);
-  if (e instanceof ProposalsStoreError) return json({ why: e.message }, e.status === 404 ? 404 : 503);
-  throw e;
-}
-
 export async function proposalsRead(): Promise<ReturnType<typeof proposalsView> & { why?: string }> {
   if (!proposalsInStore()) {
     try {
       const read = readInFile();
       return read.why ? { ...proposalsView(read.list), why: read.why } : proposalsView(read.list);
     } catch (e) {
-      if (e instanceof ProposalsFileError) return { ...proposalsView([]), why: e.message };
+      if (e instanceof StateFileError) return { ...proposalsView([]), why: e.message };
       throw e;
     }
   }

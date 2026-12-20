@@ -255,7 +255,7 @@ describe("every route in the repo", () => {
       expect(handlers.length, `${name} exports no handler`).toBeGreaterThan(0);
       expect(src, `${name} calls guard(req) itself`).not.toMatch(/\bguard\(req\)/);
       expect(src, `${name} does not import the route seam`).toContain('from "@/lib/server/route"');
-      const guarded = src.match(/\broute\(/g)?.length || 0;
+      const guarded = src.match(/\b(?:route|write)\(/g)?.length || 0;
       expect(guarded, `${name} has an unguarded handler`).toBeGreaterThanOrEqual(handlers.length);
     }
   });
@@ -271,7 +271,9 @@ describe("every route in the repo", () => {
       );
       expect(verbs.length, `${name} exports no write handler`).toBeGreaterThan(0);
       for (const verb of verbs) {
-        expect(src, `${name} ${verb} skips the route seam`).toContain(`export const ${verb} = route(`);
+        expect(src, `${name} ${verb} skips the route seam`).toMatch(
+          new RegExp(`^export const ${verb} = (?:route|write)\\(`, "m"),
+        );
       }
     }
   });

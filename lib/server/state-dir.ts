@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT, STATE_DIR } from "./paths";
+import { saveStateFile } from "./state-file";
 
 export const STATE_FILES = [
   "config.json",
@@ -142,10 +143,7 @@ export function mergeStateFile(from: string, stateDir: string = STATE_DIR): Merg
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   if (exists) fs.copyFileSync(to, `${to}.bak-${stamp}`);
   const merged = mergeState(current, stray);
-  fs.mkdirSync(stateDir, { recursive: true });
-  const tmp = `${to}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(merged, null, 2)}\n`);
-  fs.renameSync(tmp, to);
+  saveStateFile(to, merged);
   move(source, `${to}.merged-${stamp}`, stateDir);
   return { to, before: counts(name, current), after: counts(name, merged) };
 }
