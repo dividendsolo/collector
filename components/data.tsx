@@ -2,6 +2,7 @@
 
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import useSWR from "swr";
+import { READ_INTERVALS } from "@/lib/intervals";
 import type { view as boardView } from "@/lib/server/board";
 import type { state as readState } from "@/lib/server/state";
 import { downText, markUpdating, updating } from "@/lib/updating";
@@ -21,7 +22,7 @@ export const fetcher = async (url: string) => {
   throw new Error(typeof body?.why === "string" && body.why ? body.why : `HTTP ${r.status}`);
 };
 
-export function useApi<T = unknown>(url: string | null, every = 60_000) {
+export function useApi<T = unknown>(url: string | null, every: number = READ_INTERVALS.apiDefault) {
   return useSWR<T>(url, fetcher, { refreshInterval: every, revalidateOnFocus: false, dedupingInterval: 2_000 });
 }
 
@@ -66,7 +67,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     tick();
-    const t = setInterval(tick, 15_000);
+    const t = setInterval(tick, READ_INTERVALS.state);
     return () => clearInterval(t);
   }, [tick]);
 
@@ -97,7 +98,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         if (seen && v !== seen) softReload();
         seen = v;
       } catch {}
-    }, 2000);
+    }, READ_INTERVALS.version);
     return () => clearInterval(t);
   }, []);
 

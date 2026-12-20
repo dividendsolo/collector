@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { READ_INTERVALS } from "@/lib/intervals";
 import { softReload } from "./data";
 import { useSide } from "./side";
 
@@ -15,8 +16,6 @@ type View = {
   run: Run | null;
 };
 
-const BUSY_MS = 3000;
-const QUIET_MS = 60_000;
 const WHY_MAX = 240;
 
 const short = (commit: string | null) => (commit ? commit.slice(0, 7) : "an older version");
@@ -50,7 +49,7 @@ export function UpdateNotice() {
 
   useEffect(() => {
     read();
-    const t = setInterval(read, view?.running || posting ? BUSY_MS : QUIET_MS);
+    const t = setInterval(read, view?.running || posting ? READ_INTERVALS.updateBusy : READ_INTERVALS.updateQuiet);
     return () => clearInterval(t);
   }, [read, view?.running, posting]);
 

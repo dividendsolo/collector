@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { MOVE_PRIORITIES } from "@/lib/card-move";
+import { READ_INTERVALS } from "@/lib/intervals";
 import { type Journey, journeyVisits, journeyWalk, moveTime, nowLine, stayText } from "@/lib/journey";
 import { AGENT_STACK_ALL, AGENT_STACK_STATUSES } from "@/lib/statuses";
 import { useApi } from "./data";
@@ -88,7 +89,7 @@ function Move({
 export function JourneyPage({ repo, number }: { repo: string; number: number }) {
   const { data, error, isLoading, mutate } = useApi<Journey>(
     `/api/journey?repo=${encodeURIComponent(repo)}&n=${number}`,
-    60_000,
+    READ_INTERVALS.apiDefault,
   );
   const moves = data?.moves ?? [];
   const still = useReducedMotion();

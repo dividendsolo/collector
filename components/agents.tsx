@@ -1,6 +1,7 @@
 "use client";
 
 import { ago, duration, runLabel, STATUS_RANK, schedule, shortRole, status } from "@/lib/format";
+import { READ_INTERVALS } from "@/lib/intervals";
 import { moveTime } from "@/lib/journey";
 import { RUNS_SHOWN, type RunRow } from "@/lib/runs";
 import { CardRef } from "./card-link";
@@ -160,7 +161,7 @@ const runFacts = (r: RunRow) =>
 export function RecentRuns({ name }: { name: string }) {
   const { data, error, isLoading } = useApi<{ runs: RunRow[] }>(
     `/api/runs?profile=${encodeURIComponent(name)}`,
-    60_000,
+    READ_INTERVALS.apiDefault,
   );
   const rows = data?.runs ?? [];
   return (
