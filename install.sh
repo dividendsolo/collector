@@ -2180,7 +2180,9 @@ ask_github() {
   fi
   if github_signed_in; then
     github_account="$(github_login)"
-    ask_yes_no "Use the GitHub account gh is signed in to, $github_account?" github
+    shown_account="$github_account"
+    if [ -t 3 ]; then shown_account="$(printf '\033[1;33m%s\033[0m' "$github_account")"; fi
+    ask_yes_no "Use the GitHub account gh is signed in to, $shown_account?" github
   else
     github=no
   fi

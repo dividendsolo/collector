@@ -751,7 +751,7 @@ describe("install.sh asks about GitHub, and a no keeps Collector off it (collect
     expect(w.stdout).toContain("Sign in now with gh auth login? [Y/n]");
     expect(w.gh).toContain("auth login");
     expect(w.stdout).toContain("First copy your one-time code: ABCD-1234");
-    expect(w.stdout).toContain("Use the GitHub account gh is signed in to, octo-user? [Y/n]");
+    expect(w.stdout).toContain("Use the GitHub account gh is signed in to, \x1b[1;33mocto-user\x1b[0m? [Y/n]");
     expect(w.cfg()).toEqual({ container: "no", start_at_login: "no", github: "yes", ...localCards });
   });
 
