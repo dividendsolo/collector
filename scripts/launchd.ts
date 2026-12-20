@@ -174,7 +174,9 @@ if (failed) process.exit(1);
 if (!container && files.includes(STORE))
   say("the card store starts at every login: its key, port and database are in the .env and the state folder");
 if (container) {
-  say(`the collector container is rebuilt from main every five minutes, and published on 127.0.0.1:${port}`);
+  say(
+    `the collector container starts at every login, and is published on 127.0.0.1:${port}; it updates only from the Update button`,
+  );
   say(`to stop that: bun scripts/launchd.ts --uninstall --container${name ? ` --label ${name}` : ""}`);
 } else {
   say(`Collector is at http://127.0.0.1:${port}, and launchd starts it at every login`);

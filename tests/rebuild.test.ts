@@ -324,26 +324,26 @@ describe("the rebuild job", () => {
     expect(w.dockerCalls().some((call) => call.startsWith("compose"))).toBe(false);
   });
 
-  it("moves the checkout onto main under --container-only, builds no page and restarts nothing", () => {
+  it("never pulls under --container-only: a newer main waits for the Update button (collector#24)", () => {
     const w = world();
     const old = w.head(w.live);
     writeStamp(w.live, old);
-    const newer = w.merge("second");
+    w.merge("second");
 
     const r = w.run("--container-only");
     expect(r.code).toBe(0);
-    expect(w.head(w.live)).toBe(newer);
+    expect(w.head(w.live)).toBe(old);
     expect(w.served()).toBe("old");
     expect(w.staged()).toBeNull();
     expect(w.restarts()).toBe(0);
   });
 
-  it("rebuilds only the container under --container-only: no build in the checkout and no page restart (collector#572)", () => {
+  it("at login, rebuilds the container to the commit the checkout holds, never to a newer main, with no page build or restart (collector#24)", () => {
     const w = world();
     w.withCompose();
     const old = w.head(w.live);
     writeStamp(w.live, old);
-    const newer = w.merge("second");
+    w.merge("second");
     write(path.join(w.root, "state", "config.json"), "{}\n");
 
     const label = path.join(w.root, "container-label.txt");
@@ -379,7 +379,7 @@ esac`,
 
     const r = w.run("--container-only");
     expect(r.code).toBe(0);
-    expect(w.head(w.live)).toBe(newer);
+    expect(w.head(w.live)).toBe(old);
     expect(w.served()).toBe("old");
     expect(w.staged()).toBeNull();
     expect(w.restarts()).toBe(0);
@@ -389,7 +389,7 @@ esac`,
     expect(logged).toContain("compose up -d --build collector");
     expect(logged).toContain("GH_TOKEN=gho_test");
     expect(logged).toContain("COLLECTOR_DNS_SEARCH=tail1.ts.net");
-    expect(fs.readFileSync(label, "utf8")).toBe(newer);
+    expect(fs.readFileSync(label, "utf8")).toBe(old);
     expect(r.out).toContain("container: built");
     expect(r.out).toContain("answers on 127.0.0.1:4002");
 

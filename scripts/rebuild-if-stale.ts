@@ -48,6 +48,10 @@ if (!head.ok) {
   warn(`${dir} is not a git checkout (${lastLine(head.err)}): nothing to rebuild`);
   process.exit(1);
 }
+if (containerOnly) {
+  const ok = containerStep({ dir, main: head.out, check, say, warn });
+  process.exit(ok ? 0 : 1);
+}
 if (!check) {
   const fetched = fetchOrigin(dir);
   if (!fetched.ok) warn(`could not fetch origin/main (${lastLine(fetched.err)}): reading the last fetch`);
@@ -96,12 +100,6 @@ function syncMain(): number {
     `${dir} could not fast-forward (${lastLine(pulled.err)}), so it is reset to ${short(main.out)}; its own commit ${short(stray)} is kept on ${leftBehindBranch(stray)}`,
   );
   return 0;
-}
-
-if (containerOnly) {
-  if (check) finish(0);
-  if (!onMain()) finish(1);
-  finish(head.out === main.out ? 0 : syncMain());
 }
 
 const staging = path.join(dir, STAGING);
