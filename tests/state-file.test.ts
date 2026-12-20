@@ -57,6 +57,16 @@ describe("a hand-kept state file (collector#31)", () => {
     expect(fs.readdirSync(dir)).toEqual(["saved-email.txt"]);
   });
 
+  it("saves a secret file at the mode it asks for, leaving no temp file", () => {
+    const dir = made("collector-state-mode-");
+    const file = path.join(dir, ".env");
+    fs.writeFileSync(file, "OLD=1\n", { mode: 0o644 });
+    saveStateText(file, "KEY=value\n", 0o600);
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    expect(fs.readFileSync(file, "utf8")).toBe("KEY=value\n");
+    expect(fs.readdirSync(dir)).toEqual([".env"]);
+  });
+
   it("refuses a file that does not parse, names it, and leaves its bytes as they were", () => {
     const dir = made("collector-state-broken-");
     const file = path.join(dir, "config.json");

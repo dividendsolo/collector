@@ -39,11 +39,11 @@ export function refuseStateFile(file: string, reason: string): never {
   throw new StateFileError(`${file} ${reason}, nothing was written`);
 }
 
-export function saveStateText(file: string, text: string): void {
+export function saveStateText(file: string, text: string, mode?: number): void {
   const target = realTarget(file);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const tmp = `${target}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, text);
+  fs.writeFileSync(tmp, text, { mode });
   fs.renameSync(tmp, target);
 }
 
