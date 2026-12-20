@@ -2,6 +2,9 @@
 
 set -eu
 
+install_collector() {
+
+
 REPO_URL="${COLLECTOR_REPO_URL:-https://github.com/dividendsolo/collector.git}"
 REF="${COLLECTOR_REF:-main}"
 DIR=""
@@ -901,7 +904,7 @@ test_ssh_host() {
     "" | -*) return 1 ;;
   esac
   command -v ssh >/dev/null 2>&1 || return 1
-  ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$1" 'python3 -c pass' >/dev/null 2>&1
+  ssh -n -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$1" 'python3 -c pass' < /dev/null >/dev/null 2>&1
 }
 
 host_by_number() {
@@ -3131,3 +3134,6 @@ else
     wait "$server_pid"
   fi
 fi
+}
+
+install_collector "$@"

@@ -158,6 +158,7 @@ function frameWorld(
     name?: boolean;
     piped?: boolean;
     menu?: boolean;
+    xcodeEats?: boolean;
   } = { kiri: true, brew: true },
 ) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "collector-frame-")));
@@ -258,7 +259,7 @@ exit 0
   script("sleep", "exit 0\n");
   script("uname", "printf 'Darwin\\n'\n");
   if (tools.account !== undefined) script("id", `[ "$1" = "-F" ] || exit 1\nprintf '%s\\n' '${tools.account}'\n`);
-  script("xcode-select", "exit 0\n");
+  script("xcode-select", tools.xcodeEats ? "cat > /dev/null\nexit 0\n" : "exit 0\n");
   const sshLog = path.join(logs, "ssh.txt");
   if (tools.ssh) {
     const sshDir = path.join(home, ".ssh");
@@ -267,7 +268,7 @@ exit 0
     const answers = tools.ssh.answers.map((host) => `${host}) exit 0 ;;`).join("\n    ");
     script(
       "ssh",
-      `printf '%s\\n' "$*" >> ${sshLog}\nfor a in "$@"; do\n  case "$a" in\n    ${answers}\n  esac\ndone\nexit 255\n`,
+      `printf '%s\\n' "$*" >> ${sshLog}\ncase " $* " in *" -n "*) ;; *) cat > /dev/null ;; esac\nfor a in "$@"; do\n  case "$a" in\n    ${answers}\n  esac\ndone\nexit 255\n`,
     );
   }
   if (tools.kiri !== false) script("kiri", kiriBody);
@@ -1241,6 +1242,30 @@ describe("install.sh asks about the other machines to watch (collector#15)", () 
   const SSH_CONFIG =
     "Host dev\n  HostName dev.example.com\n\nHost vps\n  HostName vps.example.com\n\nHost *\n  ServerAliveInterval 30\n";
   const withHosts = { ssh: { config: SSH_CONFIG, answers: ["dev"] } };
+
+  it("under curl | sh, no command the install runs can read the rest of the script from the pipe", () => {
+    const w = frameWorld(
+      ["--container", "no", "--start-at-login", "no", "--github", "no", "--cards", "local"],
+      "div@vps\n",
+      undefined,
+      { ssh: { config: "", answers: ["div@vps"] }, piped: true, tty: true, xcodeEats: true },
+    );
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("Summary:");
+  });
+
+  it("under curl | sh, testing a typed host never eats the rest of the script, so the install goes on to the next question", () => {
+    const w = frameWorld(
+      ["--container", "no", "--start-at-login", "no", "--github", "no", "--cards", "local"],
+      "div@vps\n",
+      undefined,
+      { ssh: { config: "", answers: ["div@vps"] }, piped: true, tty: true },
+    );
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("div@vps answers: Collector watches it.");
+    expect(w.stdout).toContain("Summary:");
+    expect(w.cfg().machines).toEqual([{ name: "this machine" }, { name: "div@vps", ssh: "div@vps" }]);
+  });
 
   it("never offers a code host (github.com, gitlab.com, bitbucket.org) as a machine to watch", () => {
     const config =
