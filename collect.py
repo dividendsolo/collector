@@ -21,14 +21,14 @@ import shlex
 import shutil
 import socket
 import sqlite3
-import stat
 import subprocess
 import sys
 import time
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
-from readers import crontab, docker, hermes, inbox, launchd, network, notices, ufw
+from readers import crontab, docker, hermes, inbox, launchd, network, notices, plain, replay, ufw
+from readers import arch_review as arch_reports
 
 HOME = os.path.expanduser("~")
 HERMES = os.path.join(HOME, ".hermes")
@@ -1706,30 +1706,11 @@ def foreman_runs(profile, directory=FOREMAN, limit=FOREMAN_RUNS):
 
 
 def crew_run_files(start, end, directory=FOREMAN):
-    """The foreman's run logs that may overlap one window, each with the time its file was last written (the run's
-    end), for the Crew page's replay. The window's picture needs the runs that started before it and ended inside
-    it, so a file counts when its end falls in the window or within a run's own two-hour stop after it. No name is
-    read or parsed here; a file's modification time is the coarse filter, and `lib/crew-replay.ts` reads the name.
-    The answer carries this machine's UTC offset, because the name's own date is this machine's wall clock.
-    No foreman folder: nothing to replay on this machine, and the caller says so."""
-    if not directory:
-        return {"present": False, "files": []}
-    try:
-        names = os.listdir(directory)
-    except OSError:
-        return {"present": False, "files": []}
-    files = []
-    for name in names:
-        if not name.endswith(".log") or not RUN_FILE.match(name):
-            continue
-        try:
-            ended = os.path.getmtime(os.path.join(directory, name))
-        except OSError:
-            continue
-        if start <= ended <= end + FOREMAN_RUN_STOP:
-            files.append({"file": name, "ended": int(ended)})
-    return {"present": True, "offset": int(time.localtime(start).tm_gmtoff),
-            "files": sorted(files, key=lambda f: f["ended"])}
+    """The foreman's run logs that may overlap one window, each with the time its file was last written, for the
+    page's replay. `replay.read` holds the rule and the sort; a machine with no foreman folder has nothing to replay.
+    """
+    value, _ = replay.read(start, end, directory)
+    return value
 
 
 def foreman_lines(directory, runs, name="foreman.log", since=None):
@@ -2380,15 +2361,13 @@ def brief_parts(text):
 
 def brief_open(path):
     """One brief file opened for reading, never through a symlink (collector#125): the folder is writable from a
-    container, and a link there must not show Collector's reader any file it can read. O_NOFOLLOW makes the open
-    itself refuse a link (OSError), so no check-then-open race is left. O_NONBLOCK and the regular-file check keep a
-    FIFO named `x.md` from hanging the snapshot: anything that is not a plain file is OSError too.
+    container, and a link there must not show Collector's reader any file it can read. `plain.open_text` holds that
+    guard, and anything that is not a plain file is OSError here, the way every caller already reads it.
     """
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    if not stat.S_ISREG(os.fstat(fd).st_mode):
-        os.close(fd)
-        raise OSError(f"not a regular file: {path}")
-    return os.fdopen(fd, errors="replace")
+    handle, reason = plain.open_text(path)
+    if handle is None:
+        raise OSError(f"{reason}: {path}")
+    return handle
 
 
 def briefs_read(directory=BRIEFS_DIR, head=BRIEF_HEAD):
@@ -2437,30 +2416,15 @@ def brief_file(name, directory=BRIEFS_DIR, limit=BRIEF_MAX_BODY):
 
 
 ARCH_REVIEWS_DIR = os.path.join(HERMES, "arch-reviews")
-ARCH_REVIEW_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-ARCH_REVIEW_MAX = 5_000_000
 
 
-def arch_review_day(day):
-    """True for a day written YYYY-MM-DD that exists on the calendar, the name a weekly report's file carries."""
-    try:
-        return datetime.strptime(day, "%Y-%m-%d").strftime("%Y-%m-%d") == day
-    except (TypeError, ValueError):
-        return False
-
-
-def arch_review(repo, day, directory=ARCH_REVIEWS_DIR, limit=ARCH_REVIEW_MAX):
+def arch_review(repo, day, directory=ARCH_REVIEWS_DIR, limit=arch_reports.MAX):
     """One week's architecture report of one repo, `<directory>/<repo>/<day>.html`, read whole (collector#566). None
-    when the repo is not a plain repo name or the day is not a real day — so `..`, a path or a backslash never builds
-    a path — or the file is not there. The file is opened the way a brief is, never through a symlink.
+    when the repo is not a plain repo name or the day is not a real day, or the file is not there: `arch_review.read`
+    holds the guard on the name and the open that never follows a link.
     """
-    if not isinstance(repo, str) or not ARCH_REVIEW_REPO.fullmatch(repo) or not arch_review_day(day):
-        return None
-    try:
-        with brief_open(os.path.join(directory, repo, f"{day}.html")) as f:
-            return {"html": f.read(limit)}
-    except OSError:
-        return None
+    value, _ = arch_reports.read(repo, day, directory, limit)
+    return value
 
 
 WATCH = CONFIG.get("watch") or []

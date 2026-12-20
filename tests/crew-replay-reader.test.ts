@@ -1,9 +1,6 @@
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-
-const ROOT = process.cwd();
-const DRIVER = path.join(ROOT, "tests", "replay.driver.py");
+import { ask, folder } from "./ask";
 
 interface Listing {
   present: boolean;
@@ -15,14 +12,11 @@ const at = (day: string, clock: string) => Math.floor(new Date(`${day}T${clock}`
 const FROM = at("2026-12-03", "00:00:00");
 const TO = at("2026-12-04", "00:00:00");
 
-const read = (testCase: unknown): Listing =>
-  JSON.parse(
-    execFileSync("python3", [DRIVER], {
-      cwd: ROOT,
-      input: JSON.stringify(testCase),
-      encoding: "utf8",
-    }),
-  ) as Listing;
+const read = (testCase: { from: number; to: number; files?: Record<string, { mtime?: number }>; missing?: boolean }) => {
+  const dir = folder(testCase.files ?? {});
+  return ask("replay", { args: [testCase.from, testCase.to, testCase.missing ? path.join(dir, "not-there") : dir] })
+    .value as Listing;
+};
 
 describe("collect.py's replay window reader (collector#511)", () => {
   it("returns the run logs whose own end falls in the window, and the three hours after it", () => {

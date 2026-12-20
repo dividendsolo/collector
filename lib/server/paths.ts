@@ -60,6 +60,9 @@ export const READERS = [
   "launchd",
   "network",
   "notices",
+  "plain",
+  "arch_review",
+  "replay",
   "sshd",
   "ufw",
 ].map((name) => path.join(ROOT, "readers", `${name}.py`));
