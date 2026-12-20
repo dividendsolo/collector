@@ -2,6 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { resetText } from "@/lib/format";
+import { READ_INTERVALS } from "@/lib/intervals";
 import { addQuestion, emptyNote, removalQuestion, removalRefusal } from "@/lib/providers";
 import type { Ai } from "@/lib/server/ai";
 import { useApi, useLive } from "./data";
@@ -50,7 +51,8 @@ const post = async (body: unknown) => {
   return (await r.json().catch(() => ({}))) as { ok?: boolean; why?: string; machines?: any[] };
 };
 
-const useCatalog = () => useApi<{ providers: any[]; machines: string[]; showable: string[] }>("/api/ai-providers", 0);
+const useCatalog = () =>
+  useApi<{ providers: any[]; machines: string[]; showable: string[] }>("/api/ai-providers", READ_INTERVALS.aiProviders);
 
 export const written = (d: { machines?: any[] }) => {
   const machines = d.machines || [];

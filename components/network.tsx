@@ -2,6 +2,7 @@
 
 import { type Check, isMac, securityChecks, WHY_OPEN, worst } from "@/lib/checks";
 import { bytes } from "@/lib/format";
+import { READ_INTERVALS } from "@/lib/intervals";
 import type {
   Firewall,
   MachineNetwork,
@@ -501,7 +502,7 @@ function Machine({ m }: { m: MachineNetwork }) {
 }
 
 export function NetworkPage() {
-  const { data } = useApi<{ at: number; machines: MachineNetwork[] }>("/api/network", 15_000);
+  const { data } = useApi<{ at: number; machines: MachineNetwork[] }>("/api/network", READ_INTERVALS.network);
   const machines = data?.machines || [];
   return (
     <div className="page">
