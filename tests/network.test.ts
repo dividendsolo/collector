@@ -4,13 +4,81 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 
-function drive<T>(probe: unknown): T {
-  const out = execFileSync("python3", [path.join(ROOT, "tests", "network.driver.py")], {
+function ask(reader: string, probe: Record<string, unknown> = {}): { value: any; reason: string | null } {
+  const out = execFileSync("python3", [path.join(ROOT, "tests", "snapshot-readers.driver.py")], {
     cwd: ROOT,
-    input: JSON.stringify(probe),
+    input: JSON.stringify({ reader, ...probe }),
     encoding: "utf8",
   });
-  return JSON.parse(out) as T;
+  return JSON.parse(out) as { value: any; reason: string | null };
+}
+
+function drive<T>(probe: any): T {
+  const run = (fn: string, args: unknown[] = [], kwargs: Record<string, unknown> = {}) =>
+    ask("network", { fn, args, kwargs, unpack: false }).value;
+  switch (probe.fn) {
+    case "ss":
+      return run("parse_ss", [probe.text]);
+    case "ss_est":
+      return run("parse_ss_established", [probe.text]);
+    case "lsof":
+      return run("parse_lsof", [probe.text]);
+    case "lsof_est":
+      return run("parse_lsof_established", [probe.text]);
+    case "nettop":
+      return run("parse_nettop", [probe.text]);
+    case "join_nettop":
+      return run("join_nettop", [probe.rows, probe.text]);
+    case "lan":
+      return run("is_lan_address", [probe.address]);
+    case "reach":
+      return run("reach_of", [probe.address, probe.networks]);
+    case "ip":
+      return run("parse_ip_addr", [probe.text]);
+    case "ifconfig":
+      return run("parse_ifconfig", [probe.text]);
+    case "networks":
+      return run("machine_networks", [probe.addresses]);
+    case "ps":
+      return run("ps_details", [probe.text, probe.args ?? null]);
+    case "info":
+      return run("process_info", [probe.pid, probe.ps, probe.args ?? null]);
+    case "os": {
+      const kwargs: Record<string, unknown> = {};
+      if (probe.os_release !== undefined) kwargs.os_release = probe.os_release;
+      if (probe.sw_vers !== undefined) kwargs.sw_vers = probe.sw_vers;
+      return run("os_name", [], kwargs);
+    }
+    case "acl":
+      return run("parse_tailnet_acl", [probe.netmap]);
+    case "lets_in":
+      return run("firewall_lets_in", [probe.fw, probe.proto, probe.port, probe.iface ?? null]);
+    case "connections": {
+      const kwargs: Record<string, unknown> = { rows: probe.rows, sockets: probe.sockets };
+      if (probe.ps) kwargs.details = run("ps_details", [probe.ps]);
+      return run("connections_read", [], kwargs);
+    }
+    case "section": {
+      const kwargs: Record<string, unknown> = {};
+      if (probe.ssh_text !== undefined) kwargs.ssh_text = probe.ssh_text;
+      if (probe.ssh_source !== undefined) kwargs.ssh_source = probe.ssh_source;
+      if (probe.ps) kwargs.details = run("ps_details", [probe.ps]);
+      if (probe.ufw) kwargs.fw = { tool: "ufw", ...ask("ufw", { text: probe.ufw }).value };
+      if (probe.acl !== undefined) kwargs.acl = probe.acl;
+      if (probe.peers !== undefined) kwargs.peers = probe.peers;
+      if (probe.os !== undefined) kwargs.os = probe.os;
+      if (probe.connections !== undefined) kwargs.connections = probe.connections;
+      return run("network_section", [probe.sockets, probe.networks], kwargs);
+    }
+    case "ufw":
+      return ask("ufw", { text: probe.text }).value;
+    case "macfw":
+      return ask("ufw", { fn: "read_mac", args: [probe.state, probe.apps ?? ""] }).value;
+    case "ssh":
+      return ask("sshd", { text: probe.text }).value;
+    default:
+      throw new Error(`unknown fn: ${probe.fn}`);
+  }
 }
 
 interface Socket {
@@ -934,5 +1002,46 @@ describe("the operating system", () => {
       drive({ fn: "os", os_release: 'NAME="Ubuntu"\nPRETTY_NAME="Ubuntu 26.04.1 LTS"\nVERSION_ID="26.04"\n' }),
     ).toBe("Ubuntu 26.04.1 LTS");
     expect(drive({ fn: "os" })).toBeNull();
+  });
+});
+
+describe("the network reader's read seam", () => {
+  it("builds the section from the texts the machine's tools printed", () => {
+    const out = ask("network", {
+      args: [
+        {
+          addresses: [["en0", "192.168.1.20/24"]],
+          lsof_listen: "bun 100 me 8u IPv4 0x1 0t0 TCP *:3000 (LISTEN)\n",
+          nettop: ",bytes_in,bytes_out,\n",
+          lsof_established: "COMMAND PID USER FD TYPE DEVICE SIZE/OFF NODE NAME\n",
+          ps: "100 1 me 01:00 /usr/local/bin/bun\n",
+          os_release: 'PRETTY_NAME="Ubuntu 26.04"\n',
+          sw_vers: "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\n",
+          ssh_text: "passwordauthentication no\n",
+          ssh_source: "sshd -T",
+          firewall: { tool: "ufw", active: true, incoming: "deny", rules: [] },
+          netmap: JSON.stringify({ PacketFilter: [] }),
+          tailnet_status: JSON.stringify({ Self: { TailscaleIPs: ["100.64.0.9"], HostName: "laptop" } }),
+        },
+      ],
+    });
+    expect(out.reason).toBeNull();
+    expect(out.value.networks).toEqual({ lan: ["192.168.1.0/24"], internet: [], tailnet: null });
+    expect(out.value.os).toBe("macOS 27.2");
+    expect(out.value.sockets.map((s: any) => [s.port, s.process, s.reach, s.firewall])).toEqual([
+      [3000, "bun", "machine", "blocks"],
+    ]);
+    expect(out.value.ssh).toEqual({ source: "sshd -T", passwordauthentication: false, permitrootlogin: false });
+    expect(out.value.tailnet_acl).toEqual([]);
+    expect(out.value.tailnet_peers).toEqual({ "100.64.0.9": "laptop" });
+    expect(out.value.firewall).toEqual({ tool: "ufw", active: true, incoming: "deny", rules: [] });
+  });
+
+  it("reads no text as an empty network section and says why", () => {
+    const out = ask("network", { args: [{}] });
+    expect(out.value.networks).toEqual({ lan: [], internet: [], tailnet: null });
+    expect(out.value.sockets).toEqual([]);
+    expect(out.value.connections).toEqual([]);
+    expect(out.reason).toContain("network");
   });
 });
