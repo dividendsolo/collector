@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DEBUG_PHASES, type DebugStep } from "@/lib/debug-phases";
+import { READ_INTERVALS } from "@/lib/intervals";
 import { PHASE_TEXT, type Phase, RESTING } from "@/lib/phase";
 import { GateStep } from "./crew";
 import { useApi } from "./data";
@@ -24,7 +25,7 @@ export function openPaneText(open: { step?: string; state?: string }, phase?: Ph
   return { text: phase ? PHASE_TEXT[phase] : "Open in tmux", tone: "working" };
 }
 
-export const useFixes = () => useApi<{ fixes: Record<string, OpenFix> }>("/api/debug-fix", 3_000);
+export const useFixes = () => useApi<{ fixes: Record<string, OpenFix> }>("/api/debug-fix", READ_INTERVALS.fixes);
 
 export function DebugFix({
   debug,

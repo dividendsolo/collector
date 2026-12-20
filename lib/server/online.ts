@@ -1,9 +1,10 @@
 import { lookup } from "node:dns/promises";
+import { READ_INTERVALS } from "../intervals";
 import { once } from "./store";
 
 export const PROBE_NAMES = ["example.com", "one.one.one.one"];
 export const PROBE_TIMEOUT_MS = 2_000;
-export const PROBE_TTL_MS = 10_000;
+export const PROBE_TTL_MS = READ_INTERVALS.onlineProbe;
 
 export type Lookup = (name: string) => Promise<unknown>;
 

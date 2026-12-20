@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { type StoreCard, searchRows } from "@/lib/card-store";
+import { READ_INTERVALS } from "@/lib/intervals";
 import { statusPill } from "@/lib/status-colors";
 import { CardRef } from "./card-link";
 import { useApi } from "./data";
@@ -72,7 +73,7 @@ export function FindCard() {
   const searching = word.length >= LEAST;
   const { data, error } = useApi<{ cards: StoreCard[] }>(
     searching ? `/api/card-search?q=${encodeURIComponent(word)}` : null,
-    0,
+    READ_INTERVALS.cardSearch,
   );
   return (
     <section className="panel" id="find-card">
