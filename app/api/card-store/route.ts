@@ -66,7 +66,11 @@ export const PATCH = write(
     const { status } = checked.write;
     if (caller(req) === "phone" && status && closesCard(status, statusSets(config()).done))
       return json({ why: "closing a card stays on the Mac" }, 403);
-    return json(await writeStoreCard(checked.write));
+    try {
+      return json(await writeStoreCard(checked.write));
+    } catch (error) {
+      return fail(error);
+    }
   },
   { body: cardWrite, phone: "anyone" },
 );

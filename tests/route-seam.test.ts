@@ -17,6 +17,7 @@ import * as proposalSend from "@/app/api/proposals/send/route";
 import * as release from "@/app/api/release/route";
 import * as settings from "@/app/api/settings/route";
 import * as ticket from "@/app/api/ticket/route";
+import * as update from "@/app/api/update/route";
 import * as walkBrief from "@/app/api/walk-brief/route";
 import { ConfigFileError } from "@/lib/server/config";
 import { refuse } from "@/lib/server/refusal";
@@ -24,6 +25,19 @@ import { route, write } from "@/lib/server/route";
 
 const PHONE = "100.64.0.7";
 const dirs = vi.hoisted(() => ({ root: "" }));
+const stubs = vi.hoisted(() => ({ writeStoreCard: vi.fn(), startUpdate: vi.fn() }));
+
+vi.mock("@/lib/server/card-store", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/server/card-store")>("@/lib/server/card-store");
+  stubs.writeStoreCard.mockImplementation(actual.writeStoreCard);
+  return { ...actual, writeStoreCard: stubs.writeStoreCard };
+});
+
+vi.mock("@/lib/update", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/update")>("@/lib/update");
+  stubs.startUpdate.mockImplementation(actual.startUpdate);
+  return { ...actual, startUpdate: stubs.startUpdate };
+});
 
 vi.mock("@/lib/server/paths", async () => {
   const fs = await import("node:fs");
@@ -131,9 +145,9 @@ describe("route seam", () => {
 
 const BROKEN_BODY = '{"repo": ';
 
-const post = (body: string, headers: Record<string, string> = {}) =>
+const post = (body: string, headers: Record<string, string> = {}, method = "POST") =>
   new Request(`http://${HOST}/api/write`, {
-    method: "POST",
+    method,
     headers: {
       host: HOST,
       origin: `http://${HOST}`,
@@ -249,6 +263,35 @@ describe("every write answers a body that does not parse the same way", () => {
     const res = await send(post(BROKEN_BODY));
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ why: expect.any(String) });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+});
+
+const jsonOnly: { name: string; send: (req: Request) => Promise<Response>; body: unknown }[] = [
+  { name: "projects POST", send: projects.POST, body: { repos: ["acme/a"] } },
+  { name: "settings POST", send: settings.POST, body: { id: "x", value: 1 } },
+  { name: "update POST", send: update.POST, body: {} },
+];
+
+describe("a write that takes only JSON refuses another content-type", () => {
+  it.each(jsonOnly)("$name answers 404 with one { why } and no-store", async ({ send, body }) => {
+    stubs.startUpdate.mockClear();
+    const res = await send(post(JSON.stringify(body), { "content-type": "text/plain" }));
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ why: expect.any(String) });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(stubs.startUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("card-store PATCH", () => {
+  it("answers an error that is not a refusal with 500 and its why", async () => {
+    stubs.writeStoreCard.mockRejectedValueOnce(new Error("disk full"));
+    const res = await cardStore.PATCH(
+      post(JSON.stringify({ repo: "acme/a", number: 1, status: "ready" }), {}, "PATCH"),
+    );
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ why: "Error: disk full" });
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
 });
