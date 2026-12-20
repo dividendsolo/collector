@@ -60,8 +60,10 @@ describe("one gh module speaks to gh (collector#33)", () => {
 
   it("parses a GraphQL reply and a CLI JSON reply through the same result", async () => {
     fakeGh(`printf '%s\\n' '{"data":{"viewer":{"login":"octo-user"}}}'`);
-    const g = await ghGraphql<{ data: { viewer: { login: string } } }>("query={viewer{login}}", { timeout: 5 });
+    const g = await ghGraphql<{ data: { viewer: { login: string } } }>("{viewer{login}}", { timeout: 5 });
     expect(g.ok && g.data.data.viewer.login).toBe("octo-user");
+    expect(calls()).toContain("api graphql -f query={viewer{login}}");
+    expect(calls()).not.toContain("query=query=");
     fakeGh(`printf '%s\\n' '{"title":"One card"}'`);
     const c = await ghCli<{ title: string }>(["issue", "view", "7", "--json", "title"], { json: true, timeout: 5 });
     expect(c.ok && c.data.title).toBe("One card");
@@ -76,10 +78,18 @@ describe("one gh module speaks to gh (collector#33)", () => {
 
   it("reads a secondary rate limit as the minute limit", async () => {
     fakeGh(`printf '%s\\n' 'HTTP 403: You have exceeded a secondary rate limit.' >&2\nexit 1`);
-    const r = await ghGraphql<{ data: unknown }>(`query={viewer{login}}`, { timeout: 5 });
+    const r = await ghGraphql<{ data: unknown }>("{viewer{login}}", { timeout: 5 });
     expect(r.ok).toBe(false);
     expect(r.kind).toBe("rate-limited");
     if (!r.ok) expect(r.limit).toBe("minute");
+  });
+
+  it("sends every caller's GraphQL text to gh as one query field, never query=query= (collector#33)", async () => {
+    fakeGh(`printf '%s\\n' '{"data":{}}'`);
+    const { CAL } = await import("@/lib/server/workstats");
+    await ghGraphql<{ data: unknown }>(CAL, { timeout: 5 });
+    expect(calls()).toContain("api graphql -f query={viewer{contributionsCollection");
+    expect(calls()).not.toContain("query=query=");
   });
 
   it("gives off and starts no process when the install answered no to GitHub", async () => {

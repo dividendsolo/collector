@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { lastLine, runGit, short } from "./rebuild";
-import { ghCliSync } from "./server/gh";
+import { ghCliSync, githubOff } from "./server/gh";
 import { STATE_DIR } from "./server/paths";
 
 export const COMMIT_LABEL = "dev.collector.commit";
@@ -215,8 +215,8 @@ export function containerStep(o: StepOptions): boolean {
     return true;
   }
 
-  const token = ghToken();
-  if (!token) {
+  const token = githubOff() ? "" : ghToken();
+  if (token === null) {
     o.warn("container: gh auth token gave no token, so the Projects page would read no GitHub: nothing was rebuilt");
     return false;
   }

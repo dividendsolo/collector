@@ -88,8 +88,8 @@ export async function workRepos(): Promise<string[]> {
 
 export const workOwners = (repos: string[]): string[] => [...new Set(repos.map((r) => r.split("/")[0]))].sort();
 
-const CAL =
-  "query={viewer{contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount contributionLevel}}}}}}";
+export const CAL =
+  "{viewer{contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount contributionLevel}}}}}}";
 
 function emptyWork(error: string | null) {
   return {
