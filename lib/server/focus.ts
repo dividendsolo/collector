@@ -4,7 +4,7 @@ import { repoName } from "../queue";
 import { readStatusRepos } from "./board";
 import { config, projectRepos } from "./config";
 import { FOCUS_PATH } from "./paths";
-import { writeJson } from "./write-json";
+import { saveStateFile } from "./state-file";
 
 export function readFocus(): Focus {
   let raw: unknown;
@@ -61,6 +61,6 @@ export async function changeFocus(raw: unknown): Promise<FocusChange> {
   if (!kind && !product) return { ok: true, focus: clearFocus() };
 
   const focus: Focus = { kind, product, setAt: new Date().toISOString() };
-  writeJson(FOCUS_PATH, focus);
+  saveStateFile(FOCUS_PATH, focus);
   return { ok: true, focus };
 }

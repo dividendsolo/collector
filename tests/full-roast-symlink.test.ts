@@ -36,7 +36,7 @@ describe("every JSON store writes through its link", () => {
     for (const f of ["full-roast", "proposals-file", "inbox", "config"]) {
       const src = fs.readFileSync(path.join(process.cwd(), "lib", "server", `${f}.ts`), "utf8");
       expect(src, f).not.toMatch(/renameSync\(tmp, [A-Z_]+_PATH\)/);
-      expect(src, f).toContain("writeJson(");
+      expect(src, f).toContain("saveStateFile(");
     }
   });
 });

@@ -1,7 +1,8 @@
 import { isBriefFile, keyOf } from "@/lib/briefs";
-import { BriefsFileError, BriefsStoreError, briefsView, isItem, setBriefState, setItemDone } from "@/lib/server/briefs";
+import { BriefsStoreError, briefsView, isItem, setBriefState, setItemDone } from "@/lib/server/briefs";
 import { json } from "@/lib/server/respond";
 import { route } from "@/lib/server/route";
+import { StateFileError } from "@/lib/server/state-file";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ async function body(req: Request): Promise<Record<string, unknown>> {
 export const GET = route(async () => briefsView());
 
 const writeFailure = (e: unknown) => {
-  if (e instanceof BriefsFileError) return json({ why: e.message }, 409);
+  if (e instanceof StateFileError) return json({ why: e.message }, 409);
   if (e instanceof BriefsStoreError) return json({ why: e.message }, e.status ?? 502);
   return null;
 };
