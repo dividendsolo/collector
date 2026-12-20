@@ -519,6 +519,30 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
     expect(w.opened.trim()).toBe(`http://127.0.0.1:${port}`);
   });
 
+  it("in a terminal, opens every question with a divider and its section title, so each explanation sits under its own question", () => {
+    const w = frameWorld(["--cards", "local"], "\n\n\n\n", undefined, {
+      gh: "signed-in",
+      login: "octo-user",
+      tty: true,
+      kiri: true,
+      brew: true,
+    });
+    const out = w.stdout.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");
+    expect(w.code).toBe(0);
+    for (const title of ["Container", "Start at login", "GitHub"]) expect(out).toMatch(new RegExp(`─── ${title} ─+`));
+    const github = out.indexOf("─── GitHub");
+    const explains = out.indexOf("Collector reads cards, pull requests");
+    const login = out.indexOf("Start Collector when you log in?");
+    expect(github).toBeGreaterThan(login);
+    expect(explains).toBeGreaterThan(github);
+  });
+
+  it("with no terminal, prints no divider, so a log stays plain", () => {
+    const w = frameWorld([], "\n\n\n\n\n");
+    expect(w.code).toBe(0);
+    expect(w.stdout).not.toContain("───");
+  });
+
   it("shows a summary whose tick the user can change before starting", () => {
     const w = frameWorld([], "n\nn\n\n\n2\ny\n\n");
     expect(w.code).toBe(0);

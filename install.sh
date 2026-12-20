@@ -544,8 +544,32 @@ menu_changes() {
   printf '%s' "$changes"
 }
 
-ask_container() { ask_yes_no "Run Collector in a container?" container; }
-ask_start_at_login() { ask_yes_no "Start Collector when you log in?" start_at_login; }
+section() {
+  [ -t 3 ] || return 0
+  width="$(stty size < /dev/tty 2>/dev/null | awk '{print $2}')"
+  case "$width" in
+    "" | *[!0-9]*) width=80 ;;
+  esac
+  if [ "$width" -lt 40 ]; then width=80; fi
+  if [ "$width" -gt 100 ]; then width=100; fi
+  title="─── ${1} "
+  rule="$title"
+  n=$((${#1} + 5))
+  while [ "$n" -lt "$width" ]; do
+    rule="${rule}─"
+    n=$((n + 1))
+  done
+  printf '\n\033[1;36m%s\033[0m\n' "$rule"
+}
+
+ask_container() {
+  section "Container"
+  ask_yes_no "Run Collector in a container?" container
+}
+ask_start_at_login() {
+  section "Start at login"
+  ask_yes_no "Start Collector when you log in?" start_at_login
+}
 
 env_value() {
   [ -f "$ENV_PATH" ] || return 0
@@ -561,6 +585,7 @@ account_name() {
 }
 
 ask_name() {
+  section "Your first name"
   saved="$(env_value COLLECTOR_OWNER)"
   default="${saved:-$(account_name)}"
   while :; do
@@ -629,6 +654,7 @@ ask_card_store() {
 }
 
 ask_cards() {
+  section "Cards"
   say "The board reads cards from one place: a card store on this Mac, GitHub issues, or a card store you run on a server."
   if menu_ok; then
     set -- one "Where do your cards live?" --default "${cards:-local}" "local=A card store on this Mac"
@@ -740,6 +766,7 @@ ask_hermes() {
     hermes=""
     return 0
   fi
+  section "Hermes"
   say "Collector found $hermes_found_text."
   ask_yes_no "Monitor them, and warn you when a run fails or a job stops running?" hermes
 }
@@ -766,6 +793,7 @@ ask_crew() {
     crew=""
     return 0
   fi
+  section "Crew"
   say "Collector found a foreman folder, with the crew's build and review agents."
   ask_yes_no "Monitor the crew's build and review agents?" crew
 }
@@ -821,6 +849,7 @@ ask_scheduled() {
     scheduled=""
     return 0
   fi
+  section "Your scheduled jobs"
   say "Collector found $scheduled_found_text of your own, not Apple's."
   ask_yes_no "Monitor them, and warn you when a run fails?" scheduled
 }
@@ -932,6 +961,7 @@ read_hosts() {
 }
 
 choose_hosts() {
+  section "Other machines"
   machines_saved=""
   machines_failed=""
   if [ "$ssh_hosts_count" -eq 0 ]; then
@@ -1127,6 +1157,7 @@ show_ai_providers() {
 }
 
 ask_ai_usage() {
+  section "AI usage"
   if menu_ok; then
     set -- many "Show usage from your AI providers? Collector reads these, and warns you before a limit:"
     for slug in $ai_readable; do
@@ -1350,6 +1381,7 @@ ask_service_keys() {
 }
 
 ask_services() {
+  section "Paid services"
   if menu_ok; then
     set -- many "Show other services you pay for? Collector reads each one from a key in .env:"
     for slug in $services_readable; do
@@ -1519,6 +1551,7 @@ process.stdout.write(urls.join("\n"));
 }
 
 ask_sites() {
+  section "Sites"
   if menu_ok && [ -n "$site_urls" ]; then
     set -- many "Which sites should Collector watch? It opens each one once a minute and warns you when one goes down:"
     n=0
@@ -1691,6 +1724,7 @@ process.stdout.write(repos.filter((r) => typeof r === "string").join("\n"));
 }
 
 ask_projects() {
+  section "Projects"
   if [ -n "$project_matches" ]; then
     say "Collector lists your GitHub repos, newest first, and the site each one serves:"
   else
@@ -1872,6 +1906,7 @@ process.stdout.write(pages.filter((v) => v && typeof v.url === "string" && v.url
 }
 
 ask_vendors() {
+  section "Status pages"
   if menu_ok; then
     set -- many "Which status pages should Collector watch? It warns you when one shows an incident:"
     n=0
@@ -2100,6 +2135,7 @@ ask_payment_provider() {
 }
 
 ask_payments() {
+  section "Payments"
   say "Collector reads each product's monthly recurring revenue, subscribers and total revenue from its payment provider, and shows them on the Projects page."
   ask_yes_no "Do any of your products take payments?" payments
   if [ "$payments" != yes ]; then
@@ -2120,6 +2156,7 @@ github_login() { gh api user --jq .login 2>/dev/null || true; }
 github_signed_in() { [ -n "$(github_login)" ]; }
 
 ask_github() {
+  section "GitHub"
   if ! github_answers; then
     say "Collector reads cards, pull requests, merges, CI and deploys from GitHub with the gh command, and gh is not installed: install it from https://cli.github.com/, run gh auth login, then run this install again."
     github=no
