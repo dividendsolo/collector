@@ -157,6 +157,7 @@ function frameWorld(
     account?: string;
     name?: boolean;
     piped?: boolean;
+    menu?: boolean;
   } = { kiri: true, brew: true },
 ) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "collector-frame-")));
@@ -241,6 +242,9 @@ esac
 if [ "$1" = "-e" ]; then
   exec ${BUN} "$@"
 fi
+case "$1" in
+  */scripts/pick.ts) exec ${BUN} "$@" ;;
+esac
 exit 0
 `,
   );
@@ -360,7 +364,14 @@ exit 1
     input,
     timeout: 20_000,
     killSignal: "SIGKILL",
-    env: { ...process.env, HOME: home, COLLECTOR_CONFIG: config, COLLECTOR_ENV: envPath, PATH: `${bin}:/usr/bin:/bin` },
+    env: {
+      ...process.env,
+      HOME: home,
+      COLLECTOR_CONFIG: config,
+      COLLECTOR_ENV: envPath,
+      PATH: `${bin}:/usr/bin:/bin`,
+      ...(tools.menu ? {} : { COLLECTOR_NO_MENU: "1" }),
+    },
   });
   if (r.error || r.signal === "SIGKILL")
     throw new Error(
@@ -1367,6 +1378,32 @@ describe("install.sh asks about the AI providers it can read (collector#16)", ()
     expect(w.code).toBe(0);
     expect(w.cfg().aiProviders).toBeUndefined();
     expect(w.stdout).toContain("[ ] Show usage from your AI providers: no");
+  });
+
+  it("in a terminal, asks where the cards live with a vertical menu: the down arrow and Enter pick GitHub issues", () => {
+    const w = frameWorld(["--container", "no", "--start-at-login", "no", "--github", "yes"], "\x1b[B\r", undefined, {
+      gh: "signed-in",
+      login: "octo-user",
+      tty: true,
+      menu: true,
+    });
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("Where do your cards live?");
+    expect(w.stdout).not.toContain("Cards live in 1)");
+    expect(w.cfg().cards).toBe("github");
+  });
+
+  it("in a terminal, shows the providers as a vertical menu: Space takes a tick off, Enter confirms", () => {
+    const w = frameWorld(
+      ["--container", "no", "--start-at-login", "no", "--github", "no", "--cards", "local"],
+      " \r",
+      undefined,
+      { ...claudeAndMinimax, tty: true, menu: true },
+    );
+    expect(w.code).toBe(0);
+    expect(w.stdout).toContain("Space to tick");
+    expect(w.stdout).not.toContain("Type the numbers to change");
+    expect(w.cfg().aiProviders).toEqual(["minimax"]);
   });
 
   it("a typed number toggles a provider off, and the summary follows", () => {

@@ -526,6 +526,24 @@ ask_yes_no() {
   done
 }
 
+menu_ok() { [ -t 3 ] && [ -z "${COLLECTOR_NO_MENU:-}" ]; }
+
+pick() {
+  picked="$(bun "$src/scripts/pick.ts" "$@")" || exit 130
+}
+
+menu_changes() {
+  changes=""
+  for item in $1; do
+    was=0
+    now=0
+    if in_words "$item" "$2"; then was=1; fi
+    if in_words "$item" "$3"; then now=1; fi
+    if [ "$was" != "$now" ]; then changes="$changes $item"; fi
+  done
+  printf '%s' "$changes"
+}
+
 ask_container() { ask_yes_no "Run Collector in a container?" container; }
 ask_start_at_login() { ask_yes_no "Start Collector when you log in?" start_at_login; }
 
@@ -612,6 +630,15 @@ ask_card_store() {
 
 ask_cards() {
   say "The board reads cards from one place: a card store on this Mac, GitHub issues, or a card store you run on a server."
+  if menu_ok; then
+    set -- one "Where do your cards live?" --default "${cards:-local}" "local=A card store on this Mac"
+    if [ "$github" = yes ]; then set -- "$@" "github=GitHub issues"; fi
+    set -- "$@" "server=A card store on a server"
+    pick "$@"
+    cards="$picked"
+    if [ "$cards" = server ]; then ask_card_store; fi
+    return
+  fi
   while :; do
     if [ "$github" = yes ]; then
       printf 'Cards live in 1) a card store on this Mac, 2) GitHub issues, 3) a card store on a server? [1] '
@@ -924,6 +951,17 @@ choose_hosts() {
     how="Type the numbers or host names to watch, separated by commas, or press Enter for none:"
   fi
   say "Collector reads another machine's jobs by running python3 there over ssh, and warns you when a run on it fails."
+  if menu_ok && [ "$ssh_hosts_count" -gt 0 ]; then
+    set -- many "Which machines should Collector watch?"
+    for name in $ssh_hosts; do set -- "$@" "$name=$name"; done
+    pick "$@"
+    read_hosts "$picked"
+    printf '%s ' "Other hosts to watch, separated by commas, or press Enter for none:"
+    reply=""
+    IFS= read -r reply <&3 || reply=""
+    read_hosts "$reply"
+    return
+  fi
   printf '%s ' "Do you have a VPS, a server or another computer you want Collector to watch? $how"
   reply=""
   IFS= read -r reply <&3 || die "no answer to: Do you have a VPS, a server or another computer you want Collector to watch?"
@@ -1089,6 +1127,17 @@ show_ai_providers() {
 }
 
 ask_ai_usage() {
+  if menu_ok; then
+    set -- many "Show usage from your AI providers? Collector reads these, and warns you before a limit:"
+    for slug in $ai_readable; do
+      tick=""
+      if in_words "$slug" "$ai_ticked"; then tick="+"; fi
+      set -- "$@" "$tick$slug=$(ai_name "$slug"): Collector reads $(ai_reads "$slug")."
+    done
+    pick "$@"
+    toggle_ai "$(menu_changes "$ai_readable" "$ai_ticked" "$picked")"
+    return
+  fi
   say "Show usage from your AI providers? Collector reads these, and warns you before a limit:"
   show_ai_providers
   printf '%s ' "Type the numbers to change, or press Enter for the ticked ones:"
@@ -1301,6 +1350,18 @@ ask_service_keys() {
 }
 
 ask_services() {
+  if menu_ok; then
+    set -- many "Show other services you pay for? Collector reads each one from a key in .env:"
+    for slug in $services_readable; do
+      tick=""
+      if in_words "$slug" "$paid_ticked"; then tick="+"; fi
+      set -- "$@" "$tick$slug=$(service_name "$slug"): $(service_says "$slug")."
+    done
+    pick "$@"
+    toggle_services "$(menu_changes "$services_readable" "$paid_ticked" "$picked")"
+    ask_service_keys
+    return
+  fi
   say "Show other services you pay for? Collector reads each one from a key in .env, and warns you as it does today:"
   show_services
   printf '%s ' "Type the numbers to change, or press Enter for the ticked ones:"
@@ -1458,6 +1519,29 @@ process.stdout.write(urls.join("\n"));
 }
 
 ask_sites() {
+  if menu_ok && [ -n "$site_urls" ]; then
+    set -- many "Which sites should Collector watch? It opens each one once a minute and warns you when one goes down:"
+    n=0
+    numbers=""
+    ticked_numbers=""
+    for url in $site_urls; do
+      n=$((n + 1))
+      numbers="$numbers $n"
+      tick=""
+      if site_has "$url"; then
+        tick="+"
+        ticked_numbers="$ticked_numbers $n"
+      fi
+      set -- "$@" "$tick$n=$url"
+    done
+    pick "$@"
+    toggle_sites "$(menu_changes "$numbers" "$ticked_numbers" "$picked")"
+    printf '%s' "Other sites to watch, separated by commas, or press Enter for none: "
+    reply=""
+    IFS= read -r reply <&3 || reply=""
+    toggle_sites "$reply"
+    return
+  fi
   say "Collector opens each site once a minute and warns you when one goes down:"
   show_sites
   printf '%s' "Enter keeps these, or type the numbers to change and the sites to add: "
@@ -1611,6 +1695,26 @@ ask_projects() {
     say "Collector lists your GitHub repos, newest first, and the site each one serves:"
   else
     say "Collector lists your GitHub repos, newest first:"
+  fi
+  if menu_ok && [ -n "$project_repos" ]; then
+    set -- many "Which repos are products?"
+    ticked_repos=""
+    for repo in $project_repos; do
+      tick=""
+      if project_has "$repo"; then
+        tick="+"
+        ticked_repos="$ticked_repos $repo"
+      fi
+      site="$(project_site "$repo" || true)"
+      set -- "$@" "$tick$repo=$repo${site:+ ($site)}"
+    done
+    pick "$@"
+    toggle_projects "$(menu_changes "$project_repos" "$ticked_repos" "$picked")"
+    printf '%s' "Other repos to track (owner/name), separated by commas, or press Enter for none: "
+    reply=""
+    IFS= read -r reply <&3 || reply=""
+    toggle_projects "$reply"
+    return
   fi
   show_projects
   printf '%s' "Enter keeps these, or type the numbers to change and the repos to add (owner/name): "
@@ -1768,6 +1872,27 @@ process.stdout.write(pages.filter((v) => v && typeof v.url === "string" && v.url
 }
 
 ask_vendors() {
+  if menu_ok; then
+    set -- many "Which status pages should Collector watch? It warns you when one shows an incident:"
+    n=0
+    numbers=""
+    ticked_numbers=""
+    IFS=$vendor_nl
+    for shown in $vendor_pages; do
+      n=$((n + 1))
+      numbers="$numbers $n"
+      tick=""
+      if vendor_has "$(vendor_field "$shown" 3)"; then
+        tick="+"
+        ticked_numbers="$ticked_numbers $n"
+      fi
+      set -- "$@" "$tick$n=$(vendor_field "$shown" 2) ($(vendor_field "$shown" 3))"
+    done
+    IFS=$vendor_ifs
+    pick "$@"
+    toggle_vendors "$(menu_changes "$numbers" "$ticked_numbers" "$picked")"
+    return
+  fi
   say "Collector reads each service's public status page and warns you when it shows an incident:"
   show_vendors
   printf '%s' "Enter keeps these, or type the numbers to change: "
@@ -1933,7 +2058,7 @@ ask_payment_key() {
 ask_payment_provider() {
   payment_product="$1"
   payment_current="$(payment_of "$payment_product")"
-  while :; do
+  while ! menu_ok; do
     if [ -n "$payment_current" ]; then
       printf 'Which provider does %s take payments with (stripe, polar, or none)? Press Enter to keep %s: ' "$payment_product" "$(payment_providers_said "$payment_product")"
     else
@@ -1953,6 +2078,15 @@ ask_payment_provider() {
     esac
     break
   done
+  if menu_ok; then
+    first="$(printf '%s' "$payment_current" | awk '{print $1}')"
+    pick one "Which provider does $payment_product take payments with?" --default "${first:-stripe}" "stripe=Stripe" "polar=Polar" "none=None"
+    case "$picked" in
+      none) payment_pick="" ;;
+      "$first") payment_pick="$payment_current" ;;
+      *) payment_pick="$picked" ;;
+    esac
+  fi
   if [ -z "$payment_pick" ]; then
     payment_drop "$payment_product"
     return 0
@@ -2660,10 +2794,26 @@ else
       menu="$menu, $payments_item to change which products take payments"
     fi
     menu="$menu, $name_item to change your first name"
-    printf '%s, or press Enter to start: ' "$menu"
     choice=""
-    IFS= read -r choice <&3 || die "no answer to: $menu, or press Enter to start"
-    if [ -t 3 ]; then :; else printf '\n'; fi
+    if menu_ok; then
+      set -- one "Start Collector, or change an answer?" --default start "start=Start Collector" "1=Change: run in a container" "2=Change: start when you log in" "3=Change: the GitHub account" "4=Change: where the cards live"
+      if [ -n "$hermes" ]; then set -- "$@" "5=Change: the Hermes cron jobs and profiles"; fi
+      if [ -n "$crew" ]; then set -- "$@" "6=Change: the crew"; fi
+      if [ -n "$scheduled" ]; then set -- "$@" "7=Change: your own launchd and crontab jobs"; fi
+      if [ "$machines_tried" = 1 ]; then set -- "$@" "8=Change: the other machines"; fi
+      set -- "$@" "$ai_item=Change: AI provider usage" "$services_item=Change: the other services you pay for"
+      if [ "$sites_answered" = 1 ]; then set -- "$@" "$sites_item=Change: the sites to watch"; fi
+      if [ "$projects_answered" = 1 ]; then set -- "$@" "$projects_item=Change: the repos to track"; fi
+      if [ "$vendors_answered" = 1 ] && [ -n "$vendor_pages" ]; then set -- "$@" "$vendors_item=Change: the status pages"; fi
+      if [ "$payments_answered" = 1 ] && [ -n "$payment_products" ]; then set -- "$@" "$payments_item=Change: which products take payments"; fi
+      set -- "$@" "$name_item=Change: your first name"
+      pick "$@"
+      if [ "$picked" != start ]; then choice="$picked"; fi
+    else
+      printf '%s, or press Enter to start: ' "$menu"
+      IFS= read -r choice <&3 || die "no answer to: $menu, or press Enter to start"
+      if [ -t 3 ]; then :; else printf '\n'; fi
+    fi
     case "$choice" in
       "") break ;;
       1) ask_container ;;
