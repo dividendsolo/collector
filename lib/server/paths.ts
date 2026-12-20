@@ -51,7 +51,7 @@ export const ENV_PATH = process.env.COLLECTOR_ENV || path.join(ROOT, ".env");
 export const HERMES_HOME = path.join(HOME, ".hermes");
 
 export const COLLECT = path.join(ROOT, "collect.py");
-export const READERS = ["crontab", "docker", "hermes", "launchd", "sshd", "ufw"].map((name) =>
+export const READERS = ["crontab", "docker", "hermes", "launchd", "network", "sshd", "ufw"].map((name) =>
   path.join(ROOT, "readers", `${name}.py`),
 );
 export const FALLBACKS = path.join(ROOT, "fallbacks.py");

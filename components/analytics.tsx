@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { clockDay } from "@/lib/clock";
 import { weekOf } from "@/lib/history";
+import { READ_INTERVALS } from "@/lib/intervals";
 import type {
   Analytics,
   Day,
@@ -847,10 +848,11 @@ function WindowPicker({ days, setDays }: { days: WindowDays; setDays: (d: Window
 export function AnalyticsPage() {
   const [days, setDays] = useState<WindowDays>(7);
   const [mode, setMode] = useState<"total" | "breakdown">("total");
-  const { data: d } = useApi<Analytics>(`/api/analytics?days=${days}`, 300_000);
-  const { data: quarter } = useApi<Analytics>("/api/analytics?days=91", 300_000);
+  const { data: d } = useApi<Analytics>(`/api/analytics?days=${days}`, READ_INTERVALS.analytics);
+  const { data: quarter } = useApi<Analytics>("/api/analytics?days=91", READ_INTERVALS.analytics);
   const impWeeks =
-    useApi<{ weeks: { week: string; impressions: number }[] }>("/api/impressions", 600_000).data?.weeks ?? [];
+    useApi<{ weeks: { week: string; impressions: number }[] }>("/api/impressions", READ_INTERVALS.impressions).data
+      ?.weeks ?? [];
   const quarterWeeks = weeklySeries(quarter).weeks;
   const quarterTotal = quarterWeeks.length ? quarterWeeks.reduce((s, w) => s + w.total, 0) : null;
   const impTotal = impWeeks.reduce((s, w) => s + w.impressions, 0);
@@ -863,8 +865,8 @@ export function AnalyticsPage() {
     impWeeks.map((w) => w.impressions),
     impWeeks.at(-1)?.week === thisWeek,
   );
-  const repos = useApi<{ repos: RepoStats[] }>("/api/github-repos", 600_000).data?.repos ?? [];
-  const yt = useApi<YoutubeRead>("/api/youtube", 600_000).data;
+  const repos = useApi<{ repos: RepoStats[] }>("/api/github-repos", READ_INTERVALS.githubRepos).data?.repos ?? [];
+  const yt = useApi<YoutubeRead>("/api/youtube", READ_INTERVALS.youtube).data;
   const { rows, errors } = analyticsRows(d);
   const all = totalRow(d);
   return (
@@ -952,7 +954,7 @@ export function AnalyticsPage() {
 
 export function AnalyticsSitePage({ site }: { site: string }) {
   const [days, setDays] = useState<WindowDays>(7);
-  const { data: d } = useApi<Analytics>(`/api/analytics?days=${days}`, 300_000);
+  const { data: d } = useApi<Analytics>(`/api/analytics?days=${days}`, READ_INTERVALS.analytics);
   const row = site === "all" ? totalRow(d) : (analyticsRows(d).rows.find((r) => r.site === site) ?? null);
   return (
     <div className="page">
