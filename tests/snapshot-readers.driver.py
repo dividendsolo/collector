@@ -20,11 +20,18 @@ def main():
     case = json.load(sys.stdin)
     reader = importlib.import_module("readers." + case["reader"])
     fn = getattr(reader, case.get("fn") or "read")
-    args = list(case.get("args") or [case.get("text", "")])
+    if "args" in case:
+        args = list(case["args"])
+    elif "text" in case:
+        args = [case["text"]]
+    else:
+        args = [""]
     if case.get("now"):
         args.append(datetime.fromisoformat(case["now"]))
-    value, reason = fn(*args, **case.get("kwargs", {}))
-    json.dump({"value": value, "reason": reason}, sys.stdout, default=lambda at: at.isoformat())
+    out = fn(*args, **case.get("kwargs", {}))
+    value, reason = out if case.get("unpack", True) else (out, None)
+    json.dump({"value": value, "reason": reason}, sys.stdout,
+              default=lambda at: at.isoformat() if hasattr(at, "isoformat") else str(at))
     print()
 
 
