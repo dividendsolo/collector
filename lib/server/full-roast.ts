@@ -4,7 +4,7 @@ import { envFile } from "./env";
 import { fetchWithTimeout } from "./http";
 import { FULL_ROASTS_PATH } from "./paths";
 import { runText } from "./run";
-import { writeJson } from "./write-json";
+import { saveStateFile } from "./state-file";
 
 export const ROAST_MODEL = "claude-sonnet-5-5";
 export const ROAST_MAX_TOKENS = 40000;
@@ -82,7 +82,7 @@ export function readFullRoasts(): FullRoasts {
 export function writeFullRoast(url: string, e: FullRoastEntry): void {
   const store = readFullRoasts();
   store[url] = e;
-  writeJson(FULL_ROASTS_PATH, store);
+  saveStateFile(FULL_ROASTS_PATH, store);
 }
 
 export async function fullPrompt(repo = promptRepo()): Promise<string> {

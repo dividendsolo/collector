@@ -1,7 +1,8 @@
 import { HANDLED_BY_PAGE, isAgent, isCardRow, isInboxId, isNote, keyOf, leaseMinutes } from "@/lib/inbox";
-import { claimInboxRow, InboxConflict, InboxFileError, inboxView, setInboxHandled } from "@/lib/server/inbox";
+import { claimInboxRow, InboxConflict, inboxView, setInboxHandled } from "@/lib/server/inbox";
 import { json } from "@/lib/server/respond";
 import { route } from "@/lib/server/route";
+import { StateFileError } from "@/lib/server/state-file";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ async function answer(write: () => Promise<unknown>) {
   try {
     await write();
   } catch (e) {
-    if (e instanceof InboxFileError || e instanceof InboxConflict) return json({ why: e.message }, 409);
+    if (e instanceof StateFileError || e instanceof InboxConflict) return json({ why: e.message }, 409);
     throw e;
   }
   return json(await inboxView());

@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import {
   archived,
   type Brief,
@@ -17,28 +16,15 @@ import { BriefsStoreError, briefsSnapshot, importBriefMarks, setBriefItemMark, s
 import { config, machinesOf } from "./config";
 import { collect, snapshot } from "./machines";
 import { BRIEFS_PATH } from "./paths";
+import { readStateFile } from "./state-file";
 
 export { BriefsStoreError };
-
-export class BriefsFileError extends Error {}
 
 export const isItem = isBriefItem;
 
 function loadFile(): BriefMarks | null {
-  let text: string;
-  try {
-    text = fs.readFileSync(BRIEFS_PATH, "utf8");
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw new BriefsFileError(`${BRIEFS_PATH} could not be read (${(e as Error).message}); nothing was written`);
-  }
-  try {
-    return cleanBriefMarks(JSON.parse(text));
-  } catch (e) {
-    throw new BriefsFileError(
-      `${BRIEFS_PATH} is not JSON (${(e as Error).message}); fix it by hand, nothing was written`,
-    );
-  }
+  const read = readStateFile(BRIEFS_PATH);
+  return read.found ? cleanBriefMarks(read.value) : null;
 }
 
 async function loadMarks(): Promise<BriefMarks> {

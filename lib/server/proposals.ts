@@ -9,7 +9,6 @@ import {
   deleteProposal as deleteInFile,
   editProposal as editInFile,
   listProposals as listInFile,
-  ProposalsFileError,
   readProposals as readInFile,
 } from "./proposals-file";
 import {
@@ -20,8 +19,9 @@ import {
   ProposalsStoreError,
 } from "./proposals-store";
 import { json } from "./respond";
+import { StateFileError } from "./state-file";
 
-export { ProposalsFileError, ProposalsStoreError };
+export { ProposalsStoreError };
 
 export const proposalsInStore = (): boolean => cardStore() !== null;
 
@@ -66,7 +66,7 @@ export type ProposalsRead = Awaited<ReturnType<typeof proposalsRead>>;
 
 export function proposalRefusal(e: unknown): Response {
   if (e instanceof ProposalSourceError) return json({ why: e.message }, e.code);
-  if (e instanceof ProposalsFileError) return json({ why: e.message }, e.code);
+  if (e instanceof StateFileError) return json({ why: e.message }, 409);
   if (e instanceof ProposalsStoreError) return json({ why: e.message }, e.status === 404 ? 404 : 503);
   throw e;
 }
@@ -77,7 +77,7 @@ export async function proposalsRead(): Promise<ReturnType<typeof proposalsView> 
       const read = readInFile();
       return read.why ? { ...proposalsView(read.list), why: read.why } : proposalsView(read.list);
     } catch (e) {
-      if (e instanceof ProposalsFileError) return { ...proposalsView([]), why: e.message };
+      if (e instanceof StateFileError) return { ...proposalsView([]), why: e.message };
       throw e;
     }
   }

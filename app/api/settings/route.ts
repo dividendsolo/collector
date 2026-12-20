@@ -1,7 +1,7 @@
-import { ConfigFileError } from "@/lib/server/config";
 import { json } from "@/lib/server/respond";
 import { route } from "@/lib/server/route";
 import { SettingsError, saveSetting, settingsView } from "@/lib/server/settings";
+import { StateFileError } from "@/lib/server/state-file";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export const POST = route(
       saveSetting(body.id, body.value);
     } catch (e) {
       if (e instanceof SettingsError) return json({ why: e.message }, 400);
-      if (e instanceof ConfigFileError) return json({ why: e.message }, 409);
+      if (e instanceof StateFileError) return json({ why: e.message }, 409);
       throw e;
     }
     return json({ answers: settingsView() });

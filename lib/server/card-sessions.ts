@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { type CardSession, cardSessionKey, PROFILE_NAME } from "../card-start";
 import { CARD_SESSIONS_PATH } from "./paths";
-import { writeJson } from "./write-json";
+import { saveStateFile } from "./state-file";
 
 const isAction = (v: unknown): v is CardSession["action"] => v === "session" || v === "hermes";
 
@@ -37,6 +37,6 @@ export function readCardSessions(): Record<string, CardSession> {
 export function recordCardSession(session: CardSession): CardSession {
   const sessions = readCardSessions();
   sessions[cardSessionKey(session)] = session;
-  writeJson(CARD_SESSIONS_PATH, sessions);
+  saveStateFile(CARD_SESSIONS_PATH, sessions);
   return session;
 }

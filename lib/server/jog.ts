@@ -1,9 +1,10 @@
 import { swr } from "./cache";
 import { secret } from "./env";
 import { bearer, getJson, HttpError, why } from "./http";
-import { JogRunStoreError, mergeRuns, readRunStore, writeRunStore } from "./jog-runs";
+import { mergeRuns, readRunStore, writeRunStore } from "./jog-runs";
 import { JOG_RUNS_PATH } from "./paths";
 import { run } from "./run";
+import { StateFileError } from "./state-file";
 
 const API = "https://usejog.com/api";
 const FREE_MINUTES = 5000;
@@ -238,7 +239,7 @@ const cache = swr<JogUsage>("jog", 5 * 60_000, async () => {
       credit: { used: credit, size, left: Math.max(0, size - credit), missingBefore: missingBefore(store.since, from) },
     };
   } catch (e) {
-    if (e instanceof JogRunStoreError) return { error: e.message };
+    if (e instanceof StateFileError) return { error: e.message };
     return { error: e instanceof HttpError ? jogError(e.code) : why(e).slice(0, 80) };
   }
 });

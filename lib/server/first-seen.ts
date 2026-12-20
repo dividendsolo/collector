@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT } from "./paths";
+import { saveStateFile } from "./state-file";
 
 export const FIRST_SEEN_PATH = process.env.COLLECTOR_FIRST_SEEN || path.join(ROOT, ".first-seen.json");
 
@@ -29,7 +30,7 @@ export function firstSeen(keys: string[], now = Date.now() / 1000): Record<strin
   if (changed) {
     cache = next;
     try {
-      fs.writeFileSync(FIRST_SEEN_PATH, `${JSON.stringify(next)}\n`);
+      saveStateFile(FIRST_SEEN_PATH, next);
     } catch {}
   }
   return next;
