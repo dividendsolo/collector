@@ -527,7 +527,7 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
       kiri: true,
       brew: true,
     });
-    const out = w.stdout.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");
+    const out = w.stdout.replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, "g"), "");
     expect(w.code).toBe(0);
     for (const title of ["Container", "Start at login", "GitHub"]) expect(out).toMatch(new RegExp(`─── ${title} ─+`));
     const github = out.indexOf("─── GitHub");
