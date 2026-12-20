@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { clockTime } from "@/lib/clock";
 import type { ReplayFrame, ReplayWindow } from "@/lib/crew-replay";
 import { dayText } from "@/lib/format";
+import { READ_INTERVALS } from "@/lib/intervals";
 import { useApi } from "./data";
 
 export const REPLAY_STEP_MS = 500;
@@ -29,7 +30,10 @@ export interface ReplayState {
 }
 
 export function useReplay(day: string | null): ReplayState {
-  const { data, error } = useApi<ReplayWindow>(day ? `/api/crew/replay?day=${encodeURIComponent(day)}` : null, 0);
+  const { data, error } = useApi<ReplayWindow>(
+    day ? `/api/crew/replay?day=${encodeURIComponent(day)}` : null,
+    READ_INTERVALS.crewReplay,
+  );
   const [played, setPlayed] = useState<{ data: ReplayWindow; index: number } | null>(null);
   const read = data ?? null;
   const index = played && played.data === read ? played.index : 0;
