@@ -100,8 +100,9 @@ and one you took the tick off is removed. `--sites shop.example.com,api.example.
 `--sites none` watches no site, and the summary's next item asks again. A machine with neither Vercel nor Cloudflare
 ticked and no site in its config is not asked.
 
-Then, when the GitHub answer was yes, it asks which repos are products: "Collector lists your GitHub repos, newest first,
-and the site each one serves:" over one numbered line each, read with `gh repo list` from the account gh is signed in to,
+Then, when the GitHub answer was yes, it asks which repos are products: "Collector lists your private GitHub repos, newest first,
+and the site each one serves:" over one numbered line each, read with `gh repo list --visibility private` from the account gh is signed in to
+(a public repo is not offered, and you can still type one),
 newest push first. A repo whose name matches the name you gave a site, or the name in front of its domain (`example` for
 `example.com`, `zero-phase` for `Zero Phase`), names that site on its line. Every repo starts ticked, a typed number takes
 a tick off or puts it back, and an `owner/name` typed on that line is added. The answer is `projects` in `config.json`,

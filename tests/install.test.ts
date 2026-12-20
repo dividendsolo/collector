@@ -1751,11 +1751,20 @@ describe("install.sh asks which repos are products (collector#19)", () => {
   const repos = ["octo-user/example", "octo-user/library", "octo-user/dotfiles"];
   const world = { gh: "signed-in" as const, projects: repos };
 
+  it("lists only private repos: a public repo is not offered as a product", () => {
+    const w = frameWorld([...answers], "\n", undefined, world);
+    expect(w.code).toBe(0);
+    const listCall = w.gh.split("\n").find((l) => l.startsWith("repo list") && l.includes("pushedAt"));
+    expect(listCall).toContain("--visibility private");
+  });
+
   it("lists the repos newest first with the site each name matches, ticks them, and saves them as projects in config.json", () => {
     const w = frameWorld([...answers], "\n", undefined, world);
     expect(w.code).toBe(0);
     expect(w.gh).toContain("sort_by(.pushedAt)");
-    expect(w.stdout).toContain("Collector lists your GitHub repos, newest first, and the site each one serves:");
+    expect(w.stdout).toContain(
+      "Collector lists your private GitHub repos, newest first, and the site each one serves:",
+    );
     expect(w.stdout).toContain("  1. [x] octo-user/example (example.com)");
     expect(w.stdout).toContain("  2. [x] octo-user/library");
     expect(w.stdout).toContain("  3. [x] octo-user/dotfiles");

@@ -15,8 +15,9 @@ const KEYS_IN_A_TERMINAL = [
   "import os, pty, sys, time, select, fcntl, termios, struct",
   "keys = sys.argv[1].encode().decode('unicode_escape').encode('latin-1')",
   "cols = int(os.environ.get('PICK_COLS', '200'))",
+  "rows = int(os.environ.get('PICK_ROWS', '50'))",
   "pid, fd = pty.fork()",
-  "if pid != 0: fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 50, cols, 0, 0))",
+  "if pid != 0: fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))",
   "if pid == 0:",
   "  time.sleep(0.2)",
   "  out = os.open(sys.argv[2], os.O_WRONLY | os.O_CREAT | os.O_TRUNC)",
@@ -43,63 +44,58 @@ const KEYS_IN_A_TERMINAL = [
   "sys.exit(os.WEXITSTATUS(st) if os.WIFEXITED(st) else 1)",
 ].join("\n");
 
-function screenOf(raw: string, cols: number): string[] {
-  const rows: string[][] = [[]];
+function screenOf(raw: string, cols: number, height = 1000): string[] {
+  const lines: string[][] = [[]];
   let row = 0;
   let col = 0;
-  const put = (ch: string) => {
-    if (col >= cols) {
-      row++;
-      col = 0;
-    }
-    while (rows.length <= row) rows.push([]);
-    rows[row][col] = ch;
-    col++;
+  let top = 0;
+  const down = () => {
+    row++;
+    while (lines.length <= row) lines.push([]);
+    if (row - top >= height) top = row - height + 1;
   };
   for (let i = 0; i < raw.length; i++) {
     const ch = raw[i];
     if (ch === "\x1b" && raw[i + 1] === "[") {
       let j = i + 2;
       while (j < raw.length && !/[A-Za-z]/.test(raw[j])) j++;
-      const args = raw.slice(i + 2, j);
+      const n = Number.parseInt(raw.slice(i + 2, j).replace("?", ""), 10);
       const cmd = raw[j];
-      const n = Number.parseInt(args.replace("?", ""), 10);
-      if (cmd === "A") row = Math.max(0, row - (Number.isNaN(n) ? 1 : n));
-      if (cmd === "B") row += Number.isNaN(n) ? 1 : n;
-      if (cmd === "K") {
-        while (rows.length <= row) rows.push([]);
-        rows[row] = [];
-      }
-      if (cmd === "J") rows.splice(row + 1);
-      if (cmd === "G") col = 0;
+      if (cmd === "A") row = Math.max(top, row - (Number.isNaN(n) ? 1 : n));
+      if (cmd === "K") lines[row] = [];
       i = j;
       continue;
     }
     if (ch === "\r") col = 0;
     else if (ch === "\n") {
-      row++;
+      down();
       col = 0;
-      while (rows.length <= row) rows.push([]);
-    } else put(ch);
+    } else {
+      if (col >= cols) {
+        down();
+        col = 0;
+      }
+      lines[row][col++] = ch;
+    }
   }
-  return rows.map((r) =>
+  return lines.map((r) =>
     Array.from(r, (c) => c ?? " ")
       .join("")
       .trimEnd(),
   );
 }
 
-function pick(args: string[], keys: string, cols = 200) {
+function pick(args: string[], keys: string, cols = 200, rows = 50) {
   const out = path.join(require("node:os").tmpdir(), `collector-pick-${process.pid}-${Math.random()}.txt`);
   const escaped = keys.split(String.fromCharCode(27)).join("\\x1b").split("\r").join("\\r");
   const r = spawnSync("python3", ["-c", KEYS_IN_A_TERMINAL, escaped, out, BUN, PICK, ...args], {
-    env: { ...process.env, PICK_COLS: String(cols) },
+    env: { ...process.env, PICK_COLS: String(cols), PICK_ROWS: String(rows) },
     encoding: "utf8",
     timeout: 20_000,
   });
   const fs = require("node:fs");
   const answer = fs.existsSync(out) ? fs.readFileSync(out, "utf8") : "";
-  return { code: r.status, screen: r.stdout, answer, lines: screenOf(r.stdout, cols) };
+  return { code: r.status, screen: r.stdout, answer, lines: screenOf(r.stdout, cols, rows) };
 }
 
 describe("scripts/pick.ts: a vertical menu the install draws for every question with options", () => {
@@ -195,5 +191,25 @@ describe("scripts/pick.ts: a vertical menu the install draws for every question 
     expect(r.code).toBe(0);
     expect(r.screen).toContain("Collector reads the Nous portal credits.");
     expect(r.lines.some((l) => /◉ Claude subscription$/.test(l) || l.endsWith("Claude subscription"))).toBe(true);
+  });
+
+  it("with more options than the terminal has rows, shows a window that scrolls with the arrow: each option shows at most once", () => {
+    const repos = Array.from(
+      { length: 40 },
+      (_, i) => `repo-${String(i).padStart(2, "0")}=octo/repo-${String(i).padStart(2, "0")}`,
+    );
+    const r = pick(
+      ["many", "Which repos are products?", ...repos],
+      `${DOWN.repeat(30)}${SPACE}${UP.repeat(5)}${ENTER}`,
+      80,
+      20,
+    );
+    expect(r.code).toBe(0);
+    expect(r.answer.trim()).toBe("repo-30");
+    for (let i = 0; i < 40; i++) {
+      const name = `octo/repo-${String(i).padStart(2, "0")}`;
+      expect(r.lines.filter((l) => l.includes(name)).length, `${name}: ${r.lines.join("\n")}`).toBeLessThanOrEqual(1);
+    }
+    expect(r.screen).toMatch(/more/);
   });
 });

@@ -75,19 +75,32 @@ function wrap(text: string, room: number, most: number): string[] {
 }
 
 let drawn = 0;
+let topOf = 0;
 
 function draw(out: tty.WriteStream, mode: Mode, options: Option[], at: number, first: boolean): void {
   const width = Math.max(20, out.columns || 80);
+  const height = Math.max(8, out.rows || 24);
   const room = width - (mode === "many" ? 7 : 5) - 1;
   const hints = options.some((o) => detailOf(o.label));
-  const lines = options.map((o, i) => {
+  const fixed = 1 + (hints ? HINT_LINES : 0) + 2 + 2;
+  const shown = Math.min(options.length, Math.max(3, height - fixed));
+  if (at < topOf) topOf = at;
+  if (at >= topOf + shown) topOf = at - shown + 1;
+  topOf = Math.max(0, Math.min(topOf, options.length - shown));
+  const above = topOf;
+  const below = options.length - topOf - shown;
+  const lines: string[] = [];
+  if (options.length > shown) lines.push(`${CLEAR_LINE}    ${DIM}${above ? `↑ ${above} more` : ""}${RESET}`);
+  for (let i = topOf; i < topOf + shown; i++) {
+    const o = options[i];
     const here = i === at;
     const pointer = here ? `${CYAN}❯${RESET}` : " ";
     const box = mode === "many" ? `${o.ticked ? `${CYAN}◉${RESET}` : "◯"} ` : "";
     const text = fit(nameOf(o.label), room);
     const label = here ? `${BOLD}${text}${RESET}` : text;
-    return `${CLEAR_LINE}  ${pointer} ${box}${label}`;
-  });
+    lines.push(`${CLEAR_LINE}  ${pointer} ${box}${label}`);
+  }
+  if (options.length > shown) lines.push(`${CLEAR_LINE}    ${DIM}${below ? `↓ ${below} more` : ""}${RESET}`);
   if (hints) {
     const hint = wrap(detailOf(options[at].label), width - 5, HINT_LINES);
     for (let i = 0; i < HINT_LINES; i++) lines.push(`${CLEAR_LINE}    ${DIM}${hint[i] ?? ""}${RESET}`);

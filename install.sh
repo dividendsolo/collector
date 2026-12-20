@@ -1702,9 +1702,9 @@ read_projects() {
   project_found=""
   project_existing=""
   if [ "$github" = yes ]; then
-    project_found="$(gh repo list ${github_account:+"$github_account"} --limit 100 --no-archived --json nameWithOwner,pushedAt --jq 'sort_by(.pushedAt) | reverse | .[].nameWithOwner' 2>/dev/null || true)"
+    project_found="$(gh repo list ${github_account:+"$github_account"} --limit 100 --no-archived --visibility private --json nameWithOwner,pushedAt --jq 'sort_by(.pushedAt) | reverse | .[].nameWithOwner' 2>/dev/null || true)"
     if [ -z "$project_found" ]; then
-      say "Collector found no repo in the GitHub account gh is signed in to."
+      say "Collector found no private repo in the GitHub account gh is signed in to."
     fi
     project_offer "$project_found"
     if [ -n "$project_repos" ] && [ -n "$sites_ticked" ]; then
@@ -1730,9 +1730,9 @@ process.stdout.write(repos.filter((r) => typeof r === "string").join("\n"));
 ask_projects() {
   section "Projects"
   if [ -n "$project_matches" ]; then
-    say "Collector lists your GitHub repos, newest first, and the site each one serves:"
+    say "Collector lists your private GitHub repos, newest first, and the site each one serves:"
   else
-    say "Collector lists your GitHub repos, newest first:"
+    say "Collector lists your private GitHub repos, newest first:"
   fi
   if menu_ok && [ -n "$project_repos" ]; then
     set -- many "Which repos are products?"
