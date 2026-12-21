@@ -27,8 +27,8 @@ import time
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
-from readers import (briefs, crontab, docker, hermes, job_log as job_log_reader, launchd, network, plain,
-                     run_effects as run_effects_reader, ufw)
+from readers import (briefs, crontab, docker, foreman_runs as foreman_reads, hermes, job_log as job_log_reader,
+                     launchd, network, plain, run_effects as run_effects_reader, ufw)
 
 HOME = os.path.expanduser("~")
 HERMES = os.path.join(HOME, ".hermes")
@@ -52,16 +52,9 @@ WAITING_STEP = os.path.join(HERMES, WAITING_PROFILE, "step.json") if WAITING_PRO
 GH_BACKOFF = os.path.join(HERMES, "state", "gh-backoff.json")
 HOST_BROKEN = "host-broken-"
 PULL_DEPLOY_STATE = os.path.join(HERMES, "cron", "output", "pull-deploy", "state.json")
-FOREMAN_RUNS = 20
 CARD_RUN_CARDS = 400
 FOREMAN_RUN_STOP = 3 * 3600
-RUN_LOG_HEAD = 2000
-RUN_LOG_TAIL = 40000
-RUN_FILE = re.compile(r"^(?:build|review|split)-(.+?)-(\d+)-(\d{6}|\d{8}-\d{6})\.log$")
-RUN_HEAD = re.compile(r"^# (\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) (\S+) in ")
-FOREMAN_TICK = re.compile(r"^=== tick (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) ===\s*$")
-FOREMAN_REF = re.compile(r"^(?:build|review|regate|merge|split) ([\w.-]+)#(\d+)\b")
-FOREMAN_LOG_MAX = 64 * 1024 * 1024
+RUN_FILE = foreman_reads.RUN_FILE
 
 
 def cron_dirs():
@@ -1373,22 +1366,9 @@ def host_broken(scratch=FOREMAN):
             continue
         text = (read_text(path, 500) or "").strip()
         log = os.path.join(scratch, f"base-gate-{repo}.log")
-        out.append({"repo": repo, "line": marker_line(text), "error": first_error(log),
+        out.append({"repo": repo, "line": foreman_reads.marker_line(text), "error": first_error(log),
                     **failed_tests(log)})
     return out
-
-
-def marker_line(text):
-    """A host-broken file's one line: the `why` of the foreman's JSON block, or the first line of a text
-    marker written before it."""
-    try:
-        block = json.loads(text)
-    except ValueError:
-        block = None
-    why = block.get("why") if isinstance(block, dict) else None
-    if isinstance(why, str) and why.strip():
-        return why.strip()
-    return text.splitlines()[0] if text else ""
 
 
 PYTEST_FAILED = re.compile(r"^(?:FAILED|ERROR) (\S+)")
@@ -1420,59 +1400,9 @@ def failed_tests(log_path):
     return out
 
 
-def at_epoch(day, clock):
-    """The epoch second of a local date and time, written the way this machine writes both."""
-    try:
-        return int(datetime.strptime(f"{day} {clock}", "%Y-%m-%d %H:%M:%S").timestamp())
-    except ValueError:
-        return None
-
-
-def run_log_text(path, head=RUN_LOG_HEAD, tail=RUN_LOG_TAIL):
-    """One run's log: whole when it is short, else its start and its end, since the report the agent wrote and
-    its `RESULT:` line are the last things in the file."""
-    try:
-        if os.path.getsize(path) <= head + tail:
-            with open(path, errors="replace") as f:
-                return f.read()
-        with open(path, errors="replace") as f:
-            first = f.read(head)
-    except OSError:
-        return ""
-    return first + "\n\n… the middle of this log was left out\n\n" + tail_text(path, tail)
-
-
-def foreman_runs(profile, directory=FOREMAN, limit=FOREMAN_RUNS):
-    """The newest runs one profile wrote on this machine, newest first: the `<kind>-<repo>-<card>-<stamp>.log`
-    files in the foreman's scratch dir whose first line names that profile. The first line carries the start
-    (`# <date> <time> <profile> in <path>`), the file's own modification time is the end, and each row keeps the
-    run's text so the page can read the agent's report and its `RESULT:` line. With them go the lines
-    `foreman.log` wrote about those runs' cards, each with the tick it sits under (the next function)."""
-    if not profile or not directory:
-        return {"runs": [], "lines": []}
-    try:
-        found = [(os.path.join(directory, n), os.path.getmtime(os.path.join(directory, n)))
-                 for n in os.listdir(directory) if n.endswith(".log")]
-    except OSError:
-        return {"runs": [], "lines": []}
-    runs = []
-    for path, ended in sorted(found, key=lambda p: p[1], reverse=True):
-        try:
-            with open(path, errors="replace") as f:
-                head = f.readline().rstrip("\n")
-        except OSError:
-            continue
-        m = RUN_HEAD.match(head)
-        if not m or m.group(3) != profile:
-            continue
-        started = at_epoch(m.group(1), m.group(2))
-        if started is None:
-            continue
-        runs.append({"file": os.path.basename(path), "started": started, "ended": int(ended),
-                     "text": run_log_text(path)})
-        if len(runs) >= limit:
-            break
-    return {"runs": runs, "lines": foreman_lines(directory, runs)}
+def foreman_runs(profile, directory=FOREMAN, limit=foreman_reads.RUNS):
+    """The newest runs one profile wrote, the read `readers/foreman_runs.py` makes."""
+    return foreman_reads.read(profile, directory, limit)[0]
 
 
 def crew_run_files(start, end, directory=FOREMAN):
@@ -1502,41 +1432,6 @@ def crew_run_files(start, end, directory=FOREMAN):
             "files": sorted(files, key=lambda f: f["ended"])}
 
 
-def foreman_lines(directory, runs, name="foreman.log", since=None):
-    """The foreman's own lines about the cards these runs worked: the PR it opened, the gate's answer, the
-    review's verdict and the merge say how a run ended, and its other lines about the card (a refused Hermes
-    chat, a base branch that fails its own checks) say why nothing ran. Each line carries the tick above it,
-    which is when the foreman wrote it. `since` is `{(repo, card): time}`, and then only the lines from that time
-    on count, which is one card's newest run and not its whole history."""
-    cards = {}
-    for r in runs:
-        m = RUN_FILE.match(r["file"])
-        if m:
-            cards.setdefault(m.group(1), set()).add(int(m.group(2)))
-    if not cards:
-        return []
-    path = os.path.join(directory, name)
-    try:
-        if os.path.getsize(path) > FOREMAN_LOG_MAX:
-            return []
-        with open(path, errors="replace") as f:
-            text = f.read()
-    except OSError:
-        return []
-    out, tick = [], None
-    for line in text.splitlines():
-        stamp = FOREMAN_TICK.match(line)
-        if stamp:
-            tick = at_epoch(stamp.group(1)[:10], stamp.group(1)[11:])
-            continue
-        m = FOREMAN_REF.match(line)
-        if not m or int(m.group(2)) not in cards.get(m.group(1), ()):
-            continue
-        if since is None or (tick is not None and tick >= since.get((m.group(1), int(m.group(2))), 0)):
-            out.append({"at": tick, "text": line})
-    return out
-
-
 def card_runs(directory=FOREMAN, cards=CARD_RUN_CARDS):
     """The newest build or review run of every card this machine has run, and the foreman's own lines about those
     cards. The stale Priority tasks row reads it: a card older than a week keeps its row only while nothing has run
@@ -1562,8 +1457,8 @@ def card_runs(directory=FOREMAN, cards=CARD_RUN_CARDS):
                 head = f.readline()
         except OSError:
             continue
-        stamp = RUN_HEAD.match(head)
-        started = at_epoch(stamp.group(1), stamp.group(2)) if stamp else None
+        stamp = foreman_reads.RUN_HEAD.match(head)
+        started = foreman_reads.at_epoch(stamp.group(1), stamp.group(2)) if stamp else None
         if started is None:
             continue
         seen.add(key)
@@ -1571,7 +1466,7 @@ def card_runs(directory=FOREMAN, cards=CARD_RUN_CARDS):
         runs.append({"file": name, "started": started, "ended": int(ended)})
         if len(runs) >= cards:
             break
-    return {"runs": runs, "lines": foreman_lines(directory, runs, since=since)}
+    return {"runs": runs, "lines": foreman_reads.foreman_lines(directory, runs, since=since)}
 
 
 STUCK_REVIEWS = "stuck-reviews.json"
@@ -1738,8 +1633,8 @@ def run_log(directory, repo, card, role):
     if not newest:
         return None, None
     first = (log_start(newest, 4096).splitlines() or [""])[0]
-    head = RUN_HEAD.match(first)
-    return newest, (at_epoch(head.group(1), head.group(2)) if head else None)
+    head = foreman_reads.RUN_HEAD.match(first)
+    return newest, (foreman_reads.at_epoch(head.group(1), head.group(2)) if head else None)
 
 
 def run_log_lines(path):
