@@ -56,7 +56,10 @@ export const READERS = [
   "docker",
   "epoch",
   "hermes",
+  "hermes_db",
+  "hermes_jobs",
   "inbox",
+  "job_log",
   "launchd",
   "network",
   "notices",
@@ -65,5 +68,10 @@ export const READERS = [
   "replay",
   "sshd",
   "ufw",
+  "briefs",
+  "foreman_runs",
+  "run_effects",
+  "tools",
+  "watch",
 ].map((name) => path.join(ROOT, "readers", `${name}.py`));
 export const FALLBACKS = path.join(ROOT, "fallbacks.py");
