@@ -3,9 +3,10 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { collect, watchFor } from "@/lib/server/machines";
 import { warnings } from "@/lib/server/warnings";
+import { ask, type Fixture, folder } from "./ask";
 
-const ROOT = process.cwd();
 const NOW = "2026-11-02T12:00:00-05:00";
+const AT = Math.floor(Date.parse(NOW) / 1000);
 
 interface Row {
   name: string;
@@ -16,7 +17,6 @@ interface Row {
 
 interface Case {
   entries: unknown;
-  now?: string;
   ps?: string;
   launchd?: Record<string, { ok?: boolean; out?: string }>;
   files?: Record<string, { content?: string; age_s?: number }>;
@@ -24,14 +24,33 @@ interface Case {
   self_pid?: number;
 }
 
+function fixtures(files: Case["files"] = {}): Record<string, Fixture> {
+  return Object.fromEntries(
+    Object.entries(files).map(([name, spec]) => [
+      name,
+      { content: spec.content ?? "", ...(spec.age_s === undefined ? {} : { mtime: AT - spec.age_s }) },
+    ]),
+  );
+}
+
+function placed(entries: unknown, home: string): unknown {
+  if (Array.isArray(entries)) return entries.map((entry) => placed(entry, home));
+  if (!entries || typeof entries !== "object") return entries;
+  return Object.fromEntries(
+    Object.entries(entries as Record<string, unknown>).map(([key, value]) => [
+      key,
+      typeof value === "string" && value.startsWith("~/") ? path.join(home, value.slice(2)) : value,
+    ]),
+  );
+}
+
 function read(spec: Case): Row[] {
-  return JSON.parse(
-    execFileSync("python3", [path.join(ROOT, "tests", "watch.driver.py")], {
-      cwd: ROOT,
-      input: JSON.stringify({ now: NOW, ...spec }),
-      encoding: "utf8",
-    }),
-  ) as Row[];
+  const home = folder(fixtures(spec.files));
+  return ask("watch", {
+    args: [placed(spec.entries, home)],
+    now: NOW,
+    kwargs: { home, ps_out: spec.ps ?? "", jobs: spec.launchd, self_pid: spec.self_pid, ok_exits: spec.ok_exits },
+  }).value as Row[];
 }
 
 const ps = (...lines: string[]) => lines.join("\n");
@@ -42,19 +61,9 @@ const FAILED = job('"LastExitStatus" = 256;', '"Label" = "com.example.report";')
 const WORKED = job('"LastExitStatus" = 0;', '"Label" = "com.example.report";');
 const UP = job('"LastExitStatus" = 0;', '"Label" = "com.example.report";', '"PID" = 1064;');
 
-const DRIVER = `import inspect, json, os, sys
-sys.path.insert(0, os.getcwd())
-import collect
-spec = json.load(sys.stdin)
-print(json.dumps(getattr(collect, spec["fn"])(*spec["args"])))`;
+const call = (fn: string, ...args: unknown[]): unknown => ask("watch", { fn, args, unpack: false }).value;
 
-function call(fn: string, ...args: unknown[]): any {
-  return JSON.parse(
-    execFileSync("python3", ["-c", DRIVER], { cwd: ROOT, input: JSON.stringify({ fn, args }), encoding: "utf8" }),
-  );
-}
-
-describe("collect.py's watch read", () => {
+describe("the watch answer, behind the readers seam (collector#39)", () => {
   it("reads a launchd job that exited 1 as failed, with the exit code", () => {
     const rows = read({
       entries: [{ name: "Nightly backup", launchd: "com.example.report" }],
@@ -128,7 +137,7 @@ describe("collect.py's watch read", () => {
   });
 
   it("takes the epoch second a heartbeat file holds over its own mtime, the way the ticker is read", () => {
-    const stamp = Math.floor(Date.parse(NOW) / 1000) - 3600;
+    const stamp = AT - 3600;
     const rows = read({
       entries: [{ name: "The crew", heartbeat: "~/beat", idle_after: 600 }],
       files: { beat: { content: `${stamp}\n`, age_s: 1 } },
