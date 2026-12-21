@@ -28,7 +28,7 @@ import time
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
-from readers import briefs, crontab, docker, hermes, launchd, network, plain, ufw
+from readers import briefs, crontab, docker, hermes, job_log as job_log_reader, launchd, network, plain, ufw
 
 HOME = os.path.expanduser("~")
 HERMES = os.path.join(HOME, ".hermes")
@@ -388,68 +388,22 @@ def script_size(path):
     return {"script_chars": len(text), "script_lines": text.count("\n") + (not text.endswith("\n"))} if text else {}
 
 
-JOB_OUTPUT_LINES = 40
-JOB_OUTPUT_CHARS = 4000
-LOG_TOKEN = re.compile(r"[^\s\"'`;|&<>]+\.log\b")
-EXIT_CODE = re.compile(r"^script exited with code \d+$", re.I)
-OUTPUT_LABEL = re.compile(r"^(?:stdout|stderr):$", re.I)
-
-
 def shown_path(path):
     """A path the page shows: `~/.hermes/...` for anything under a Hermes home, whatever this user's home is."""
     at = path.find(os.sep + ".hermes" + os.sep)
     return "~" + path[at:] if at != -1 else path
 
 
-def newest_run(lines):
-    """The newest run in a wrapper's log: when the tail's last line appears earlier too, that earlier run ends there and
-    the newest one starts after it. One run's log, or two runs that close differently, keeps every line."""
-    if not lines:
-        return lines
-    last = lines[-1]
-    earlier = [at for at, line in enumerate(lines[:-1]) if line == last]
-    return lines[earlier[-1] + 1 :] if earlier else lines
-
-
-def log_tail(path):
-    """The last lines a run output or a log holds, without the document lines Hermes writes above and around them:
-    the run header, and the exit code and `stderr:`/`stdout:` labels it adds to a failed script's text."""
-    lines = [line.strip() for line in tail_text(path, 65536).splitlines()]
-    kept = [
-        line
-        for line in lines
-        if line and not line.startswith(("#", "**", "---")) and not EXIT_CODE.match(line) and not OUTPUT_LABEL.match(line)
-    ]
-    return "\n".join(newest_run(kept)[-JOB_OUTPUT_LINES:])[-JOB_OUTPUT_CHARS:]
-
-
-def script_log(body):
-    """The log file a job's script writes, when the script names one that exists: the first `.log` path it writes
-    (`~/.hermes/logs/oss-release.log` and the like), since a wrapper script sends its whole output there."""
-    for token in LOG_TOKEN.findall(body or ""):
-        token = token.rsplit(":-", 1)[-1].rstrip("}")
-        path = os.path.expanduser(token.replace("${HOME}", "~").replace("$HOME", "~"))
-        if os.path.isabs(path) and os.path.isfile(path):
-            return path
-    return None
-
-
 def job_log(home, job, body):
-    """Why a failed run failed, as the job itself wrote it: the newest run output Hermes saved for the job, else the
-    log its script writes. Returns the shown path the page names and the last lines it holds."""
-    folder = os.path.join(home, "cron", "output", str(job.get("id") or ""))
-    try:
-        saved = sorted(n for n in os.listdir(folder) if n.endswith(".md"))
-    except OSError:
-        saved = []
-    output = os.path.join(folder, saved[-1]) if saved else None
-    text = log_tail(output) if output else ""
-    if text and not all(EXIT_CODE.match(line) for line in text.splitlines()):
-        return {"log_path": shown_path(output), "last_output": text}
-    own = script_log(body)
-    if own:
-        return {"log_path": shown_path(own), "last_output": log_tail(own)}
-    return {"log_path": shown_path(output)} if output else {}
+    """Why a failed run failed, as the job itself wrote it: the reader names the file it read and the last lines the
+    file holds, and the row shows the path the page shows."""
+    found, _ = job_log_reader.read(home, job, body)
+    if not found.get("log"):
+        return {}
+    row = {"log_path": shown_path(found["log"])}
+    if found.get("last_output"):
+        row["last_output"] = found["last_output"]
+    return row
 
 
 def script_path(home, script):
