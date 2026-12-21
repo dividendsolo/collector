@@ -27,8 +27,9 @@ import time
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
-from readers import (briefs, crontab, docker, foreman_runs as foreman_reads, hermes, job_log as job_log_reader,
-                     launchd, network, plain, run_effects as run_effects_reader, tools, ufw)
+from readers import (briefs, crontab, docker, foreman_runs as foreman_reads, hermes,
+                     hermes_jobs as hermes_jobs_reader, job_log as job_log_reader, launchd, network, plain,
+                     run_effects as run_effects_reader, tools, ufw)
 
 HOME = os.path.expanduser("~")
 HERMES = os.path.join(HOME, ".hermes")
@@ -229,105 +230,37 @@ def script_path(home, script):
     return os.path.join(home, "scripts", script)
 
 
-DRY_RUNS_DIR = "dry-runs"
-DRY_RUN_KEEP = 10
-DRY_RUN_KINDS = ("email", "file", "card", "comment")
-
-
-def dry_runs(home, script):
-    """The newest ten dry-run reports a job wrote under `<home>/dry-runs/<script basename>/`, newest first. Each
-    report is one JSON object: its job, `dry_run: true`, when, ok, and the effects it would have. A missing folder
-    or a bad file is no report rather than an error, as every other read here is without its file."""
-    name = os.path.basename((script or "").split()[0]) if script else ""
-    if not name or name in (".", ".."):
-        return []
-    folder = os.path.join(home, DRY_RUNS_DIR, name)
-    try:
-        files = sorted(os.listdir(folder))
-    except OSError:
-        return []
-    reports = []
-    for filename in files:
-        if filename.startswith(".") or not filename.endswith(".json"):
-            continue
-        try:
-            with open(os.path.join(folder, filename), errors="replace") as f:
-                row = json.load(f)
-        except (OSError, ValueError):
-            continue
-        if not isinstance(row, dict) or row.get("job") != name or row.get("dry_run") is not True:
-            continue
-        if not isinstance(row.get("at"), str):
-            continue
-        effects = []
-        for effect in row.get("effects") or []:
-            if not isinstance(effect, dict) or effect.get("kind") not in DRY_RUN_KINDS:
-                continue
-            effects.append({"kind": effect["kind"], "target": str(effect.get("target") or "")[:500],
-                            "detail": str(effect.get("detail") or "")[:500]})
-        reports.append({"job": name, "dry_run": True, "at": row.get("at"), "ok": bool(row.get("ok")),
-                        "effects": effects})
-    reports.sort(key=lambda report: str(report.get("at") or ""), reverse=True)
-    return reports[:DRY_RUN_KEEP]
+def job_details(home, job):
+    """What one job's row needs beyond its `jobs.json` record: its script's path, text and size, why a failed run
+    failed, and the text of each dry-run report its script wrote."""
+    path = script_path(home, job.get("script"))
+    body = read_text(path) if path else None
+    reports = [read_text(file) for file in hermes_jobs_reader.report_paths(home, job.get("script"))]
+    detail = {"script": {"script_path": path, "script_body": body, **script_size(path)},
+              "reports": [text for text in reports if text]}
+    if hermes_jobs_reader.failed(job):
+        detail["log"] = job_log(home, job, body)
+    return detail
 
 
 def hermes_jobs(now):
     jobs = []
-    for profile, d in cron_dirs():
-        path = os.path.join(d, "jobs.json")
+    for profile, folder in cron_dirs():
+        path = os.path.join(folder, "jobs.json")
         if not os.path.exists(path):
             continue
         with open(path) as f:
             listed, reason = hermes.read(f.read())
         if reason in (hermes.NOT_JSON, hermes.NO_LIST):
             raise ValueError(f"{path}: {reason}")
-        home = os.path.dirname(d)
-        counts = run_counts(os.path.join(d, "executions.db"), now)
+        home = os.path.dirname(folder)
         prompts = {j.get("id"): j.get("prompt") or "" for j in listed if not j.get("no_agent")}
-        history = recent_runs(os.path.join(d, "executions.db"), state_db=os.path.join(home, "state.db"),
+        counts = run_counts(os.path.join(folder, "executions.db"), now)
+        history = recent_runs(os.path.join(folder, "executions.db"), state_db=os.path.join(home, "state.db"),
                               prompts=prompts)
-        for j in listed:
-            h, day, fails = counts.get(j.get("id"), (0, 0, 0))
-            spath = script_path(home, j.get("script"))
-            body = read_text(spath) if spath else None
-            failed = bool(j.get("last_status")) and not str(j.get("last_status")).startswith("ok")
-            skills = list(j.get("skills") or []) + ([j["skill"]] if j.get("skill") else [])
-            jobs.append({
-                "scheduler": "Hermes" if profile == "default" else f"Hermes ({profile})",
-                "id": j.get("id"),
-                "name": j.get("name"),
-                "schedule": (j.get("schedule") or {}).get("display") or j.get("schedule_display"),
-                "state": j.get("state"),
-                "enabled": bool(j.get("enabled")),
-                "script": j.get("script"),
-                "agent": not j.get("no_agent") and not j.get("script"),
-                "last_run_at": j.get("last_run_at"),
-                "last_status": j.get("last_status"),
-                "last_error": (j.get("last_error") or j.get("last_delivery_error") or "")[:300],
-                "next_run_at": j.get("next_run_at"),
-                "failure_streak": j.get("failure_streak") or 0,
-                "runs_1h": h,
-                "runs_24h": day,
-                "fails_24h": fails,
-                "profile": profile,
-                "schedule_raw": (j.get("schedule") or {}).get("expr") or (j.get("schedule") or {}).get("display"),
-                "prompt": (j.get("prompt") or "")[:20000],
-                "prompt_chars": len(j.get("prompt") or ""),
-                "skills": skills,
-                "model": j.get("model") or j.get("model_snapshot"),
-                "provider": j.get("provider") or j.get("provider_snapshot"),
-                "deliver": j.get("deliver"),
-                "workdir": j.get("workdir"),
-                "created_at": j.get("created_at"),
-                "paused_reason": j.get("paused_reason"),
-                "total_runs": (j.get("repeat") or {}).get("completed"),
-                "script_path": spath,
-                "script_body": body,
-                **script_size(spath),
-                **(job_log(home, j, body) if failed else {}),
-                "runs": history.get(j.get("id"), []),
-                "dry_runs": dry_runs(home, j.get("script")),
-            })
+        details = {j.get("id"): job_details(home, j) for j in listed}
+        rows, _ = hermes_jobs_reader.read(profile, listed, counts, history, details)
+        jobs.extend(rows)
     return jobs
 
 
