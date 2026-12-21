@@ -19,6 +19,17 @@ const ONE_COMMAND = "curl -fsSL https://raw.githubusercontent.com/dividendsolo/c
 const ours = () => /\.ts\.net|\/Users\/|\/home\/\w+|tail\d{4,}/i;
 const CARD_STORE_URL = /^http:\/\/(127\.0\.0\.1|store):4\d{3}$/;
 const localCards = { cards: "local", store: { url: expect.stringMatching(CARD_STORE_URL), key: "CARD_STORE_KEY" } };
+const free = (port: number) =>
+  spawnSync("python3", [
+    "-c",
+    "import socket,sys; s=socket.socket(); sys.exit(0 if s.connect_ex(('127.0.0.1', int(sys.argv[1]))) else 1)",
+    String(port),
+  ]).status === 0;
+const firstFreePort = () => {
+  let port = 4100;
+  while (!free(port)) port++;
+  return port;
+};
 
 describe("install.sh", () => {
   it("is a valid sh script, and prints its help read from a pipe (`curl | sh`)", () => {
@@ -491,14 +502,7 @@ describe("install.sh asks about login, shows a summary, and opens the dashboard 
   });
 
   it("with --port on the store's first free port, the card store takes the next one, so the two never share a port", () => {
-    const free = (port: number) =>
-      spawnSync("python3", [
-        "-c",
-        "import socket,sys; s=socket.socket(); sys.exit(0 if s.connect_ex(('127.0.0.1', int(sys.argv[1]))) else 1)",
-        String(port),
-      ]).status === 0;
-    let port = 4100;
-    while (!free(port)) port++;
+    const port = firstFreePort();
     const w = frameWorld(["--container", "no", "--start-at-login", "no", "--port", String(port)], "\n");
     expect(w.code).toBe(0);
     const store = w.env().match(/^CARD_STORE_PORT=(\d+)$/m)?.[1];
@@ -2113,6 +2117,7 @@ describe("install.sh asks for the user's first name (collector#22)", () => {
 
 describe("install.sh writes the same config.json as main for the flag answers (collector#29)", () => {
   it("with --sites, --projects, --vendors and --payments: writes the file main writes for the same answers", () => {
+    const storePort = firstFreePort();
     const w = frameWorld(
       [
         "--container",
@@ -2163,9 +2168,8 @@ describe("install.sh writes the same config.json as main for the flag answers (c
         "octo-user/example": [{ provider: "stripe", key: "EXAMPLE_STRIPE_KEY" }],
         "octo-user/library": [{ provider: "polar", key: "LIBRARY_POLAR_TOKEN" }],
       },
-      store: { url: w.cfg().store.url, key: "CARD_STORE_KEY" },
+      store: { url: `http://127.0.0.1:${storePort}`, key: "CARD_STORE_KEY" },
     };
-    expect(w.cfg().store.url).toMatch(CARD_STORE_URL);
     expect(w.cfg()).toEqual(expected);
     expect(w.raw()).toBe(`${JSON.stringify(expected, null, 2)}\n`);
   });
