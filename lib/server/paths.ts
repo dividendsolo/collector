@@ -55,6 +55,7 @@ export const READERS = [
   "crontab",
   "docker",
   "hermes",
+  "job_log",
   "launchd",
   "network",
   "sshd",
