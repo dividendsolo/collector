@@ -8,7 +8,7 @@ export interface WorkRun {
   type: string;
   name?: string | null;
   model?: string;
-  provider?: string;
+  provider?: string | null;
   kind: string;
   feature?: string;
   machine: string;

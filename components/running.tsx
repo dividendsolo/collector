@@ -60,7 +60,7 @@ export const runningTipProps = (runs: Run[] | null): Record<string, string> =>
 
 export const pillClass = (r: Run) => (r.wait ? "waiting" : r.type);
 
-export const ModelCell = ({ model, provider }: { model?: string; provider?: string }) =>
+export const ModelCell = ({ model, provider }: { model?: string; provider?: string | null }) =>
   model ? (
     <>
       <span className="mono">{model.split("/").pop()}</span>
