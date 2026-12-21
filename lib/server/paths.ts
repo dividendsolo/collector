@@ -66,5 +66,6 @@ export const READERS = [
   "foreman_runs",
   "run_effects",
   "tools",
+  "watch",
 ].map((name) => path.join(ROOT, "readers", `${name}.py`));
 export const FALLBACKS = path.join(ROOT, "fallbacks.py");
