@@ -22,14 +22,13 @@ import shlex
 import shutil
 import socket
 import sqlite3
-import stat
 import subprocess
 import sys
 import time
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
-from readers import crontab, docker, hermes, job_log as job_log_reader, launchd, network, ufw
+from readers import briefs, crontab, docker, hermes, job_log as job_log_reader, launchd, network, plain, ufw
 
 HOME = os.path.expanduser("~")
 HERMES = os.path.join(HOME, ".hermes")
@@ -2306,89 +2305,14 @@ def hermes_gateway(now, home=HOME, pid=launchctl_pid, ps=read_command):
     }
 
 
-BRIEFS_DIR = os.path.join(HERMES, "briefs")
-BRIEF_KEYS = ("brief", "subject", "sent_at")
-BRIEF_HEAD = 4096
-BRIEF_MAX_BODY = 2_000_000
+def briefs_read(directory=briefs.BRIEFS_DIR, head=briefs.BRIEF_HEAD):
+    """One row per brief in the folder, the read `readers/briefs.py` makes."""
+    return briefs.read(directory, head)[0]
 
 
-def brief_parts(text):
-    """(front matter, body) of one brief file: the `key: value` lines between the first two `---` lines, and the
-    Markdown under them. A file that opens with no front matter is all body, with no keys — an older brief, or a file
-    someone wrote by hand, is read for what it is rather than dropped. A value is everything after the first colon, so
-    a subject carrying one of its own is not cut short.
-    """
-    lines = (text or "").splitlines(keepends=True)
-    if not lines or lines[0].strip() != "---":
-        return ({}, text or "")
-    for end, line in enumerate(lines[1:], start=1):
-        if line.strip() != "---":
-            continue
-        meta = {}
-        for row in lines[1:end]:
-            key, colon, value = row.partition(":")
-            if colon and key.strip() in BRIEF_KEYS:
-                meta[key.strip()] = value.strip()
-        return (meta, "".join(lines[end + 1 :]))
-    return ({}, text or "")
-
-
-def brief_open(path):
-    """One brief file opened for reading, never through a symlink (collector#125): the folder is writable from a
-    container, and a link there must not show Collector's reader any file it can read. O_NOFOLLOW makes the open
-    itself refuse a link (OSError), so no check-then-open race is left. O_NONBLOCK and the regular-file check keep a
-    FIFO named `x.md` from hanging the snapshot: anything that is not a plain file is OSError too.
-    """
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    if not stat.S_ISREG(os.fstat(fd).st_mode):
-        os.close(fd)
-        raise OSError(f"not a regular file: {path}")
-    return os.fdopen(fd, errors="replace")
-
-
-def briefs_read(directory=BRIEFS_DIR, head=BRIEF_HEAD):
-    """One row per brief in the folder, oldest first: its file name, the brief's name, its subject and when it went
-    out. The file name starts with the UTC stamp the writer saved it at, so sorting the names is sorting by time. A
-    dot-file is one being written (the writer renames into place) and anything that is not `.md` is not a brief: both
-    are skipped. No folder is no briefs rather than an error, as every other read here is without its file. This
-    rides the machine snapshot, so it reads only the head of each file: the front matter is a few short lines.
-    """
-    rows = []
-    try:
-        names = sorted(os.listdir(directory))
-    except OSError:
-        return rows
-    for name in names:
-        if name.startswith(".") or not name.endswith(".md"):
-            continue
-        try:
-            with brief_open(os.path.join(directory, name)) as f:
-                text = f.read(head)
-        except OSError:
-            continue
-        meta, _ = brief_parts(text)
-        rows.append({"file": name, **{key: meta.get(key) for key in BRIEF_KEYS}})
-    return rows
-
-
-def brief_file(name, directory=BRIEFS_DIR, limit=BRIEF_MAX_BODY):
-    """One brief read whole: its front matter, and the Markdown under it. None when the name is not a plain brief
-    file name in this folder — a path, a dot-file, anything that is not `.md` — or the file is not there, which is a
-    brief that has since been removed rather than an error. The body is capped: a brief is a few pages, and the page
-    must not be handed a file of megabytes.
-    """
-    if not name or os.path.basename(name) != name or name.startswith(".") or not name.endswith(".md"):
-        return None
-    path = os.path.join(directory, name)
-    if not os.path.isfile(path):
-        return None
-    try:
-        with brief_open(path) as f:
-            text = f.read(limit)
-    except OSError:
-        return None
-    meta, body = brief_parts(text)
-    return {"file": name, **{key: meta.get(key) for key in BRIEF_KEYS}, "body": body.strip()}
+def brief_file(name, directory=briefs.BRIEFS_DIR, limit=briefs.BRIEF_MAX_BODY):
+    """One brief read whole, the read `readers/briefs.py` makes."""
+    return briefs.read_one(name, directory, limit)[0]
 
 
 ARCH_REVIEWS_DIR = os.path.join(HERMES, "arch-reviews")
@@ -2411,11 +2335,11 @@ def arch_review(repo, day, directory=ARCH_REVIEWS_DIR, limit=ARCH_REVIEW_MAX):
     """
     if not isinstance(repo, str) or not ARCH_REVIEW_REPO.fullmatch(repo) or not arch_review_day(day):
         return None
-    try:
-        with brief_open(os.path.join(directory, repo, f"{day}.html")) as f:
-            return {"html": f.read(limit)}
-    except OSError:
+    handle, _ = plain.open_text(os.path.join(directory, repo, f"{day}.html"))
+    if handle is None:
         return None
+    with handle:
+        return {"html": handle.read(limit)}
 
 
 WATCH = CONFIG.get("watch") or []

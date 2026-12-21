@@ -15,7 +15,7 @@ interface Answer {
 }
 
 const told = (c: Case): { home: string; value: Answer; reason: string | null } => {
-  const home = folder(c.files ?? {});
+  const home = folder(c.files ?? {}, ".hermes");
   const answered = ask("job_log", { args: [home, c.job, c.script ?? ""] });
   return { home, value: answered.value as Answer, reason: answered.reason };
 };

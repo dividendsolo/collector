@@ -2163,8 +2163,9 @@ describe("install.sh writes the same config.json as main for the flag answers (c
         "octo-user/example": [{ provider: "stripe", key: "EXAMPLE_STRIPE_KEY" }],
         "octo-user/library": [{ provider: "polar", key: "LIBRARY_POLAR_TOKEN" }],
       },
-      store: { url: "http://127.0.0.1:4100", key: "CARD_STORE_KEY" },
+      store: { url: w.cfg().store.url, key: "CARD_STORE_KEY" },
     };
+    expect(w.cfg().store.url).toMatch(CARD_STORE_URL);
     expect(w.cfg()).toEqual(expected);
     expect(w.raw()).toBe(`${JSON.stringify(expected, null, 2)}\n`);
   });
