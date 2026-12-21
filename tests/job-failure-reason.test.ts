@@ -1,9 +1,7 @@
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { warnings } from "@/lib/server/warnings";
-
-const ROOT = process.cwd();
+import { ask, folder } from "./ask";
 
 interface Case {
   files?: Record<string, { content: string }>;
@@ -11,19 +9,16 @@ interface Case {
   script?: string;
 }
 
-interface Read {
-  log_path?: string;
+interface Answer {
+  log?: string;
   last_output?: string;
 }
 
-const read = (c: Case): Read =>
-  JSON.parse(
-    execFileSync("python3", [path.join(ROOT, "tests", "job-log.driver.py")], {
-      cwd: ROOT,
-      input: JSON.stringify(c),
-      encoding: "utf8",
-    }),
-  ) as Read;
+const told = (c: Case): { home: string; value: Answer; reason: string | null } => {
+  const home = folder(c.files ?? {});
+  const answered = ask("job_log", { args: [home, c.job, c.script ?? ""] });
+  return { home, value: answered.value as Answer, reason: answered.reason };
+};
 
 const RUN_DOC = (body: string) =>
   [
@@ -45,12 +40,6 @@ const WRAPPER = [
   "",
 ].join("\n");
 
-const IMAGE_HITS = [
-  "docs/551/inbox-1440x900.png: text names buildbox",
-  "docs/563/after-work.png: text names workmac",
-  ...Array.from({ length: 9 }, (_, at) => `docs/57${at}/shot.png: text names buildbox`),
-];
-
 const OSS_LOG = [
   "oss-release: 2026-12-14T09:30:03Z main -> .artifacts/oss-release-7f2",
   "  internal-names pass  0 hit(s)",
@@ -68,9 +57,11 @@ const LOG_LINES = OSS_LOG.trimEnd()
   .split("\n")
   .map((line) => line.trim());
 
-describe("collect.py's job_log read", () => {
+const RUN = (home: string) => path.join(home, "cron", "output", "8f1c", "2026-12-14_09-30-12.md");
+
+describe("the job log reader", () => {
   it("reads the log a failed wrapper script writes, when its run output holds only the exit code", () => {
-    const out = read({
+    const { home, value } = told({
       files: {
         "cron/output/8f1c/2026-12-14_09-30-12.md": { content: RUN_DOC("Script exited with code 1") },
         "logs/oss-release.log": { content: OSS_LOG },
@@ -78,11 +69,11 @@ describe("collect.py's job_log read", () => {
       job: { id: "8f1c", last_status: "error", last_error: "Script exited with code 1" },
       script: WRAPPER,
     });
-    expect(out).toEqual({ log_path: "~/.hermes/logs/oss-release.log", last_output: LOG_LINES.join("\n") });
+    expect(value).toEqual({ log: path.join(home, "logs", "oss-release.log"), last_output: LOG_LINES.join("\n") });
   });
 
   it("reads the reason out of the run output Hermes saved, without its header and labels", () => {
-    const out = read({
+    const { home, value } = told({
       files: {
         "cron/output/8f1c/2026-12-14_09-30-12.md": {
           content: RUN_DOC("Script exited with code 1\nstderr:\nimages FAIL 11 hit(s)\nNothing was pushed."),
@@ -90,21 +81,21 @@ describe("collect.py's job_log read", () => {
       },
       job: { id: "8f1c", last_status: "error", last_error: "Script exited with code 1" },
     });
-    expect(out).toEqual({
-      log_path: "~/.hermes/cron/output/8f1c/2026-12-14_09-30-12.md",
+    expect(value).toEqual({
+      log: RUN(home),
       last_output: "images FAIL 11 hit(s)\nNothing was pushed.",
     });
   });
 
-  it("keeps a script's own timeout or stop line as the reason it failed", () => {
-    const out = read({
+  it("keeps a script's own stop line as the reason it failed", () => {
+    const { home, value } = told({
       files: {
         "cron/output/8f1c/2026-12-14_09-30-12.md": { content: RUN_DOC("Script timed out after 300s") },
       },
       job: { id: "8f1c", last_status: "error", last_error: "Script timed out after 300s" },
     });
-    expect(out).toEqual({
-      log_path: "~/.hermes/cron/output/8f1c/2026-12-14_09-30-12.md",
+    expect(value).toEqual({
+      log: RUN(home),
       last_output: "Script timed out after 300s",
     });
   });
@@ -122,12 +113,12 @@ describe("collect.py's job_log read", () => {
       "oss-release: 1 check(s) failed. Nothing was pushed.",
       "",
     ].join("\n");
-    const out = read({
+    const { value } = told({
       files: { "logs/oss-release.log": { content: twoRuns } },
       job: { id: "8f1c", last_status: "error" },
       script: WRAPPER,
     });
-    expect(out.last_output).toBe(
+    expect(value.last_output).toBe(
       [
         "oss-release: HEAD -> /tmp/b",
         "internal-names pass  352 text file(s), no hit",
@@ -138,8 +129,10 @@ describe("collect.py's job_log read", () => {
     );
   });
 
-  it("names no path when the job left no output and no log behind", () => {
-    expect(read({ job: { id: "8f1c", last_status: "error" } })).toEqual({});
+  it("names no file when a failed job left no output and its script names no log", () => {
+    const { value, reason } = told({ job: { id: "8f1c", last_status: "error" } });
+    expect(value).toEqual({});
+    expect(reason).toContain("no run output");
   });
 });
 
