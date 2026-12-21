@@ -2,13 +2,13 @@ import { type GithubRefusal, recentRefusal, refusalKind, retryAfterSeconds } fro
 import type { MachineRead, MachineRecord } from "../snapshot";
 import { swr } from "./cache";
 import { type Config, config, type Machine, type Watch } from "./config";
-import { githubOff } from "./gh";
+import { ghApi, ghCli, githubOff } from "./gh";
 import { hostSsh, overSsh, shellQuote } from "./host";
 import { type JogUsage, jogUsage } from "./jog";
 import { withHostNames } from "./names";
 import { COLLECT } from "./paths";
 import { pythonPayload } from "./payload";
-import { run, runText } from "./run";
+import { run } from "./run";
 import { once } from "./store";
 
 const REMOTE_KEYS = [
@@ -88,39 +88,52 @@ export function actionsBilled(sum: UsageSummary | null | undefined): number {
 
 const PLAN_MINUTES: Record<string, number> = { free: 2000, pro: 3000, team: 3000, enterprise: 50000 };
 
+interface User {
+  login: string;
+  plan?: { name?: string };
+}
+
+interface RateResource {
+  used: number;
+  limit: number;
+  reset: number;
+}
+
+interface RateLimitResponse {
+  resources: Record<string, RateResource>;
+}
+
 const actionsUsage = swr<ActionsUsage>("actions-usage", 5 * 60_000, async () => {
-  const [user, err] = await run(["gh", "api", "user"], { timeout: 10 });
-  if (!user) return { error: err };
-  const [sum, err2] = await run<UsageSummary>(["gh", "api", `users/${user.login}/settings/billing/usage/summary`], {
+  const user = await ghApi<User>("user", { timeout: 10 });
+  if (!user.ok) return { error: user.error };
+  const sum = await ghApi<UsageSummary>(`users/${user.data.login}/settings/billing/usage/summary`, {
     timeout: 15,
   });
-  if (!sum) return { error: err2 };
-  const used = (sum.usageItems ?? [])
+  if (!sum.ok) return { error: sum.error };
+  const used = (sum.data.usageItems ?? [])
     .filter((x) => x.product === "Actions" && x.unitType === "minutes")
     .reduce((t, x) => t + (x.grossQuantity || 0), 0);
   const now = new Date();
   return {
     used: Math.round(used),
-    billed: actionsBilled(sum),
-    limit: config().actions_minutes ?? PLAN_MINUTES[user.plan?.name] ?? 2000,
+    billed: actionsBilled(sum.data),
+    limit: config().actions_minutes ?? PLAN_MINUTES[user.data.plan?.name ?? ""] ?? 2000,
     reset: Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1) / 1000,
   };
 });
 
-export const isRateLimited = (error: string | null | undefined) => /rate limit|RATE_LIMITED/i.test(error ?? "");
-
 export async function probeRefusal(): Promise<GithubRefusal | null> {
   const at = Math.floor(Date.now() / 1000);
-  const r = await runText(["gh", "api", "graphql", "--include", "-f", "query={ viewer { login } }"], {
+  const r = await ghCli(["api", "graphql", "--include", "-f", "query={ viewer { login } }"], {
     timeout: 10,
     attempts: 1,
   });
-  const text = `${r.stdout}\n${r.error ?? ""}`;
-  if (r.ok || !isRateLimited(text)) return null;
-  const [rate] = await run<{ resources?: { graphql?: { remaining?: number } } }>(["gh", "api", "rate_limit"], {
+  if (r.ok || r.kind !== "rate-limited") return null;
+  const text = `${r.output ?? ""}\n${r.error}`;
+  const rate = await ghApi<{ resources?: { graphql?: { remaining?: number } } }>("rate_limit", {
     timeout: 10,
   });
-  const remaining = rate?.resources?.graphql?.remaining ?? null;
+  const remaining = (rate.ok ? rate.data.resources?.graphql?.remaining : null) ?? null;
   return { at, limit: refusalKind(text, remaining), retryAfter: retryAfterSeconds(text) };
 }
 
@@ -134,12 +147,13 @@ const graphqlProbe = swr<GithubRefusal | null>("graphql-probe", 60_000, async ()
 
 export async function githubLimit(): Promise<GithubLimit> {
   if (githubOff()) return {};
-  const [[data, err], probed] = await Promise.all([
-    run(["gh", "api", "rate_limit"], { timeout: 10 }),
+  const [rate, probed] = await Promise.all([
+    ghApi<RateLimitResponse>("rate_limit", { timeout: 10 }),
     graphqlProbe.get().catch(() => null),
   ]);
-  const refusal = recentRefusal(probed, Math.floor(Date.now() / 1000), data?.resources?.graphql?.reset);
-  if (!data) return { error: err, refusal };
+  const data = rate.ok ? rate.data : null;
+  const refusal = recentRefusal(probed, Math.floor(Date.now() / 1000), data?.resources.graphql?.reset);
+  if (!data) return { error: rate.error, refusal };
   const r = data.resources;
   const pick = (k: string) => ({ used: r[k].used, limit: r[k].limit, reset: r[k].reset });
   const actions = await actionsUsage.get().catch((e) => ({ error: String(e) }));

@@ -1,9 +1,48 @@
 import { finishedWeek, type WeekDay, type WeekRead, type WeekRepoRead, weekDays } from "../week";
 import { swr } from "./cache";
 import { isoLocal } from "./dates";
+import { ghGraphql } from "./gh";
 import { KINDS } from "./history";
-import { run } from "./run";
 import { workOwners, workRepos } from "./workstats";
+
+interface CountField {
+  issueCount?: number;
+}
+
+interface WeekData {
+  viewer?: {
+    login?: string;
+    contributionsCollection?: {
+      totalCommitContributions?: number;
+      contributionCalendar?: {
+        totalContributions?: number;
+        weeks?: { contributionDays?: { date?: unknown; contributionCount?: unknown }[] }[];
+      };
+      commitContributionsByRepository?: unknown[];
+    };
+  };
+  cardsOpened?: CountField;
+  cardsClosed?: CountField;
+  prsOpened?: CountField;
+  prsMerged?: CountField;
+  [key: string]: unknown;
+}
+
+interface WeekResponse {
+  errors?: { message?: unknown }[];
+  data?: WeekData;
+}
+
+interface MergedResponse {
+  data?: {
+    repo?: { isPrivate?: boolean };
+    prs?: {
+      issueCount?: number;
+      pageInfo?: { hasNextPage?: boolean; endCursor?: string | null };
+      nodes?: { title: string; additions: number; deletions: number }[];
+    };
+  };
+}
 
 export const PRS_OPENED = (from: string, to: string) => `is:pr created:${from}..${to}`;
 
@@ -55,20 +94,18 @@ const CANDIDATE_TITLES = 8;
 
 async function biggest(repo: string, from: string, to: string): Promise<WeekRepoRead | null> {
   const merge = async (after: string | null) => {
-    const [body] = await run(["gh", "api", "graphql", "-f", `query=${mergedQuery(repo, from, to, after)}`], {
-      timeout: 60,
-    });
-    return body?.data;
+    const res = await ghGraphql<MergedResponse>(mergedQuery(repo, from, to, after), { timeout: 60 });
+    return res.ok ? res.data.data : undefined;
   };
   const data = await merge(null);
   const first = data?.prs;
   if (!first) return null;
   const nodes: { title: string; additions: number; deletions: number }[] = [...(first.nodes || [])];
-  let after = first.pageInfo?.hasNextPage ? first.pageInfo.endCursor : null;
+  let after = first.pageInfo?.hasNextPage ? (first.pageInfo.endCursor ?? null) : null;
   for (let page = 1; after && page < PAGES; page++) {
     const next = await merge(after);
     nodes.push(...(next?.prs?.nodes || []));
-    after = next?.prs?.pageInfo?.hasNextPage ? next.prs.pageInfo.endCursor : null;
+    after = next?.prs?.pageInfo?.hasNextPage ? (next.prs.pageInfo.endCursor ?? null) : null;
   }
   const size = (p: { additions: number; deletions: number }) => (p.additions || 0) + (p.deletions || 0);
   const prs = nodes
@@ -87,12 +124,12 @@ export const privateRepos = (repos: string[], data: any): string[] => [
   ]),
 ];
 
-const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
-
-const graphqlError = (body: any): string | null => {
+const graphqlError = (body: { errors?: { message?: unknown }[] } | null | undefined): string | null => {
   const first = body?.errors?.[0];
   return first ? String(first.message ?? first).slice(0, 300) : null;
 };
+
+const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
 
 const readWeek = async (): Promise<WeekRead> => {
   const week = finishedWeek();
@@ -117,29 +154,34 @@ const readWeek = async (): Promise<WeekRead> => {
     error,
   });
   if (!owners.length) return empty("no project repos to count");
-  const [body, err] = await run(["gh", "api", "graphql", "-f", `query=${weekQuery(week, owners, repos)}`], {
-    timeout: 60,
-  });
-  if (!body?.data) return empty(err || graphqlError(body) || "no answer from GitHub");
+  const res = await ghGraphql<WeekResponse>(weekQuery(week, owners, repos), { timeout: 60 });
+  if (!res.ok) return empty(res.error);
+  const body = res.data;
+  if (!body?.data) return empty(graphqlError(body) || "no answer from GitHub");
   const data = body.data;
   const view = data.viewer;
   const c = view?.contributionsCollection;
   const cal = c?.contributionCalendar;
   const contributions = num(cal?.totalContributions);
   const commits = num(c?.totalCommitContributions);
-  const counts = ["cardsOpened", "cardsClosed", "prsOpened", "prsMerged"].map((k) => num(data[k]?.issueCount));
+  const counts = [
+    num(data.cardsOpened?.issueCount),
+    num(data.cardsClosed?.issueCount),
+    num(data.prsOpened?.issueCount),
+    num(data.prsMerged?.issueCount),
+  ];
   if (contributions === null || commits === null || counts.some((n) => n === null))
     return empty("GitHub answered without this week's numbers");
   const login = typeof view?.login === "string" ? view.login : "";
   const wanted = new Set(weekDays(week.key));
   const days: WeekDay[] = (cal?.weeks || [])
-    .flatMap((w: any) => w.contributionDays || [])
-    .filter((d: any) => wanted.has(d.date))
-    .map((d: any) => ({ date: String(d.date), count: Number(d.contributionCount) || 0 }))
+    .flatMap((w) => w.contributionDays || [])
+    .filter((d) => wanted.has(String(d.date)))
+    .map((d) => ({ date: String(d.date), count: Number(d.contributionCount) || 0 }))
     .sort((a: WeekDay, b: WeekDay) => a.date.localeCompare(b.date));
   const commitRepos = (c?.commitContributionsByRepository || []).length;
   const top = repos
-    .map((repo, i) => ({ repo, merged: num(data[`r${i}`]?.issueCount) ?? 0 }))
+    .map((repo, i) => ({ repo, merged: num((data[`r${i}`] as CountField | undefined)?.issueCount) ?? 0 }))
     .sort((a, b) => b.merged - a.merged || a.repo.localeCompare(b.repo))
     .slice(0, 2)
     .filter((r) => r.merged > 0);

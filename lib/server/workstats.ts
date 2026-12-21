@@ -5,8 +5,26 @@ import { cardStore, cardUrl, readStoreCards, readStoreEvents } from "./card-stor
 import { config, projectRepos } from "./config";
 import { isoLocal, isoUtc, localMidnight, ymdLocal } from "./dates";
 import { deployCounts, deployRows, type MachineDeploy, todayDeploys } from "./deploys";
+import { ghApi, ghGraphql } from "./gh";
 import { snapshot } from "./machines";
-import { run } from "./run";
+
+interface SearchResponse {
+  total_count?: number;
+  items?: any[];
+}
+
+interface CalendarResponse {
+  data?: {
+    viewer?: {
+      contributionsCollection?: {
+        contributionCalendar?: {
+          totalContributions: number;
+          weeks?: { contributionDays?: { date: string; contributionCount: number; contributionLevel: string }[] }[];
+        };
+      };
+    };
+  };
+}
 
 const MERGED = "is:pr is:merged";
 
@@ -70,8 +88,8 @@ export async function workRepos(): Promise<string[]> {
 
 export const workOwners = (repos: string[]): string[] => [...new Set(repos.map((r) => r.split("/")[0]))].sort();
 
-const CAL =
-  "query={viewer{contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount contributionLevel}}}}}}";
+export const CAL =
+  "{viewer{contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount contributionLevel}}}}}}";
 
 function emptyWork(error: string | null) {
   return {
@@ -103,23 +121,25 @@ export async function readWorkStats(repos: string[]) {
   const closeOwners = workOwners(repos.filter((r) => !inStore.has(r)));
   const search = async (day: string, perPage: number, kind: "closed" | "merged" = "closed", who: string[] = owners) => {
     const q = searchQuery(kind, day, who);
-    const [data] = await run(
-      ["gh", "api", "-X", "GET", "search/issues", "-f", `q=${q}`, "-f", `per_page=${perPage}`, "-f", "sort=updated"],
-      { timeout: 20 },
-    );
-    return data;
+    const res = await ghApi<SearchResponse>("search/issues", {
+      method: "GET",
+      fields: { q, per_page: perPage, sort: "updated" },
+      timeout: 20,
+    });
+    return res.ok ? res.data : null;
   };
   const count = async (day: string, kind: "closed" | "merged", who: string[] = owners) =>
     ((await search(day, 1, kind, who))?.total_count as number | undefined) ?? null;
   const names = [...repos].sort();
-  const [todays, thirty, mergedToday, merged30, deployRowsToday, [cal]] = await Promise.all([
+  const [todays, thirty, mergedToday, merged30, deployRowsToday, calRes] = await Promise.all([
     closeOwners.length ? search(isoLocal(midnight), 100, "closed", closeOwners) : null,
     closeOwners.length ? count(ymdLocal(month), "closed", closeOwners) : 0,
     count(isoLocal(midnight), "merged"),
     count(ymdLocal(month), "merged"),
     todayDeploys(names, since),
-    run(["gh", "api", "graphql", "-f", CAL], { timeout: 20 }),
+    ghGraphql<CalendarResponse>(CAL, { timeout: 20 }),
   ]);
+  const cal = calRes.ok ? calRes.data : null;
   const c = cal?.data?.viewer?.contributionsCollection?.contributionCalendar;
   const closedToday =
     storeOk && (closeOwners.length === 0 || todays?.total_count != null)
@@ -145,8 +165,8 @@ export async function readWorkStats(repos: string[]) {
     contributions: c
       ? {
           total: c.totalContributions,
-          weeks: c.weeks.map((w: any) =>
-            w.contributionDays.map((d: any) => [d.date, d.contributionCount, d.contributionLevel]),
+          weeks: (c.weeks || []).map((w) =>
+            (w.contributionDays || []).map((d) => [d.date, d.contributionCount, d.contributionLevel]),
           ),
         }
       : null,

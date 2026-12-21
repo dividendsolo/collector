@@ -4,7 +4,7 @@ import { webUrl } from "../links";
 import { AGENT_STACK_ALL } from "../statuses";
 import { cardUrl, readStoreCardFor } from "./card-store";
 import { config, repoNames } from "./config";
-import { run } from "./run";
+import { ghGraphql } from "./gh";
 import { once } from "./store";
 import { askOf, claimOf, headline } from "./text";
 
@@ -68,10 +68,11 @@ export async function readTimeline(name: string, number: number): Promise<Timeli
   let issue: JourneyCard | null = null;
   let cursor: string | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const [data] = await run(["gh", "api", "graphql", "-f", `query=${timelineQuery(owner, repo, number, cursor)}`], {
-      timeout: 30,
-    });
-    const read = parseTimeline(data);
+    const res = await ghGraphql<{ data?: { repository?: { issue?: any } } }>(
+      timelineQuery(owner, repo, number, cursor),
+      { timeout: 30 },
+    );
+    const read = parseTimeline(res.ok ? res.data : null);
     if (!read) break;
     issue = issue ?? read.issue;
     pages.push(read.page);

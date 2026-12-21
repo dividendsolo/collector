@@ -24,7 +24,8 @@ vi.mock("@/lib/server/run", () => ({
 }));
 
 const { LimitsPanel } = await import("@/components/dashboard");
-const { githubLimit, isRateLimited, probeRefusal } = await import("@/lib/server/machines");
+const { githubLimit, probeRefusal } = await import("@/lib/server/machines");
+const { isRateLimited } = await import("@/lib/server/gh");
 
 const JOG = { used: 1200, limit: 5000, reset: 1796083200, credit: { used: 1.69, size: 23, left: 21.31 } };
 const RESET = 1795400000;

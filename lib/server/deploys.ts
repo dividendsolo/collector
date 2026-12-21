@@ -1,6 +1,43 @@
 import { bucketCounts, bucketLabel, inWindow, PERIODS, type Period, periodBuckets } from "../history";
 import { isoUtc, ymdLocal } from "./dates";
-import { run } from "./run";
+import { ghApi } from "./gh";
+
+interface Deployment {
+  sha: string;
+  environment?: unknown;
+  created_at: string;
+}
+
+interface Job {
+  id: number;
+  name: string;
+  conclusion?: string;
+}
+
+interface WorkflowRun {
+  id: number;
+  created_at: string;
+  head_branch: string;
+  head_sha: string;
+}
+
+interface Workflow {
+  id: number;
+  name?: string;
+  path?: string;
+}
+
+interface WorkflowRunList {
+  workflow_runs?: WorkflowRun[];
+}
+
+interface JobList {
+  jobs?: Job[];
+}
+
+interface WorkflowList {
+  workflows?: Workflow[];
+}
 
 export interface MachineDeploy {
   app: string;
@@ -22,7 +59,7 @@ export const DEPLOY_RUN_PAGE_LIMIT = 3;
 
 const bare = (repo: string) => repo.split("/").pop() as string;
 
-const production = (d: any) => `${d?.environment ?? ""}`.toLowerCase() === "production";
+const production = (d: { environment?: unknown }) => `${d?.environment ?? ""}`.toLowerCase() === "production";
 
 export function deployRows(github: DeployRow[], machine: MachineDeploy[]): DeployRow[] {
   const rows = new Map<string, DeployRow>();
@@ -51,20 +88,20 @@ export const repoCounts = (rows: DeployRow[], period: Period, now = new Date()):
   deployCounts(rows.filter((r) => inWindow(period, new Date(r.at), now)));
 
 async function repoDeploysToday(repo: string, since: string): Promise<DeployRow[]> {
-  const [deps] = await run(["gh", "api", `repos/${repo}/deployments?per_page=50`], { timeout: 15 });
-  if (deps?.length)
-    return deps
-      .filter((d: any) => production(d) && d.created_at >= since)
-      .map((d: any) => ({ repo, sha: d.sha, at: d.created_at }));
-  const [runs] = await run(
-    ["gh", "api", `repos/${repo}/actions/runs?event=push&created=>=${since.slice(0, 10)}&per_page=50`],
+  const deps = await ghApi<Deployment[]>(`repos/${repo}/deployments?per_page=50`, { timeout: 15 });
+  if (deps.ok && deps.data?.length)
+    return deps.data
+      .filter((d) => production(d) && d.created_at >= since)
+      .map((d) => ({ repo, sha: d.sha, at: d.created_at }));
+  const runs = await ghApi<WorkflowRunList>(
+    `repos/${repo}/actions/runs?event=push&created=>=${since.slice(0, 10)}&per_page=50`,
     { timeout: 15 },
   );
   const out: DeployRow[] = [];
-  for (const r of runs?.workflow_runs || []) {
+  for (const r of (runs.ok ? runs.data.workflow_runs : []) || []) {
     if (r.created_at < since || !["main", "master"].includes(r.head_branch)) continue;
-    const [jobs] = await run(["gh", "api", `repos/${repo}/actions/runs/${r.id}/jobs`], { timeout: 15 });
-    for (const j of jobs?.jobs || [])
+    const jobs = await ghApi<JobList>(`repos/${repo}/actions/runs/${r.id}/jobs`, { timeout: 15 });
+    for (const j of (jobs.ok ? jobs.data.jobs : []) || [])
       if (j.name.toLowerCase().includes("deploy") && j.conclusion === "success")
         out.push({ repo, sha: `${r.head_sha}/${j.id}`, at: r.created_at });
   }
@@ -81,33 +118,30 @@ interface RepoRead {
 }
 
 async function deployRuns(repo: string, start: Date): Promise<RepoRead> {
-  const [wf, error] = await run(["gh", "api", `repos/${repo}/actions/workflows?per_page=100`], { timeout: 20 });
-  if (error) return { rows: [], from: null, error };
-  const workflows = (wf?.workflows || []).filter((w: any) => /deploy/i.test(`${w.name} ${w.path}`));
+  const wf = await ghApi<WorkflowList>(`repos/${repo}/actions/workflows?per_page=100`, { timeout: 20 });
+  if (!wf.ok) return { rows: [], from: null, error: wf.error };
+  const workflows = (wf.data.workflows || []).filter((w) => /deploy/i.test(`${w.name} ${w.path}`));
   const rows: DeployRow[] = [];
   let oldest = "";
   let covered = true;
   for (const w of workflows) {
     for (let page = 1; page <= DEPLOY_RUN_PAGE_LIMIT; page++) {
-      const [runs, err] = await run(
-        [
-          "gh",
-          "api",
-          `repos/${repo}/actions/workflows/${w.id}/runs?event=push&created=>=${ymdLocal(start)}&per_page=100&page=${page}`,
-        ],
+      const runs = await ghApi<WorkflowRunList>(
+        `repos/${repo}/actions/workflows/${w.id}/runs?event=push&created=>=${ymdLocal(start)}&per_page=100&page=${page}`,
         { timeout: 20 },
       );
+      const err = runs.ok ? null : runs.error;
       if (err && page === 1) return { rows: [], from: null, error: err };
       if (err) {
         covered = false;
         break;
       }
-      const list = runs?.workflow_runs || [];
+      const list = (runs.ok ? runs.data.workflow_runs : undefined) ?? [];
       for (const r of list) {
         oldest = oldest && oldest < r.created_at ? oldest : r.created_at;
         if (r.created_at < isoUtc(start) || !["main", "master"].includes(r.head_branch)) continue;
-        const [jobs] = await run(["gh", "api", `repos/${repo}/actions/runs/${r.id}/jobs`], { timeout: 20 });
-        for (const j of jobs?.jobs || [])
+        const jobs = await ghApi<JobList>(`repos/${repo}/actions/runs/${r.id}/jobs`, { timeout: 20 });
+        for (const j of (jobs.ok ? jobs.data.jobs : []) || [])
           if (j.name.toLowerCase().includes("deploy") && j.conclusion === "success")
             rows.push({ repo, sha: `${r.head_sha}/${j.id}`, at: r.created_at });
       }
@@ -119,19 +153,20 @@ async function deployRuns(repo: string, start: Date): Promise<RepoRead> {
 }
 
 async function repoDeploys(repo: string, start: Date): Promise<RepoRead> {
-  const [any, probeError] = await run(["gh", "api", `repos/${repo}/deployments?per_page=1`], { timeout: 20 });
-  if (probeError) return { rows: [], from: null, error: probeError };
-  if (!any?.length) return deployRuns(repo, start);
+  const probe = await ghApi<Deployment[]>(`repos/${repo}/deployments?per_page=1`, { timeout: 20 });
+  if (!probe.ok) return { rows: [], from: null, error: probe.error };
+  if (!probe.data?.length) return deployRuns(repo, start);
   const rows: DeployRow[] = [];
   let oldest = "";
   for (let page = 1; page <= DEPLOY_PAGE_LIMIT; page++) {
-    const [list, error] = await run(
-      ["gh", "api", `repos/${repo}/deployments?per_page=${DEPLOYMENTS_PER_PAGE}&environment=production&page=${page}`],
+    const list = await ghApi<Deployment[]>(
+      `repos/${repo}/deployments?per_page=${DEPLOYMENTS_PER_PAGE}&environment=production&page=${page}`,
       { timeout: 20 },
     );
+    const error = list.ok ? null : list.error;
     if (error && page === 1) return { rows: [], from: null, error };
     if (error) return { rows, from: new Date(oldest), error: null };
-    const deployments = list || [];
+    const deployments = (list.ok ? list.data : []) || [];
     for (const d of deployments.filter(production)) rows.push({ repo, sha: d.sha, at: d.created_at });
     oldest = deployments.length ? (deployments[deployments.length - 1].created_at ?? oldest) : oldest;
     if (deployments.length < DEPLOYMENTS_PER_PAGE || oldest < isoUtc(start)) return { rows, from: null, error: null };
