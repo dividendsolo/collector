@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Print, as JSON, what collect.py's `run_effects` and `recent_runs` read from an in-test state.db and executions.db.
+"""Print, as JSON, what collect.py's `recent_runs` reads from an in-test state.db and executions.db.
 
 `tests/run-effects.test.ts` drives this: a case holds the sessions with their tool calls and the executions to match.
 The databases live in a throwaway folder, never the owner's `~/.hermes`: that folder stands in for the user's home
-(`<user>`), and its `.hermes` folder is the profile home (`<home>`) that holds the state.db.
+(`<user>`), and its `.hermes` folder is the profile home (`<home>`) that holds the state.db. The effects themselves
+come from `readers/run_effects.py`, which `tests/snapshot-readers.driver.py` covers on its own (collector#40).
 """
 import json
 import os
@@ -55,9 +56,8 @@ def main():
                      e.get("status", "completed"), e.get("error", ""), e.get("delivery_outcome")))
     con.commit()
     con.close()
-    effects = {s["id"]: collect.run_effects(state, s["id"]) for s in case.get("sessions") or []}
     runs = collect.recent_runs(executions, state_db=state, prompts=case.get("prompts"))
-    print(json.dumps({"effects": effects, "runs": runs}).replace(user, "<user>"))
+    print(json.dumps({"runs": runs}).replace(user, "<user>"))
 
 
 if __name__ == "__main__":

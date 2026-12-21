@@ -18,7 +18,6 @@ import os
 import platform
 import plistlib
 import re
-import shlex
 import shutil
 import socket
 import sqlite3
@@ -28,7 +27,8 @@ import time
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
-from readers import briefs, crontab, docker, foreman_runs as foreman_reads, hermes, job_log as job_log_reader, launchd, network, plain, tools, ufw, watch as watch_reader
+from readers import (briefs, crontab, docker, foreman_runs as foreman_reads, hermes, job_log as job_log_reader,
+                     launchd, network, plain, run_effects as run_effects_reader, tools, ufw, watch as watch_reader)
 
 HOME = os.path.expanduser("~")
 HERMES = os.path.join(HOME, ".hermes")
@@ -128,142 +128,9 @@ def recent_runs(db, state_db=None, keep=10, prompts=None):
     return runs
 
 
-CARD_ACTION = re.compile(r"(?:^|[\n;&|]\s*)(?:[^\s]*/)?status\s+(set|close|comment|label)\b([^\n;&|]*)")
-CARD_REF = re.compile(r"\b([A-Za-z0-9_.-]+)#(\d+)\b")
-GH_ISSUE = re.compile(r"(?:^|[\n;&|]\s*)(?:[^\s]*/)?gh\s+issue\s+(create|comment|close)\b([^\n;&|]*)")
-GH_ISSUE_REPO = re.compile(r"(?:-R|--repo)[=\s]+([\w.-]+/[\w.-]+)")
-GH_ISSUE_NUMBER = re.compile(r"(?:^|\s)(\d+)(?=\s|$)|/issues/(\d+)\b")
-INBOX_SEND = re.compile(r"(?:^|[\n;&|]\s*)(?:[^\s]*/)?inbox-send\b([^\n]*)")
-GIT_WRITE = re.compile(r"(?:^|[\n;&|]\s*)(?:[^\s]*/)?git(?:\s+-[^\n;&|]*)?\s+(commit|push)\b([^\n;&|]*)")
-GH_PR = re.compile(r"(?:^|[\n;&|]\s*)(?:[^\s]*/)?gh\s+pr\s+(create|merge)\b([^\n;&|]*)")
-MAIL_SCRIPT = re.compile(
-    r"(?:^|[\n;&|]\s*)(?:[^\s]*/)?(?:python3?|node|bun|bash|sh|\./)?\s*([^\s]*(?:mail|email)[^\s]*\.(?:py|sh|js|ts|mjs|rb))([^\n;&|]*)",
-    re.I)
-FILE_TOOLS = ("write_file", "patch")
-
-
-def tokens_of(text):
-    """Shell-like arguments of a command tail: quoted strings stay one token, and text shlex cannot read falls back
-    to whitespace split."""
-    try:
-        return shlex.split(text, posix=True)
-    except ValueError:
-        return text.split()
-
-
-def option_value(tokens, names):
-    """The value after one option in a token list, for `--name value` and `--name=value`."""
-    for i, token in enumerate(tokens):
-        for name in names:
-            if token == name and i + 1 < len(tokens):
-                return tokens[i + 1]
-            if token.startswith(name + "="):
-                return token.split("=", 1)[1]
-    return ""
-
-
-def inbox_email(tail):
-    """One `inbox-send` call -> {subject, to}. The message's first line is the subject, since inbox-send carries no
-    subject field, and the recipient is its `--to` value or `lane`."""
-    tokens = tokens_of(tail)
-    message = []
-    skip = False
-    for token in tokens:
-        if skip:
-            skip = False
-        elif token in ("--source", "--to", "--href", "--id"):
-            skip = True
-        elif token.startswith("-"):
-            continue
-        else:
-            message.append(token)
-    text = " ".join(message).strip()
-    subject = text.splitlines()[0][:140] if text else "message"
-    return {"subject": subject, "to": option_value(tokens, ("--to",)) or "lane"}
-
-
-def resend_emails(text):
-    """Emails described by a Resend payload in a tool call's command or code: subject and first recipient literal."""
-    if not re.search(r"resend", text, re.I):
-        return []
-    subjects = [m[1] for m in re.findall(r"""["']subject["']\s*:\s*(["'])(.*?)\1""", text)]
-    if not subjects:
-        subjects = [m[1] for m in re.findall(r"""\bsubject\s*=\s*(["'])(.*?)\1""", text)]
-    recipients = [m[1] for m in re.findall(r"""["']to["']\s*:\s*(?:\[\s*)?(["'])([^"']+)\1""", text)]
-    if not recipients:
-        recipients = [m[1] for m in re.findall(r"""\bto\s*=\s*(["'])([^"']+)\1""", text)]
-    out = []
-    for i, subject in enumerate(subjects):
-        out.append({"subject": subject[:140], "to": recipients[i] if i < len(recipients) else ""})
-    return out
-
-
-def mail_script_emails(tail):
-    """A mail script's own `--subject` and `--to` flags, when its command names one."""
-    tokens = tokens_of(tail)
-    subject = option_value(tokens, ("--subject", "-s"))
-    to = option_value(tokens, ("--to", "-t"))
-    if not (subject or to):
-        return []
-    return [{"subject": subject[:140], "to": to}]
-
-
-def card_effects(text, out):
-    for m in CARD_ACTION.finditer(text):
-        ref = CARD_REF.search(m.group(2))
-        if ref:
-            out.append({"repo": ref.group(1), "card": int(ref.group(2)), "action": m.group(1)})
-    for m in GH_ISSUE.finditer(text):
-        action, tail = m.group(1), m.group(2)
-        repo = GH_ISSUE_REPO.search(tail)
-        number = GH_ISSUE_NUMBER.search(tail)
-        out.append({"repo": repo.group(1) if repo else None,
-                    "card": int(number.group(1) or number.group(2)) if number else None,
-                    "action": action})
-
-
-def commit_effects(text, out):
-    for m in GIT_WRITE.finditer(text):
-        action, tail = m.group(1), m.group(2)
-        tokens = tokens_of(tail)
-        detail = option_value(tokens, ("-m", "--message"))
-        if action == "push":
-            detail = " ".join(t for t in tokens if not t.startswith("-"))[:120]
-        out.append({"action": action, "what": detail[:140]})
-    for m in GH_PR.finditer(text):
-        action, tail = m.group(1), m.group(2)
-        tokens = tokens_of(tail)
-        if action == "create":
-            detail = option_value(tokens, ("--title", "-t"))
-        else:
-            detail = next((t for t in tokens if not t.startswith("-")), "")
-        out.append({"action": "pr" if action == "create" else "merge", "what": detail[:140]})
-
-
-def inside(full, root):
-    root = os.path.normpath(root).rstrip(os.sep)
-    return full == root or full.startswith(root + os.sep)
-
-
-def file_effect(path, cwd, home=None):
-    """A written path shown as the page shows it, or None when the file lands inside the run's own workspace or
-    under its profile home (scratch included). A write under that home's `profiles/` belongs to another profile.
-    A cwd of the user's home or `/` is no workspace: every path would sit inside it."""
-    if not path:
-        return None
-    full = os.path.normpath(os.path.expanduser(path))
-    if not os.path.isabs(full) and cwd:
-        full = os.path.normpath(os.path.join(cwd, full))
-    if cwd and os.path.normpath(cwd) not in (os.path.normpath(os.path.expanduser("~")), os.sep) and inside(full, cwd):
-        return None
-    if home and inside(full, home) and not inside(full, os.path.join(home, "profiles")):
-        return None
-    return shown_path(full)
-
-
 def run_effects(state_db, session_id):
-    """The outside effects of one Hermes session, read from its own tool calls: {cards, emails, commits, files}.
-    A session with no tool calls, or a state.db with no such session, gives four empty lists."""
+    """What a finished run changed. The reader names the effects its tool calls hold; this opens the session's row and
+    hands them over, and spells each file as the page shows it."""
     empty = {"cards": [], "emails": [], "commits": [], "files": []}
     if not os.path.exists(state_db):
         return empty
@@ -271,59 +138,14 @@ def run_effects(state_db, session_id):
         with closing(open_db(state_db)) as con:
             row = con.execute("select cwd from sessions where id = ?", (session_id,)).fetchone()
             cwd = row[0] if row else None
-            calls = con.execute(
+            calls = [raw for (raw,) in con.execute(
                 "select tool_calls from messages where session_id = ? and tool_calls is not null "
-                "and (active = 1 or active is null) order by timestamp, id", (session_id,)).fetchall()
+                "and (active = 1 or active is null) order by timestamp, id", (session_id,)).fetchall()]
     except sqlite3.Error:
         return empty
-    cards, emails, commits, files = [], [], [], []
-    for (raw,) in calls:
-        try:
-            parsed = json.loads(raw)
-        except (TypeError, ValueError):
-            continue
-        for call in parsed if isinstance(parsed, list) else []:
-            if not isinstance(call, dict):
-                continue
-            fn = call.get("function") if isinstance(call.get("function"), dict) else {}
-            name = fn.get("name") or call.get("name") or ""
-            args = fn.get("arguments") if isinstance(fn, dict) else call.get("arguments")
-            try:
-                args = json.loads(args) if isinstance(args, str) else args
-            except ValueError:
-                args = {}
-            if not isinstance(args, dict):
-                args = {}
-            if name in FILE_TOOLS:
-                path = file_effect(args.get("path") or args.get("file_path"), cwd,
-                                   os.path.dirname(os.path.abspath(state_db)))
-                if path:
-                    files.append(path)
-            command = args.get("command") if isinstance(args.get("command"), str) else ""
-            code = args.get("code") if isinstance(args.get("code"), str) else ""
-            if command:
-                card_effects(command, cards)
-                commit_effects(command, commits)
-                for m in INBOX_SEND.finditer(command):
-                    emails.append(inbox_email(m.group(1)))
-                for m in MAIL_SCRIPT.finditer(command):
-                    emails.extend(mail_script_emails(m.group(2)))
-                emails.extend(resend_emails(command))
-            if code:
-                emails.extend(resend_emails(code))
-    deduped = {}
-    for kind, items in (("cards", cards), ("emails", emails), ("commits", commits), ("files", files)):
-        seen, keep = set(), []
-        for item in items:
-            if isinstance(item, dict):
-                key = tuple(sorted(item.items()))
-            else:
-                key = item
-            if key not in seen:
-                seen.add(key)
-                keep.append(item)
-        deduped[kind] = keep
-    return deduped
+    found, _ = run_effects_reader.read(calls, cwd, os.path.dirname(os.path.abspath(state_db)))
+    return {"cards": found["cards"], "emails": found["emails"], "commits": found["commits"],
+            "files": [shown_path(path) for path in found["files"]]}
 
 
 def run_session_id(state_db, job_id, at, finished=None, prompt=None):
@@ -352,16 +174,10 @@ def run_session_id(state_db, job_id, at, finished=None, prompt=None):
                 "select id from sessions where source = 'cron' and started_at between ? and ? "
                 "and id not glob 'cron_*' order by abs(started_at - ?)", (started, ended, started))]
             if prompt and len(ids) > 1:
-                ids = [i for i in ids if prompt in (first_user_message(con, i) or "")]
+                ids = [i for i in ids if prompt in (run_effects_reader.first_user_message(con, i) or "")]
     except sqlite3.Error:
         return None
     return ids[0] if len(ids) == 1 else None
-
-
-def first_user_message(con, session_id):
-    row = con.execute("select content from messages where session_id = ? and role = 'user' "
-                      "order by timestamp, id limit 1", (session_id,)).fetchone()
-    return row[0] if row else None
 
 
 def read_text(path, limit=20000):

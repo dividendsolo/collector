@@ -63,6 +63,7 @@ export const READERS = [
   "plain",
   "briefs",
   "foreman_runs",
+  "run_effects",
   "tools",
   "watch",
 ].map((name) => path.join(ROOT, "readers", `${name}.py`));
