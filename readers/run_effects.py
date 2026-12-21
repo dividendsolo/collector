@@ -10,7 +10,7 @@ CARD_ACTION = re.compile(r"(?:^|[\n;&|]\s*)(?:[^\s]*/)?status\s+(set|close|comme
 CARD_REF = re.compile(r"\b([A-Za-z0-9_.-]+)#(\d+)\b")
 GH_ISSUE = re.compile(r"(?:^|[\n;&|]\s*)(?:[^\s]*/)?gh\s+issue\s+(create|comment|close)\b([^\n;&|]*)")
 GH_ISSUE_REPO = re.compile(r"(?:-R|--repo)[=\s]+([\w.-]+/[\w.-]+)")
-GH_ISSUE_NUMBER = re.compile(r"(?:^|\s)(\d+)(?=\s|$)|/(\d+)\b")
+GH_ISSUE_NUMBER = re.compile(r"(?:^|\s)(\d+)(?=\s|$)|/issues/(\d+)\b")
 INBOX_SEND = re.compile(r"(?:^|[\n;&|]\s*)(?:[^\s]*/)?inbox-send\b([^\n]*)")
 GIT_WRITE = re.compile(r"(?:^|[\n;&|]\s*)(?:[^\s]*/)?git(?:\s+-[^\n;&|]*)?\s+(commit|push)\b([^\n;&|]*)")
 GH_PR = re.compile(r"(?:^|[\n;&|]\s*)(?:[^\s]*/)?gh\s+pr\s+(create|merge)\b([^\n;&|]*)")

@@ -184,6 +184,23 @@ describe("the run effects reader", () => {
     expect(out.emails).toEqual([{ subject: "Run done", to: "owner@example.org" }]);
   });
 
+  it("names a gh issue's card only from a bare number or an /issues/ link, not any /<digits> in the command", () => {
+    const out = read("run_effects", {
+      args: [
+        calls(
+          ["terminal", { command: "gh issue comment --repo o/r --body-file /tmp/notes/3.md 5" }],
+          ["terminal", { command: 'gh issue create -R o/r --title t --body "see https://github.com/o/r/pull/7"' }],
+        ),
+        "/work/repo",
+        PROFILE,
+      ],
+    }) as Effects;
+    expect(out.cards).toEqual([
+      { repo: "o/r", card: 5, action: "comment" },
+      { repo: "o/r", card: null, action: "create" },
+    ]);
+  });
+
   it("counts a repeated effect once and stops each list at the limit it is given", () => {
     const out = read("run_effects", {
       args: [
