@@ -1,19 +1,5 @@
-import { execFileSync } from "node:child_process";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
-
-const ROOT = process.cwd();
-
-function ask(reader: string, input: Record<string, unknown> = {}): { value: any; reason: string | null } {
-  const out = execFileSync("python3", [path.join(ROOT, "tests", "snapshot-readers.driver.py")], {
-    cwd: ROOT,
-    input: JSON.stringify({ reader, ...input }),
-    encoding: "utf8",
-  });
-  return JSON.parse(out) as { value: any; reason: string | null };
-}
-
-const read = (reader: string, input: Record<string, unknown> = {}): any => ask(reader, input).value;
+import { ask, read } from "./ask";
 
 const SSHD_EFFECTIVE = [
   "port 22",
