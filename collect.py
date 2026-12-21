@@ -12,7 +12,6 @@ or review run of every card this machine has run, and with `crew-runs <from> <to
 time falls in that window, for the Crew page's replay.
 """
 import glob
-import hashlib
 import json
 import os
 import platform
@@ -27,9 +26,10 @@ import time
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
-from readers import (briefs, crontab, docker, foreman_runs as foreman_reads, hermes,
-                     hermes_jobs as hermes_jobs_reader, job_log as job_log_reader, launchd, network, plain,
-                     run_effects as run_effects_reader, tools, ufw, watch as watch_reader)
+from readers import (arch_review as arch_reports, briefs, crontab, docker, foreman_runs as foreman_reads, hermes,
+                     hermes_db, hermes_jobs as hermes_jobs_reader, inbox, job_log as job_log_reader, launchd,
+                     network, notices, replay, run_effects as run_effects_reader, tools, ufw,
+                     watch as watch_reader)
 
 HOME = os.path.expanduser("~")
 HERMES = os.path.join(HOME, ".hermes")
@@ -64,15 +64,9 @@ def cron_dirs():
         yield d.split("/")[-2], d
 
 
-def open_db(db):
-    """Open a Hermes SQLite file to read. Older SQLite (macOS's /usr/bin/python3) cannot open a WAL file
-    read-only when its -shm file is missing, so fall back to a normal open; only selects run on it."""
-    try:
-        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
-        con.execute("select 1 from sqlite_master limit 1")
-        return con
-    except sqlite3.Error:
-        return sqlite3.connect(db, timeout=2)
+def open_db(path):
+    """A Hermes SQLite file opened to read; `readers/hermes_db.py` holds the open and its older-SQLite fallback."""
+    return hermes_db.open_read(path)
 
 
 def run_counts(db, now):
@@ -103,82 +97,18 @@ def run_counts(db, now):
 
 
 def recent_runs(db, state_db=None, keep=10, prompts=None):
-    """job_id -> its last runs, newest first, from Hermes's executions table. A finished run whose Hermes session
-    holds an effects record carries it too. `prompts` maps each agent job to its prompt: only those jobs match a
-    current `local-<hash>` cron session by time. A session two runs claim goes to neither."""
-    if not os.path.exists(db):
-        return {}
-    runs, sessions = {}, {}
-    try:
-        with closing(open_db(db)) as con:
-            rows = con.execute("""select job_id, claimed_at, started_at, finished_at, status, error, delivery_outcome from (
-                select *, row_number() over (partition by job_id order by claimed_at desc) n from executions) where n <= ?""", (keep,))
-            for job_id, claimed, started, finished, status, error, delivery in rows:
-                run = {"at": started or claimed, "finished": finished, "status": status,
-                       "error": (error or "")[:300], "delivery": delivery}
-                if finished:
-                    session = run_session_id(state_db, job_id, run["at"], finished, (prompts or {}).get(job_id))
-                    if session:
-                        sessions.setdefault(session, []).append(run)
-                runs.setdefault(job_id, []).append(run)
-    except sqlite3.Error:
-        pass
-    for session, claimed_by in sessions.items():
-        if len(claimed_by) == 1:
-            claimed_by[0]["effects"] = run_effects(state_db, session)
-    return runs
+    """`job_id` -> its last runs, newest first, the read `readers/run_effects.py` makes.
+
+    The reader opens the executions table and, for each finished run, the Hermes session that ran it, so a run
+    carries the effects its own tool calls name. `prompts` maps each agent job to its prompt, since only those jobs
+    match a current `cron` session by time.
+    """
+    return run_effects_reader.read_runs(db, state_db=state_db, keep=keep, prompts=prompts)[0]
 
 
 def run_effects(state_db, session_id):
-    """What a finished run changed. The reader names the effects its tool calls hold; this opens the session's row and
-    hands them over, and spells each file as the page shows it."""
-    empty = {"cards": [], "emails": [], "commits": [], "files": []}
-    if not os.path.exists(state_db):
-        return empty
-    try:
-        with closing(open_db(state_db)) as con:
-            row = con.execute("select cwd from sessions where id = ?", (session_id,)).fetchone()
-            cwd = row[0] if row else None
-            calls = [raw for (raw,) in con.execute(
-                "select tool_calls from messages where session_id = ? and tool_calls is not null "
-                "and (active = 1 or active is null) order by timestamp, id", (session_id,)).fetchall()]
-    except sqlite3.Error:
-        return empty
-    found, _ = run_effects_reader.read(calls, cwd, os.path.dirname(os.path.abspath(state_db)))
-    return {"cards": found["cards"], "emails": found["emails"], "commits": found["commits"],
-            "files": [shown_path(path) for path in found["files"]]}
-
-
-def run_session_id(state_db, job_id, at, finished=None, prompt=None):
-    """The id of the cron session an execution ran. An older Hermes names it `cron_<job_id>_*`, matched by start time
-    (within ten minutes). A current Hermes names it `local-<hash>` with no job id: when `prompt` is given (the job runs
-    an agent), the `cron` session that starts inside the run, and when several do, the one whose first user message
-    holds the prompt. No single match gives None: a wrong session is worse than none."""
-    if not (state_db and job_id and at and os.path.exists(state_db)):
-        return None
-    try:
-        started = datetime.fromisoformat(at).timestamp()
-        ended = datetime.fromisoformat(finished).timestamp() if finished else None
-    except ValueError:
-        return None
-    try:
-        with closing(open_db(state_db)) as con:
-            row = con.execute(
-                "select id from sessions where id glob ? and abs(started_at - ?) <= 600 "
-                "order by abs(started_at - ?) limit 1",
-                (f"cron_{job_id}_*", started, started)).fetchone()
-            if row:
-                return row[0]
-            if prompt is None or ended is None:
-                return None
-            ids = [r[0] for r in con.execute(
-                "select id from sessions where source = 'cron' and started_at between ? and ? "
-                "and id not glob 'cron_*' order by abs(started_at - ?)", (started, ended, started))]
-            if prompt and len(ids) > 1:
-                ids = [i for i in ids if prompt in (run_effects_reader.first_user_message(con, i) or "")]
-    except sqlite3.Error:
-        return None
-    return ids[0] if len(ids) == 1 else None
+    """What one finished run changed, the read `readers/run_effects.py` makes."""
+    return run_effects_reader.session_effects(state_db, session_id)[0]
 
 
 def read_text(path, limit=20000):
@@ -198,19 +128,13 @@ def script_size(path):
     return {"script_chars": len(text), "script_lines": text.count("\n") + (not text.endswith("\n"))} if text else {}
 
 
-def shown_path(path):
-    """A path the page shows: `~/.hermes/...` for anything under a Hermes home, whatever this user's home is."""
-    at = path.find(os.sep + ".hermes" + os.sep)
-    return "~" + path[at:] if at != -1 else path
-
-
 def job_log(home, job, body):
     """Why a failed run failed, as the job itself wrote it: the reader names the file it read and the last lines the
     file holds, and the row shows the path the page shows."""
     found, _ = job_log_reader.read(home, job, body)
     if not found.get("log"):
         return {}
-    row = {"log_path": shown_path(found["log"])}
+    row = {"log_path": run_effects_reader.shown_path(found["log"])}
     if found.get("last_output"):
         row["last_output"] = found["last_output"]
     return row
@@ -934,30 +858,14 @@ def foreman_runs(profile, directory=FOREMAN, limit=foreman_reads.RUNS):
 
 
 def crew_run_files(start, end, directory=FOREMAN):
-    """The foreman's run logs that may overlap one window, each with the time its file was last written (the run's
-    end), for the Crew page's replay. The window's picture needs the runs that started before it and ended inside
-    it, so a file counts when its end falls in the window or within a run's own two-hour stop after it. No name is
-    read or parsed here; a file's modification time is the coarse filter, and `lib/crew-replay.ts` reads the name.
-    The answer carries this machine's UTC offset, because the name's own date is this machine's wall clock.
-    No foreman folder: nothing to replay on this machine, and the caller says so."""
-    if not directory:
-        return {"present": False, "files": []}
-    try:
-        names = os.listdir(directory)
-    except OSError:
-        return {"present": False, "files": []}
-    files = []
-    for name in names:
-        if not name.endswith(".log") or not RUN_FILE.match(name):
-            continue
-        try:
-            ended = os.path.getmtime(os.path.join(directory, name))
-        except OSError:
-            continue
-        if start <= ended <= end + FOREMAN_RUN_STOP:
-            files.append({"file": name, "ended": int(ended)})
-    return {"present": True, "offset": int(time.localtime(start).tm_gmtoff),
-            "files": sorted(files, key=lambda f: f["ended"])}
+    """The log files a run may have written in this window, behind the replay reader.
+
+    `readers/replay.py` holds the window rule, the path check and the order; this hands it the directory and the
+    two stamps. A machine with no run directory reads as no Crew history, which the reader answers and the caller
+    already prints.
+    """
+    value, _ = replay.read(start, end, directory)
+    return value
 
 
 def card_runs(directory=FOREMAN, cards=CARD_RUN_CARDS):
@@ -1547,30 +1455,16 @@ def brief_file(name, directory=briefs.BRIEFS_DIR, limit=briefs.BRIEF_MAX_BODY):
 
 
 ARCH_REVIEWS_DIR = os.path.join(HERMES, "arch-reviews")
-ARCH_REVIEW_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-ARCH_REVIEW_MAX = 5_000_000
 
 
-def arch_review_day(day):
-    """True for a day written YYYY-MM-DD that exists on the calendar, the name a weekly report's file carries."""
-    try:
-        return datetime.strptime(day, "%Y-%m-%d").strftime("%Y-%m-%d") == day
-    except (TypeError, ValueError):
-        return False
+def arch_review(repo, day, directory=ARCH_REVIEWS_DIR, limit=arch_reports.MAX):
+    """One week's architecture report of one repo, `<directory>/<repo>/<day>.html`, read whole (collector#566).
 
-
-def arch_review(repo, day, directory=ARCH_REVIEWS_DIR, limit=ARCH_REVIEW_MAX):
-    """One week's architecture report of one repo, `<directory>/<repo>/<day>.html`, read whole (collector#566). None
-    when the repo is not a plain repo name or the day is not a real day — so `..`, a path or a backslash never builds
-    a path — or the file is not there. The file is opened the way a brief is, never through a symlink.
+    `readers/arch_review.py` holds the guard that a name is a plain repo name and a real day — so `..`, a path or a
+    backslash never builds one — and the open that never follows a link, so this only names the folder.
     """
-    if not isinstance(repo, str) or not ARCH_REVIEW_REPO.fullmatch(repo) or not arch_review_day(day):
-        return None
-    handle, _ = plain.open_text(os.path.join(directory, repo, f"{day}.html"))
-    if handle is None:
-        return None
-    with handle:
-        return {"html": handle.read(limit)}
+    value, _ = arch_reports.read(repo, day, directory, limit)
+    return value
 
 
 WATCH = CONFIG.get("watch") or []
@@ -1596,126 +1490,38 @@ def watch_rows(now):
 
 
 NOTICES = os.path.join(".hermes", "notices")
-NOTICE_KEEP_S = 21 * 86400
 NOTICE_TAIL = 64 * 1024
-NOTICE_SCHEMES = ("http://", "https://")
-PAGE_SCHEME = "#/"
 
 
-def iso_epoch(at):
-    """The epoch second an ISO `at` names, or None when it is missing or unreadable."""
-    try:
-        return datetime.fromisoformat(str(at).replace("Z", "+00:00")).timestamp()
-    except (TypeError, ValueError):
-        return None
-
-
-def notice_resolved(entry, later):
-    """A sign-in line resolves every notice before it for the same machine and provider."""
-    if not entry.get("machine") or not entry.get("provider"):
-        return False
-    return any(isinstance(e, dict) and e.get("resolved") and e.get("machine") == entry["machine"]
-               and e.get("provider") == entry["provider"] for e in later)
-
-
-def notices_rows(now, home=HOME, keep_s=NOTICE_KEEP_S):
+def notices_rows(now, home=HOME, keep_s=notices.KEEP_S):
     """One row per notice line under `<home>/.hermes/notices/*.jsonl` (collector#82), oldest first.
 
-    Nothing here is another job's failure: a file that is not there, a line that is not JSON, a line that is not an
-    object, a line with no `text` and a line older than `keep_s` are each skipped, so one bad file cannot take a
-    machine's whole read down. A line with no readable `at` is kept — a job that wrote one meant it.
+    This finds the files and hands `readers/notices.py` each one's text; the reader keeps a bad line, an old line
+    and a resolved line out of the rows, so one bad line cannot take a machine's whole read down.
     """
-    rows = []
-    for path in sorted(glob.glob(os.path.join(home, NOTICES, "*.jsonl"))):
-        entries = []
-        for line in tools.tail_text(path, NOTICE_TAIL).splitlines():
-            try:
-                entries.append(json.loads(line))
-            except ValueError:
-                continue
-        for i, entry in enumerate(entries):
-            if not isinstance(entry, dict) or not str(entry.get("text") or "").strip():
-                continue
-            if notice_resolved(entry, entries[i + 1:]):
-                continue
-            at = iso_epoch(entry.get("at"))
-            if at is not None and now.timestamp() - at > keep_s:
-                continue
-            href = str(entry["href"]) if entry.get("href") else ""
-            if not (href.lower().startswith(NOTICE_SCHEMES) or href.startswith(PAGE_SCHEME)):
-                href = None
-            row = {
-                "key": str(entry.get("key") or entry["text"]),
-                "level": str(entry.get("level") or "info"),
-                "text": str(entry["text"]),
-                "href": href,
-                "at": at,
-            }
-            if entry.get("machine") and entry.get("provider"):
-                row["login"] = {"machine": str(entry["machine"]), "provider": str(entry["provider"])}
-            rows.append(row)
-    return sorted(rows, key=lambda r: r["at"] or 0)
+    texts = [tools.tail_text(path, NOTICE_TAIL)
+             for path in sorted(glob.glob(os.path.join(home, NOTICES, "*.jsonl")))]
+    value, _ = notices.read(texts, now, keep_s)
+    return value
 
 
 INBOX = os.path.join(".hermes", "inbox")
 INBOX_TAIL = 512 * 1024
-INBOX_SCHEMES = ("http://", "https://")
-OWNER = (os.environ.get("COLLECTOR_OWNER") or "owner").strip().lower() or "owner"
-
-
-def inbox_id(entry):
-    """The row's own identity: the `id` its writer set, else a digest of the line's own facts.
-
-    Handled is kept per id, so a line the writer gave no id still reads as the same row every time the machine is
-    read. A writer's own id wins, since it is the writer that knows one message from another.
-    """
-    given = str(entry.get("id") or "").strip()
-    if given:
-        return given
-    seed = "\x1f".join(str(entry.get(key) or "") for key in ("at", "source", "text"))
-    return hashlib.sha1(seed.encode("utf-8")).hexdigest()[:16]
-
-
-def inbox_to(entry):
-    """The name a message line is addressed to (collector#577).
-
-    A line's own `to` is who it is for: a sender that writes a lane's name is talking to that lane, and the page
-    keeps the line as the agents' log. A line with no `to`, and every line written before this field existed, was
-    meant for the owner.
-    """
-    to = entry.get("to")
-    return to.strip() if isinstance(to, str) and to.strip() else OWNER
+OWNER = (os.environ.get("COLLECTOR_OWNER") or inbox.OWNER).strip().lower() or inbox.OWNER
 
 
 def inbox_rows(home=HOME, tail=INBOX_TAIL):
     """One row per message line under `<home>/.hermes/inbox/*.jsonl` (collector#250), oldest first.
 
-    Every message Hermes or a job sends the owner on Signal is one line here, and the page shows one row per line until
-    it is Handled. Nothing here is another job's failure: a file that is not there, a line that is not JSON, a line
-    that is not an object and a line with no `text` are each skipped, so one bad file cannot take a machine's whole
-    read down. A line with no readable `at` is kept — a job that wrote one meant it — and sorts as the oldest.
+    Every message Hermes or a job sends the owner on Signal is one line here, and the page shows one row per line
+    until it is Handled. This finds the files and hands `readers/inbox.py` each one's text with the name this
+    machine's owner reads as; the reader keeps a bad line out of the rows and gives a line with no id the same
+    digest every read.
     """
-    rows = []
-    for path in sorted(glob.glob(os.path.join(home, INBOX, "*.jsonl"))):
-        for line in tools.tail_text(path, tail).splitlines():
-            try:
-                entry = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(entry, dict) or not str(entry.get("text") or "").strip():
-                continue
-            href = str(entry["href"]) if entry.get("href") else ""
-            if not href.lower().startswith(INBOX_SCHEMES):
-                href = None
-            rows.append({
-                "id": inbox_id(entry),
-                "source": str(entry.get("source") or ""),
-                "to": inbox_to(entry),
-                "text": str(entry["text"]),
-                "href": href,
-                "at": iso_epoch(entry.get("at")),
-            })
-    return sorted(rows, key=lambda r: r["at"] or 0)
+    texts = [tools.tail_text(path, tail)
+             for path in sorted(glob.glob(os.path.join(home, INBOX, "*.jsonl")))]
+    value, _ = inbox.read(texts, OWNER)
+    return value
 
 
 def main():

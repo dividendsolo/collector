@@ -1,11 +1,10 @@
 import { execFileSync } from "node:child_process";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { acked } from "@/lib/priority";
 import { warnings } from "@/lib/server/warnings";
 import { noticeToasts } from "@/lib/toasts";
+import { ask, textsOf } from "./ask";
 
-const ROOT = process.cwd();
 const NOW = "2026-11-09T12:00:00-05:00";
 
 interface Row {
@@ -17,13 +16,7 @@ interface Row {
 }
 
 function read(files: Record<string, { content: string }>): Row[] {
-  return JSON.parse(
-    execFileSync("python3", [path.join(ROOT, "tests", "notices.driver.py")], {
-      cwd: ROOT,
-      input: JSON.stringify({ now: NOW, files }),
-      encoding: "utf8",
-    }),
-  ) as Row[];
+  return ask("notices", { args: [textsOf(files)], now: NOW }).value as Row[];
 }
 
 const line = (over: Record<string, unknown> = {}) =>

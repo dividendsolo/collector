@@ -4,6 +4,11 @@ import json
 import os
 import re
 import shlex
+import sqlite3
+from contextlib import closing
+from datetime import datetime
+
+from readers.hermes_db import open_read
 
 EFFECTS = 50
 CARD_ACTION = re.compile(r"(?:^|[\n;&|]\s*)(?:[^\s]*/)?status\s+(set|close|comment|label)\b([^\n;&|]*)")
@@ -196,3 +201,96 @@ def first_user_message(con, session_id):
     row = con.execute("select content from messages where session_id = ? and role = 'user' "
                       "order by timestamp, id limit 1", (session_id,)).fetchone()
     return row[0] if row else None
+
+
+def shown_path(path):
+    """A path the page shows: `~/.hermes/...` for anything under a Hermes home, whatever this user's home is."""
+    at = path.find(os.sep + ".hermes" + os.sep)
+    return "~" + path[at:] if at != -1 else path
+
+
+def matched_session(state_db, job_id, at, finished=None, prompt=None):
+    """The id of the cron session an execution ran, or None when no single session is clearly its own.
+
+    An older Hermes names the session `cron_<job_id>_*`, matched by start time (within ten minutes). A current one
+    names it `cron` with `started_at` inside the run: when `prompt` is given (the job runs an agent), the one whose
+    first user message holds the prompt. Two sessions that both match give None, since a wrong one is worse.
+    """
+    if not (state_db and job_id and at and os.path.exists(state_db)):
+        return None
+    try:
+        started = datetime.fromisoformat(at).timestamp()
+        ended = datetime.fromisoformat(finished).timestamp() if finished else None
+    except (TypeError, ValueError):
+        return None
+    try:
+        with closing(open_read(state_db)) as con:
+            row = con.execute(
+                "select id from sessions where id glob ? and abs(started_at - ?) <= 600 "
+                "order by abs(started_at - ?) limit 1",
+                (f"cron_{job_id}_*", started, started)).fetchone()
+            if row:
+                return row[0]
+            if prompt is None or ended is None:
+                return None
+            ids = [r[0] for r in con.execute(
+                "select id from sessions where source = 'cron' and started_at between ? and ? "
+                "and id not glob 'cron_*' order by abs(started_at - ?)", (started, ended, started))]
+            if prompt and len(ids) > 1:
+                ids = [i for i in ids if prompt in (first_user_message(con, i) or "")]
+    except sqlite3.Error:
+        return None
+    return ids[0] if len(ids) == 1 else None
+
+
+def session_effects(state_db, session_id):
+    """What one finished run changed: the cards, emails, commits and files its tool calls name, `(value, reason)`.
+
+    This opens the session's own row in state.db and hands `read` the tool calls it holds, so a run with no row, no
+    calls or no readable state.db carries four empty lists and the reason says which.
+    """
+    empty = {"cards": [], "emails": [], "commits": [], "files": []}
+    if not os.path.exists(state_db):
+        return empty, "no state.db on this machine"
+    try:
+        with closing(open_read(state_db)) as con:
+            row = con.execute("select cwd from sessions where id = ?", (session_id,)).fetchone()
+            cwd = row[0] if row else None
+            calls = [raw for (raw,) in con.execute(
+                "select tool_calls from messages where session_id = ? and tool_calls is not null "
+                "and (active = 1 or active is null) order by timestamp, id", (session_id,)).fetchall()]
+    except sqlite3.Error:
+        return empty, "state.db could not be read"
+    found, _ = read(calls, cwd, os.path.dirname(os.path.abspath(state_db)))
+    return {"cards": found["cards"], "emails": found["emails"], "commits": found["commits"],
+            "files": [shown_path(path) for path in found["files"]]}, None
+
+
+def read_runs(db, state_db=None, keep=10, prompts=None):
+    """`job_id` -> its last `keep` runs, newest first, and the reason when there are none, `(value, reason)`.
+
+    A finished run whose Hermes session holds an effects record carries it too, so the page shows one run's card
+    moves beside its status. `prompts` maps each agent job to its prompt, since only those jobs match a current
+    `cron` session by time. A session two runs claim goes to neither.
+    """
+    if not os.path.exists(db):
+        return {}, "no executions table on this machine"
+    runs, sessions = {}, {}
+    try:
+        with closing(open_read(db)) as con:
+            rows = con.execute("""select job_id, claimed_at, started_at, finished_at, status, error, delivery_outcome from (
+                select *, row_number() over (partition by job_id order by claimed_at desc) n from executions) where n <= ?""", (keep,))
+            for job_id, claimed, started, finished, status, error, delivery in rows:
+                run = {"at": started or claimed, "finished": finished, "status": status,
+                       "error": (error or "")[:300], "delivery": delivery}
+                if finished:
+                    session = matched_session(state_db, job_id, run["at"], finished, (prompts or {}).get(job_id))
+                    if session:
+                        sessions.setdefault(session, []).append(run)
+                runs.setdefault(job_id, []).append(run)
+    except sqlite3.Error:
+        return {}, "the executions table could not be read"
+    for session, claimed_by in sessions.items():
+        if len(claimed_by) == 1:
+            claimed_by[0]["effects"] = session_effects(state_db, session)[0]
+    return runs, (None if runs else "no execution in Hermes's table")

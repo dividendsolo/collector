@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { ask, read } from "./ask";
 
-const ROOT = process.cwd();
 const PROFILE = "/work/.hermes";
 
 interface Effects {
@@ -37,14 +37,84 @@ const calls = (...items: [string, Record<string, unknown>][]) =>
 const START = new Date(2026, 11, 1, 10, 0, 0);
 const started = START.toISOString();
 
-const runsOf = (caseSpec: unknown): Read =>
-  JSON.parse(
-    execFileSync("python3", [path.join(ROOT, "tests", "run-effects.driver.py")], {
-      cwd: ROOT,
-      input: JSON.stringify(caseSpec),
-      encoding: "utf8",
-    }),
-  ) as Read;
+interface Case {
+  sessions?: {
+    id: string;
+    source?: string;
+    cwd?: string;
+    started_at?: number;
+    prompt?: string;
+    tool_calls?: unknown[];
+  }[];
+  executions?: {
+    job_id: string;
+    claimed_at?: string;
+    started_at?: string;
+    finished_at?: string;
+    status?: string;
+    error?: string;
+    delivery_outcome?: string;
+  }[];
+  prompts?: Record<string, string>;
+}
+
+const runsOf = (spec: Case): Read => {
+  const user = mkdtempSync(path.join(os.tmpdir(), "run-effects-"));
+  const home = path.join(user, ".hermes");
+  mkdirSync(home);
+  const shown = (value?: string) =>
+    value === undefined ? null : value.replace("<home>", home).replace("<user>", user);
+  const statePath = path.join(home, "state.db");
+  const executionsPath = path.join(home, "executions.db");
+  const state = new DatabaseSync(statePath);
+  state.exec("create table sessions (id text primary key, source text, cwd text, started_at real)");
+  state.exec(
+    "create table messages (id integer primary key autoincrement, session_id text, role text, content text, " +
+      "tool_call_id text, tool_calls text, tool_name text, timestamp real, active integer default 1)",
+  );
+  for (const session of spec.sessions ?? []) {
+    state
+      .prepare("insert into sessions values (?, ?, ?, ?)")
+      .run(session.id, session.source ?? "cron", shown(session.cwd), session.started_at ?? 0);
+    if (session.prompt !== undefined) {
+      state
+        .prepare("insert into messages (session_id, role, content, timestamp) values (?, 'user', ?, -1)")
+        .run(session.id, shown(session.prompt));
+    }
+    for (const [i, toolCall] of (session.tool_calls ?? []).entries()) {
+      state
+        .prepare("insert into messages (session_id, role, tool_calls, timestamp) values (?, 'assistant', ?, ?)")
+        .run(session.id, shown(JSON.stringify([toolCall])), i);
+    }
+  }
+  state.close();
+  const executions = new DatabaseSync(executionsPath);
+  executions.exec(
+    "create table executions (job_id text, claimed_at text, started_at text, finished_at text, status text, " +
+      "error text, delivery_outcome text)",
+  );
+  for (const execution of spec.executions ?? []) {
+    executions
+      .prepare("insert into executions values (?, ?, ?, ?, ?, ?, ?)")
+      .run(
+        execution.job_id,
+        execution.claimed_at ?? null,
+        execution.started_at ?? null,
+        execution.finished_at ?? null,
+        execution.status ?? "completed",
+        execution.error ?? "",
+        execution.delivery_outcome ?? null,
+      );
+  }
+  executions.close();
+  return {
+    runs: read("run_effects", {
+      fn: "read_runs",
+      args: [executionsPath],
+      kwargs: { state_db: statePath, prompts: spec.prompts ?? {} },
+    }) as Record<string, Run[]>,
+  };
+};
 
 const caseSpec = {
   sessions: [
@@ -222,7 +292,7 @@ describe("the run effects reader", () => {
   });
 });
 
-describe("recent_runs, which still opens the databases itself", () => {
+describe("the recent runs read, which opens both databases itself", () => {
   it("attaches the effects to the matching finished run", () => {
     expect(allRuns.runs.job1[0].effects).toEqual({
       cards: [{ repo: "example-project", card: 584, action: "set" }],
