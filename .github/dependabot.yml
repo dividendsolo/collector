@@ -21,6 +21,10 @@ updates:
       time: "09:00"
       timezone: "America/New_York"
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "typescript"
+        versions:
+          - ">= 7"
     groups:
       minor-and-patch:
         update-types:
