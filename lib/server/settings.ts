@@ -437,6 +437,12 @@ const applyAnswer = (cfg: Config, env: Record<string, string>, changes: Changes,
     }
     case id === "store-url": {
       const url = text(value, id);
+      if (!url) {
+        if (cfg.store && (cfg.cards === "local" || cfg.cards === "server"))
+          throw new SettingsError("the cards live in that store: move the cards to GitHub issues before taking it out");
+        delete cfg.store;
+        break;
+      }
       if (!/^https?:\/\/\S+$/.test(url)) throw new SettingsError("the store's address starts with http:// or https://");
       const held: Partial<StoreSource> = cfg.store && typeof cfg.store === "object" ? cfg.store : {};
       cfg.store = { ...held, url: url.replace(/\/$/, ""), key: held.key || STORE_KEY };

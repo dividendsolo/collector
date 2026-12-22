@@ -64,6 +64,7 @@ const answersFor = (given: InstallAnswers, cfg: Config): AnswerWrite[] => {
   if (given.github) push("github", given.github === "yes");
   if (given.store_url) push("store-url", given.store_url);
   if (given.cards) push("cards", given.cards);
+  if (!given.store_url) push("store-url", "");
   if (given.hermes) push("hermes", given.hermes === "yes");
   if (given.crew) push("crew", given.crew === "yes");
   if (given.scheduled) push("scheduled", given.scheduled === "yes");
@@ -80,7 +81,7 @@ const answersFor = (given: InstallAnswers, cfg: Config): AnswerWrite[] => {
       ...strings(given.machines_saved),
     ]);
     const hosts = [...strings(given.machines_saved), ...machinesNow(cfg).filter((ssh) => !offered.has(ssh))];
-    if (hosts.length) push("machines", hosts);
+    if (hosts.length || Array.isArray(cfg.machines)) push("machines", hosts);
   }
 
   if (given.ai_answered) push("ai", strings(given.ai_ticked));

@@ -225,6 +225,7 @@ describe("the install's answers on the Settings page (collector#23)", () => {
       ["name", "James Bond"],
       ["service-vercel", "has a space"],
       ["store-url", "example.com"],
+      ["store-url", ""],
       ["money", [{ repo: "acme/app", provider: "paypal" }]],
       ["ai", ["no-such-provider"]],
       ["projects", ["not-a-repo"]],
