@@ -1,9 +1,11 @@
+import { z } from "zod";
 import { typeLabel } from "@/lib/card-store";
 import { poll, readStatusRepos } from "@/lib/server/board";
 import { cardStoreFailure, cardUrl, createStoreCard, storeRepoSet } from "@/lib/server/card-store";
+import { ghCli } from "@/lib/server/gh";
 import { expandHome } from "@/lib/server/paths";
 import { json } from "@/lib/server/respond";
-import { route } from "@/lib/server/route";
+import { route, write } from "@/lib/server/route";
 import { runText } from "@/lib/server/run";
 import {
   cardFailed,
@@ -27,9 +29,18 @@ export const GET = route(async () => {
   return { repos, storeRepos: [...(held ?? [])] };
 });
 
-export const POST = route(
-  async (req: Request) => {
-    const input = await req.json().catch(() => ({}));
+const ticketWrite = z.object({
+  repo: z.unknown().optional(),
+  title: z.unknown().optional(),
+  body: z.unknown().optional(),
+  type: z.unknown().optional(),
+  priority: z.unknown().optional(),
+  status: z.unknown().optional(),
+  area: z.unknown().optional(),
+});
+
+export const POST = write(
+  async (input) => {
     const roster = (await readStatusRepos()) || [];
     const picked = await targetOf(input, roster);
     if (!picked.ok) return json({ ok: false, why: cardFailed("store", picked.why) }, 502);
@@ -37,7 +48,7 @@ export const POST = route(
     if (!check.ok) return json({ ok: false, why: check.why }, 400);
     return picked.target === "store" ? madeInStore(check.ticket) : madeOnGitHub(check.ticket);
   },
-  { phone: true },
+  { body: ticketWrite, phone: true },
 );
 
 type Picked = { ok: true; target: TicketTarget } | { ok: false; why: string };
@@ -73,14 +84,15 @@ async function madeInStore(t: TicketDraft) {
 }
 
 async function madeOnGitHub(t: TicketDraft) {
-  const made = await runText(
-    ["gh", "issue", "create", "-R", t.repo, "--title", t.title, "--label", typeLabel(t.type), "--body-file", "-"],
+  const made = await ghCli(
+    ["issue", "create", "-R", t.repo, "--title", t.title, "--label", typeLabel(t.type), "--body-file", "-"],
     { timeout: 30, input: t.body },
   );
-  const url = made.stdout.trim().split("\n").pop() || "";
+  const madeOut = { error: made.ok ? null : made.error, stdout: made.ok ? made.data : "" };
+  const url = madeOut.stdout.trim().split("\n").pop() || "";
   const number = issueNumber(url);
   if (!made.ok || !number)
-    return json({ ok: false, why: cardFailed("github", said(made, "gh gave no issue URL")) }, 502);
+    return json({ ok: false, why: cardFailed("github", said(madeOut, "gh gave no issue URL")) }, 502);
 
   const card = `${t.repo}#${number}`;
   const why = await moveCard(card, t.status, t.priority);

@@ -38,6 +38,7 @@ async function world(
     label?: string;
     token?: string | null;
     config?: boolean;
+    github?: "no";
     ghWarns?: boolean;
     published?: string;
     store?: string;
@@ -58,7 +59,10 @@ async function world(
   if (options.config !== false)
     write(
       path.join(state, "config.json"),
-      options.store ? `${JSON.stringify({ store: { url: options.store, key: "CARD_STORE_KEY" } })}\n` : "{}\n",
+      `${JSON.stringify({
+        ...(options.store ? { store: { url: options.store, key: "CARD_STORE_KEY" } } : {}),
+        ...(options.github ? { github: options.github } : {}),
+      })}\n`,
     );
   write(label, options.label ?? "");
   write(ports, options.published ?? `127.0.0.1:${PORT}\n`);
@@ -205,6 +209,15 @@ describe("the container rebuild reads the image's commit and decides (collector#
     expect(r.ok).toBe(false);
     expect(r.warned).toContain("GitHub");
     expect(logged(w.log)).toBe("");
+  });
+
+  it("rebuilds without a GitHub token when the install answered no to GitHub, though gh is signed in (collector#33)", async () => {
+    const w = await world({ label: OLD, github: "no" });
+    const r = await step(w);
+    expect(r.ok).toBe(true);
+    const log = logged(w.log);
+    expect(log).toContain("compose up");
+    expect(log).toContain("GH_TOKEN=\n");
   });
 
   it("hands the container the token gh printed, never a warning it printed beside it", async () => {

@@ -1,3 +1,4 @@
+import { READ_INTERVALS } from "@/lib/intervals";
 import { subscribe } from "@/lib/server/board";
 import { openStream } from "@/lib/server/lifecycle";
 import { route } from "@/lib/server/route";
@@ -17,7 +18,7 @@ export const GET = route((req) => {
         }
       };
       const off = subscribe((v) => send(`event: board\ndata: ${JSON.stringify(v)}\n\n`));
-      const ping = setInterval(() => send(": ping\n\n"), 15_000);
+      const ping = setInterval(() => send(": ping\n\n"), READ_INTERVALS.eventsPing);
       send("retry: 3000\n\n");
       const end = () => {
         stop();

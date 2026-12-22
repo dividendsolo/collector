@@ -10,9 +10,9 @@ export const GET = route(async (req) => {
   if (!("html" in read)) return json({ why: read.why }, read.status);
   return new Response(read.html, {
     headers: {
-      "content-type": "text/html; charset=utf-8",
-      "content-security-policy": "sandbox allow-scripts",
-      "x-content-type-options": "nosniff",
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": "sandbox allow-scripts",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 });

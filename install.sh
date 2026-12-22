@@ -21,44 +21,34 @@ MACHINES=""
 AI_USAGE=""
 SERVICES=""
 SITES=""
-sites_answered=0
-sites_item=0
+PROJECTS=""
+VENDORS=""
+PAYMENTS=""
+NAME=""
+name=""
 site_urls=""
 sites_ticked=""
-site_found=""
-site_existing=""
-PROJECTS=""
-projects_answered=0
-projects_item=0
 project_repos=""
 projects_ticked=""
 project_matches=""
-project_found=""
-project_existing=""
-VENDORS=""
-vendors_answered=0
-vendors_item=0
 vendor_pages=""
 vendors_ticked=""
-vendor_found=""
-vendor_existing=""
-vendor_nl='
-'
-vendor_ifs=" $(printf '\t')$vendor_nl"
-PAYMENTS=""
-payments_answered=0
-payments_item=0
 payment_products=""
 payments_ticked=""
-payment_existing=""
-NAME=""
-name=""
 ai_answered=0
 ai_ticked=""
 ai_readable="anthropic nous minimax kimi-coding xai-oauth"
 paid_ticked=""
 services_readable="x vercel cloudflare jog youtube analytics"
 youtube_channel=""
+nl='
+'
+ifs_default=" $(printf '\t')$nl"
+pick_id=""
+pick_items=""
+pick_offered=""
+pick_ticked=""
+answered_questions=""
 ssh_hosts=""
 ssh_hosts_count=0
 machines_saved=""
@@ -1182,6 +1172,223 @@ ask_ai_usage() {
   toggle_ai "$reply"
 }
 
+lines_has() {
+  has_old_ifs=$IFS
+  IFS=$nl
+  for lines_one in $2; do
+    if [ "$lines_one" = "$1" ]; then IFS=$has_old_ifs; return 0; fi
+  done
+  IFS=$has_old_ifs
+  return 1
+}
+
+lines_remove() {
+  rem_old_ifs=$IFS
+  lines_kept=""
+  IFS=$nl
+  for lines_one in $2; do
+    if [ "$lines_one" != "$1" ]; then
+      lines_kept="${lines_kept:+$lines_kept$nl}$lines_one"
+    fi
+  done
+  IFS=$rem_old_ifs
+  printf '%s' "$lines_kept"
+}
+
+lines_words() {
+  printf '%s' "$1" | tr '\n' ' ' | sed 's/^ *//;s/ *$//'
+}
+
+words_lines() {
+  words_out=""
+  for words_one in $1; do
+    words_out="${words_out:+$words_out$nl}$words_one"
+  done
+  printf '%s' "$words_out"
+}
+
+pick_has() { lines_has "$1" "$pick_ticked"; }
+
+pick_add() { pick_ticked="${pick_ticked:+$pick_ticked$nl}$1"; }
+
+pick_add_once() {
+  if ! pick_has "$1"; then pick_add "$1"; fi
+}
+
+pick_offer() {
+  offer_old_ifs=$IFS
+  IFS=$nl
+  for pick_one in $1; do
+    if ! lines_has "$pick_one" "$pick_offered"; then
+      pick_offered="${pick_offered:+$pick_offered$nl}$pick_one"
+    fi
+  done
+  IFS=$offer_old_ifs
+}
+
+pick_nth() {
+  case "$1" in "" | *[!0-9]*) return 1 ;; esac
+  nth_old_ifs=$IFS
+  IFS=$nl
+  pick_at=0
+  for pick_one in $pick_items; do
+    pick_at=$((pick_at + 1))
+    if [ "$pick_at" -eq "$1" ]; then IFS=$nth_old_ifs; printf '%s' "$pick_one"; return 0; fi
+  done
+  IFS=$nth_old_ifs
+  return 1
+}
+
+pick_show() {
+  picks_n=0
+  show_old_ifs=$IFS
+  IFS=$nl
+  for picks_item in $pick_items; do
+    picks_n=$((picks_n + 1))
+    picks_mark=" "
+    if pick_has "$picks_item"; then picks_mark=x; fi
+    question "$pick_id" show "$picks_n" "$picks_mark" "$picks_item"
+  done
+  IFS=$show_old_ifs
+}
+
+simple_flip() {
+  if pick_has "$1"; then
+    pick_ticked="$(lines_remove "$1" "$pick_ticked")"
+  else
+    pick_add "$1"
+  fi
+}
+
+pick_toggle() {
+  for pick_token in $(printf '%s' "$1" | tr ',' ' '); do
+    case "$pick_token" in
+      "") continue ;;
+      none) question "$pick_id" clear ;;
+      *[!0-9]*)
+        question "$pick_id" add "$pick_token"
+        ;;
+      *)
+        if pick_item="$(pick_nth "$pick_token")"; then
+          question "$pick_id" flip "$pick_item"
+        else
+          question "$pick_id" numbered_missing "$pick_token"
+        fi
+        ;;
+    esac
+  done
+}
+
+question() {
+  "question_$1" "${2-}" "${3-}" "${4-}" "${5-}"
+}
+
+answered() { in_words "$1" "$answered_questions"; }
+
+mark_answered() {
+  if ! answered "$1"; then answered_questions="$answered_questions $1"; fi
+}
+
+ask_list_menu() {
+  question "$pick_id" menu_intro
+  set -- many "$(question "$pick_id" menu)"
+  menu_n=0
+  menu_numbers=""
+  menu_ticked=""
+  menu_old_ifs=$IFS
+  IFS=$nl
+  for menu_item in $pick_items; do
+    menu_n=$((menu_n + 1))
+    menu_numbers="$menu_numbers $menu_n"
+    menu_tick=""
+    if pick_has "$menu_item"; then
+      menu_tick="+"
+      menu_ticked="$menu_ticked $menu_n"
+    fi
+    set -- "$@" "$menu_tick$menu_n=$(question "$pick_id" label "$menu_item")"
+  done
+  IFS=$menu_old_ifs
+  pick "$@"
+  pick_toggle "$(menu_changes "$menu_numbers" "$menu_ticked" "$picked")"
+  menu_other="$(question "$pick_id" other)"
+  if [ -n "$menu_other" ]; then
+    printf '%s ' "$menu_other"
+    pick_reply=""
+    IFS= read -r pick_reply <&3 || pick_reply=""
+    pick_toggle "$pick_reply"
+  fi
+}
+
+ask_list() {
+  section "$(question "$pick_id" title)"
+  if menu_ok && [ -n "$pick_items" ]; then
+    ask_list_menu
+    return
+  fi
+  question "$pick_id" intro
+  pick_show
+  question "$pick_id" lead
+  pick_reply=""
+  IFS= read -r pick_reply <&3 || die "no answer to: $(question "$pick_id" hint)"
+  if [ -t 3 ]; then :; else printf '\n'; fi
+  pick_toggle "$pick_reply"
+}
+
+ask_question() {
+  pick_id="$1"
+  pick_items=""
+  pick_offered=""
+  pick_ticked=""
+  question "$pick_id" prepare
+  pick_flag=""
+  eval "pick_flag=\${$(printf '%s' "$pick_id" | tr 'a-z' 'A-Z'):-}"
+  if [ -n "$pick_flag" ]; then
+    if question "$pick_id" flag_allowed; then
+      question "$pick_id" flag_begin
+      if [ "$pick_flag" != none ]; then
+        for pick_token in $(printf '%s' "$pick_flag" | tr ',' ' '); do
+          question "$pick_id" flag_token "$pick_token"
+        done
+      fi
+      question "$pick_id" commit
+      question "$pick_id" flag_after
+      mark_answered "$pick_id"
+    fi
+    return 0
+  fi
+  if question "$pick_id" present; then
+    mark_answered "$pick_id"
+    if [ "$headless" = 0 ]; then
+      if [ "$(question "$pick_id" kind)" = list ]; then
+        ask_list
+      else
+        question "$pick_id" ask
+      fi
+    fi
+    question "$pick_id" commit
+    if [ "$headless" = 0 ]; then
+      question "$pick_id" after
+    fi
+  else
+    question "$pick_id" commit
+  fi
+}
+
+ask_menu_question() {
+  pick_id="$1"
+  pick_items=""
+  pick_offered=""
+  pick_ticked=""
+  question "$pick_id" restore
+  if [ "$(question "$pick_id" kind)" = list ]; then
+    ask_list
+  else
+    question "$pick_id" ask
+  fi
+  question "$pick_id" commit
+  question "$pick_id" after
+}
+
 service_name() {
   case "$1" in
     x) printf 'X API' ;;
@@ -1248,33 +1455,18 @@ try {
 }
 
 read_services_ticked() {
-  paid_ticked=""
+  pick_ticked=""
   for slug in $services_readable; do
     var="$(service_key "$slug")"
-    if [ -n "$var" ] && env_has "$var"; then paid_ticked="$paid_ticked $slug"; fi
+    if [ -n "$var" ] && env_has "$var"; then pick_add_once "$slug"; fi
   done
   read_youtube_channel
-  if [ -n "$youtube_channel" ]; then paid_ticked="$paid_ticked youtube"; fi
+  if [ -n "$youtube_channel" ]; then pick_add_once youtube; fi
 }
 
-service_by_number() {
-  case "$1" in
-    "" | *[!0-9]*) return 1 ;;
-  esac
-  n=0
-  for slug in $services_readable; do
-    n=$((n + 1))
-    if [ "$n" -eq "$1" ]; then
-      printf '%s' "$slug"
-      return 0
-    fi
-  done
-  return 1
-}
-
-toggle_service_slug() {
-  if in_words "$1" "$paid_ticked"; then
-    paid_ticked="$(without_word "$1" "$paid_ticked")"
+service_flip() {
+  if pick_has "$1"; then
+    pick_ticked="$(lines_remove "$1" "$pick_ticked")"
     var="$(service_key "$1")"
     if [ -n "$var" ] && env_has "$var"; then
       say "the $var line stays in $ENV_PATH: take it out to stop Collector reading $(service_name "$1")"
@@ -1283,40 +1475,8 @@ toggle_service_slug() {
       say "config.json's youtube stays as it is: take it out to stop Collector charting the channel"
     fi
   else
-    paid_ticked="$paid_ticked $1"
+    pick_add "$1"
   fi
-}
-
-toggle_services() {
-  for token in $(printf '%s' "$1" | tr ',' ' '); do
-    case "$token" in
-      "") continue ;;
-      *[!0-9]*)
-        if in_words "$token" "$services_readable"; then
-          toggle_service_slug "$token"
-        else
-          say "$token is not a service Collector can read"
-        fi
-        ;;
-      *)
-        if slug="$(service_by_number "$token")"; then
-          toggle_service_slug "$slug"
-        else
-          say "no service is numbered $token"
-        fi
-        ;;
-    esac
-  done
-}
-
-show_services() {
-  n=0
-  for slug in $services_readable; do
-    n=$((n + 1))
-    mark=" "
-    if in_words "$slug" "$paid_ticked"; then mark=x; fi
-    say "  $n. [$mark] $(service_name "$slug"): $(service_says "$slug")."
-  done
 }
 
 ask_service_key() {
@@ -1384,28 +1544,44 @@ ask_service_keys() {
   report_service_gaps
 }
 
-ask_services() {
-  section "Paid services"
-  if menu_ok; then
-    set -- many "Show other services you pay for? Collector reads each one from a key in .env:"
-    for slug in $services_readable; do
-      tick=""
-      if in_words "$slug" "$paid_ticked"; then tick="+"; fi
-      set -- "$@" "$tick$slug=$(service_name "$slug"): $(service_says "$slug")."
-    done
-    pick "$@"
-    toggle_services "$(menu_changes "$services_readable" "$paid_ticked" "$picked")"
-    ask_service_keys
-    return
-  fi
-  say "Show other services you pay for? Collector reads each one from a key in .env, and warns you as it does today:"
-  show_services
-  printf '%s ' "Type the numbers to change, or press Enter for the ticked ones:"
-  reply=""
-  IFS= read -r reply <&3 || die "no answer to: Show other services you pay for?"
-  if [ -t 3 ]; then :; else printf '\n'; fi
-  toggle_services "$reply"
-  ask_service_keys
+question_services() {
+  case "$1" in
+    kind) printf 'list' ;;
+    title) printf '%s' "Paid services" ;;
+    menu) printf '%s' "Show other services you pay for? Collector reads each one from a key in .env:" ;;
+    label) printf '%s' "$(service_name "$2"): $(service_says "$2")." ;;
+    prepare)
+      pick_items="$(words_lines "$services_readable")"
+      read_services_ticked
+      ;;
+    restore)
+      pick_items="$(words_lines "$services_readable")"
+      pick_offered=""
+      pick_ticked="$(words_lines "$paid_ticked")"
+      ;;
+    intro) say "Show other services you pay for? Collector reads each one from a key in .env, and warns you as it does today:" ;;
+    lead) printf '%s' "Type the numbers to change, or press Enter for the ticked ones: " ;;
+    hint) printf '%s' "Show other services you pay for?" ;;
+    show) say "  $2. [$3] $(service_name "$4"): $(service_says "$4")." ;;
+    add)
+      if in_words "$2" "$services_readable"; then
+        service_flip "$2"
+      else
+        say "$2 is not a service Collector can read"
+      fi
+      ;;
+    clear) say "none is not a service Collector can read" ;;
+    flip) service_flip "$2" ;;
+    numbered_missing) say "no service is numbered $2" ;;
+    present) [ "$headless" = 0 ] ;;
+    flag_allowed) return 0 ;;
+    flag_begin) pick_ticked="" ;;
+    flag_token) pick_add_once "$2" ;;
+    flag_after) report_service_gaps ;;
+    after) ask_service_keys ;;
+    commit) paid_ticked="$(lines_words "$pick_ticked")" ;;
+    *) return 0 ;;
+  esac
 }
 
 site_url() {
@@ -1445,88 +1621,14 @@ site_add() {
     *.*) ;;
     *) return 1 ;;
   esac
-  if site_has "$site_addr"; then return 0; fi
-  sites_ticked="$sites_ticked $site_host|$site_addr"
+  pick_add_once "$site_addr"
   return 0
 }
 
-site_has() {
-  for ticked in $sites_ticked; do
-    if [ "${ticked#*|}" = "$1" ]; then return 0; fi
-  done
-  return 1
-}
-
-site_drop() {
-  kept_sites=""
-  for ticked in $sites_ticked; do
-    if [ "${ticked#*|}" != "$1" ]; then kept_sites="$kept_sites $ticked"; fi
-  done
-  sites_ticked="$kept_sites"
-}
-
-site_by_number() {
-  case "$1" in
-    "" | *[!0-9]*) return 1 ;;
-  esac
-  n=0
-  for url in $site_urls; do
-    n=$((n + 1))
-    if [ "$n" -eq "$1" ]; then
-      printf '%s' "$url"
-      return 0
-    fi
-  done
-  return 1
-}
-
-site_offer() {
-  for url in $1; do
-    case " $site_urls " in
-      *" $url "*) continue ;;
-    esac
-    site_urls="${site_urls:+$site_urls }$url"
-  done
-}
-
-toggle_sites() {
-  for token in $(printf '%s' "$1" | tr ',' ' '); do
-    case "$token" in
-      "") continue ;;
-      none) sites_ticked="" ;;
-      *[!0-9]*)
-        site_add "$token" || say "$token is not a site: give a domain name or an http:// address"
-        ;;
-      *)
-        if url="$(site_by_number "$token")"; then
-          if site_has "$url"; then
-            site_drop "$url"
-          else
-            host="$(site_name "$url")"
-            sites_ticked="$sites_ticked $host|$url"
-          fi
-        else
-          say "no site is numbered $token"
-        fi
-        ;;
-    esac
-  done
-}
-
-show_sites() {
-  n=0
-  for url in $site_urls; do
-    n=$((n + 1))
-    mark=" "
-    if site_has "$url"; then mark=x; fi
-    say "  $n. [$mark] $url"
-  done
-}
-
-read_sites() {
-  site_urls=""
-  sites_ticked=""
+sites_discover() {
+  pick_offered=""
   site_found=""
+  site_existing=""
   if in_words vercel "$paid_ticked" || in_words cloudflare "$paid_ticked"; then
     sources=""
     if in_words vercel "$paid_ticked"; then sources="$sources --vercel"; fi
@@ -1546,46 +1648,64 @@ const list = Array.isArray(cfg.services) ? cfg.services : [];
 const urls = list.map((s) => (s && typeof s.url === "string" ? s.url.trim() : "")).filter(Boolean);
 process.stdout.write(urls.join("\n"));
 ' "$CONFIG_PATH" 2>/dev/null)" || site_existing=""
-  site_offer "$site_found"
-  site_offer "$site_existing"
-  for url in $site_urls; do
-    host="$(site_name "$url")"
-    sites_ticked="$sites_ticked $host|$url"
-  done
+  pick_offer "$site_found"
+  pick_offer "$site_existing"
 }
 
-ask_sites() {
-  section "Sites"
-  if menu_ok && [ -n "$site_urls" ]; then
-    set -- many "Which sites should Collector watch? It opens each one once a minute and warns you when one goes down:"
-    n=0
-    numbers=""
-    ticked_numbers=""
-    for url in $site_urls; do
-      n=$((n + 1))
-      numbers="$numbers $n"
-      tick=""
-      if site_has "$url"; then
-        tick="+"
-        ticked_numbers="$ticked_numbers $n"
-      fi
-      set -- "$@" "$tick$n=$url"
-    done
-    pick "$@"
-    toggle_sites "$(menu_changes "$numbers" "$ticked_numbers" "$picked")"
-    printf '%s' "Other sites to watch, separated by commas, or press Enter for none: "
-    reply=""
-    IFS= read -r reply <&3 || reply=""
-    toggle_sites "$reply"
-    return
-  fi
-  say "Collector opens each site once a minute and warns you when one goes down:"
-  show_sites
-  printf '%s' "Enter keeps these, or type the numbers to change and the sites to add: "
-  reply=""
-  IFS= read -r reply <&3 || die "no answer to: Which sites should Collector watch?"
-  if [ -t 3 ]; then :; else printf '\n'; fi
-  toggle_sites "$reply"
+question_sites() {
+  case "$1" in
+    kind) printf 'list' ;;
+    title) printf '%s' "Sites" ;;
+    menu) printf '%s' "Which sites should Collector watch? It opens each one once a minute and warns you when one goes down:" ;;
+    label) printf '%s' "$2" ;;
+    other) printf '%s' "Other sites to watch, separated by commas, or press Enter for none:" ;;
+    prepare)
+      sites_discover
+      pick_items="$pick_offered"
+      pick_ticked="$pick_offered"
+      ;;
+    restore)
+      pick_items="$(words_lines "$site_urls")"
+      pick_offered="$pick_items"
+      pick_ticked=""
+      sites_old_ifs=$IFS
+      IFS=$ifs_default
+      for sites_one in $sites_ticked; do
+        pick_ticked="${pick_ticked:+$pick_ticked$nl}${sites_one#*|}"
+      done
+      IFS=$sites_old_ifs
+      ;;
+    intro) say "Collector opens each site once a minute and warns you when one goes down:" ;;
+    lead) printf '%s' "Enter keeps these, or type the numbers to change and the sites to add: " ;;
+    hint) printf '%s' "Which sites should Collector watch?" ;;
+    show) say "  $2. [$3] $4" ;;
+    add) site_add "$2" || say "$2 is not a site: give a domain name or an http:// address" ;;
+    clear) pick_ticked="" ;;
+    flip) simple_flip "$2" ;;
+    numbered_missing) say "no site is numbered $2" ;;
+    present) [ -n "$pick_items" ] ;;
+    flag_allowed) return 0 ;;
+    flag_begin) pick_ticked="" ;;
+    flag_token)
+      site_add "$2" || {
+        usage >&2
+        die "--sites needs site addresses separated by commas, or none, and '$2' is not one: give a domain name or an http:// address"
+      }
+      ;;
+    flag_after) return 0 ;;
+    after) return 0 ;;
+    commit)
+      sites_ticked=""
+      sites_old_ifs=$IFS
+      IFS=$nl
+      for sites_one in $pick_ticked; do
+        sites_ticked="$sites_ticked $(site_name "$sites_one")|$sites_one"
+      done
+      IFS=$sites_old_ifs
+      site_urls="$(lines_words "$pick_offered")"
+      ;;
+    *) return 0 ;;
+  esac
 }
 
 repo_ok() {
@@ -1600,45 +1720,6 @@ repo_ok() {
   return 0
 }
 
-project_has() {
-  for ticked in $projects_ticked; do
-    if [ "$ticked" = "$1" ]; then return 0; fi
-  done
-  return 1
-}
-
-project_drop() {
-  kept_projects=""
-  for ticked in $projects_ticked; do
-    if [ "$ticked" != "$1" ]; then kept_projects="$kept_projects $ticked"; fi
-  done
-  projects_ticked="$kept_projects"
-}
-
-project_by_number() {
-  case "$1" in
-    "" | *[!0-9]*) return 1 ;;
-  esac
-  n=0
-  for repo in $project_repos; do
-    n=$((n + 1))
-    if [ "$n" -eq "$1" ]; then
-      printf '%s' "$repo"
-      return 0
-    fi
-  done
-  return 1
-}
-
-project_offer() {
-  for repo in $1; do
-    case " $project_repos " in
-      *" $repo "*) continue ;;
-    esac
-    project_repos="${project_repos:+$project_repos }$repo"
-  done
-}
-
 project_site() {
   for pair in $project_matches; do
     if [ "${pair%%|*}" = "$1" ]; then
@@ -1649,55 +1730,8 @@ project_site() {
   return 1
 }
 
-toggle_projects() {
-  for token in $(printf '%s' "$1" | tr ',' ' '); do
-    case "$token" in
-      "") continue ;;
-      none) projects_ticked="" ;;
-      */*)
-        if repo_ok "$token"; then
-          if project_has "$token"; then
-            project_drop "$token"
-          else
-            projects_ticked="$projects_ticked $token"
-          fi
-        else
-          say "$token is not a repo: give owner/name"
-        fi
-        ;;
-      *)
-        if repo="$(project_by_number "$token")"; then
-          if project_has "$repo"; then
-            project_drop "$repo"
-          else
-            projects_ticked="$projects_ticked $repo"
-          fi
-        else
-          say "no repo is numbered $token"
-        fi
-        ;;
-    esac
-  done
-}
-
-show_projects() {
-  n=0
-  for repo in $project_repos; do
-    n=$((n + 1))
-    mark=" "
-    if project_has "$repo"; then mark=x; fi
-    site="$(project_site "$repo" || true)"
-    if [ -n "$site" ]; then
-      say "  $n. [$mark] $repo ($site)"
-    else
-      say "  $n. [$mark] $repo"
-    fi
-  done
-}
-
-read_projects() {
-  project_repos=""
-  projects_ticked=""
+projects_discover() {
+  pick_offered=""
   project_matches=""
   project_found=""
   project_existing=""
@@ -1706,12 +1740,11 @@ read_projects() {
     if [ -z "$project_found" ]; then
       say "Collector found no private repo in the GitHub account gh is signed in to."
     fi
-    project_offer "$project_found"
-    if [ -n "$project_repos" ] && [ -n "$sites_ticked" ]; then
-      project_matches="$(bun "$src/scripts/projects.ts" --repos "$project_repos" --sites "$sites_ticked" 2>/dev/null || true)"
+    pick_offer "$project_found"
+    if [ -n "$pick_offered" ] && [ -n "$sites_ticked" ]; then
+      project_matches="$(bun "$src/scripts/projects.ts" --repos "$(lines_words "$pick_offered")" --sites "$sites_ticked" 2>/dev/null || true)"
     fi
-  fi
-  project_existing="$(bun -e '
+    project_existing="$(bun -e '
 const fs = require("node:fs");
 let cfg = {};
 try {
@@ -1721,45 +1754,85 @@ const p = cfg.projects;
 const repos = Array.isArray(p) ? p : p && typeof p === "object" ? Object.keys(p) : [];
 process.stdout.write(repos.filter((r) => typeof r === "string").join("\n"));
 ' "$CONFIG_PATH" 2>/dev/null)" || project_existing=""
-  project_offer "$project_existing"
-  for repo in $project_repos; do
-    projects_ticked="$projects_ticked $repo"
-  done
+    pick_offer "$project_existing"
+  fi
 }
 
-ask_projects() {
-  section "Projects"
-  if [ -n "$project_matches" ]; then
-    say "Collector lists your private GitHub repos, newest first, and the site each one serves:"
-  else
-    say "Collector lists your private GitHub repos, newest first:"
-  fi
-  if menu_ok && [ -n "$project_repos" ]; then
-    set -- many "Which repos are products?"
-    ticked_repos=""
-    for repo in $project_repos; do
-      tick=""
-      if project_has "$repo"; then
-        tick="+"
-        ticked_repos="$ticked_repos $repo"
+question_projects() {
+  case "$1" in
+    kind) printf 'list' ;;
+    title) printf '%s' "Projects" ;;
+    menu) printf '%s' "Which repos are products?" ;;
+    label) 
+      menu_site="$(project_site "$2" || true)"
+      printf '%s' "$2${menu_site:+ ($menu_site)}"
+       ;;
+    menu_intro) question_projects intro ;;
+    other) printf '%s' "Other repos to track (owner/name), separated by commas, or press Enter for none:" ;;
+    prepare)
+      projects_discover
+      pick_items="$pick_offered"
+      pick_ticked="$pick_offered"
+      ;;
+    restore)
+      pick_items="$(words_lines "$project_repos")"
+      pick_offered="$pick_items"
+      pick_ticked="$(words_lines "$projects_ticked")"
+      ;;
+    intro)
+      if [ -n "$project_matches" ]; then
+        say "Collector lists your private GitHub repos, newest first, and the site each one serves:"
+      else
+        say "Collector lists your private GitHub repos, newest first:"
       fi
-      site="$(project_site "$repo" || true)"
-      set -- "$@" "$tick$repo=$repo${site:+ ($site)}"
-    done
-    pick "$@"
-    toggle_projects "$(menu_changes "$project_repos" "$ticked_repos" "$picked")"
-    printf '%s' "Other repos to track (owner/name), separated by commas, or press Enter for none: "
-    reply=""
-    IFS= read -r reply <&3 || reply=""
-    toggle_projects "$reply"
-    return
-  fi
-  show_projects
-  printf '%s' "Enter keeps these, or type the numbers to change and the repos to add (owner/name): "
-  reply=""
-  IFS= read -r reply <&3 || die "no answer to: Which repos are products?"
-  if [ -t 3 ]; then :; else printf '\n'; fi
-  toggle_projects "$reply"
+      ;;
+    lead) printf '%s' "Enter keeps these, or type the numbers to change and the repos to add (owner/name): " ;;
+    hint) printf '%s' "Which repos are products?" ;;
+    show)
+      sites_one="$(project_site "$4" || true)"
+      if [ -n "$sites_one" ]; then
+        say "  $2. [$3] $4 ($sites_one)"
+      else
+        say "  $2. [$3] $4"
+      fi
+      ;;
+    add)
+      case "$2" in
+        */*)
+          if repo_ok "$2"; then
+            simple_flip "$2"
+          else
+            say "$2 is not a repo: give owner/name"
+          fi
+          ;;
+        *) say "no repo is numbered $2" ;;
+      esac
+      ;;
+    clear) pick_ticked="" ;;
+    flip) simple_flip "$2" ;;
+    numbered_missing) say "no repo is numbered $2" ;;
+    present) [ -n "$pick_items" ] ;;
+    flag_allowed)
+      if [ "$github" = yes ]; then return 0; fi
+      say "Collector is not reading GitHub: it asks which repos are products only when the GitHub answer is yes."
+      return 1
+      ;;
+    flag_begin) pick_ticked="" ;;
+    flag_token)
+      if ! repo_ok "$2"; then
+        usage >&2
+        die "--projects needs repos as owner/name, separated by commas, or none, and '$2' is not one"
+      fi
+      pick_add_once "$2"
+      ;;
+    flag_after) return 0 ;;
+    after) return 0 ;;
+    commit)
+      projects_ticked="$(lines_words "$pick_ticked")"
+      project_repos="$(lines_words "$pick_offered")"
+      ;;
+    *) return 0 ;;
+  esac
 }
 
 field_of() {
@@ -1774,121 +1847,38 @@ field_of() {
 
 vendor_field() { field_of "$1" "$2"; }
 
-vendor_has() {
-  IFS=$vendor_nl
-  for ticked in $vendors_ticked; do
-    if [ "$(vendor_field "$ticked" 3)" = "$1" ]; then
-      IFS=$vendor_ifs
-      return 0
+vendor_offer() {
+  voffer_old_ifs=$IFS
+  IFS=$nl
+  for vendor_cand in $1; do
+    vendor_url="$(vendor_field "$vendor_cand" 3)"
+    vendor_dup=0
+    for vendor_got in $pick_offered; do
+      if [ "$(vendor_field "$vendor_got" 3)" = "$vendor_url" ]; then vendor_dup=1; break; fi
+    done
+    if [ "$vendor_dup" = 0 ]; then
+      pick_offered="${pick_offered:+$pick_offered$nl}$vendor_cand"
     fi
   done
-  IFS=$vendor_ifs
-  return 1
-}
-
-vendor_listed() {
-  IFS=$vendor_nl
-  for page in $vendor_pages; do
-    if [ "$(vendor_field "$page" 3)" = "$1" ]; then
-      IFS=$vendor_ifs
-      return 0
-    fi
-  done
-  IFS=$vendor_ifs
-  return 1
-}
-
-vendor_drop() {
-  vendor_kept=""
-  IFS=$vendor_nl
-  for ticked in $vendors_ticked; do
-    if [ "$(vendor_field "$ticked" 3)" != "$1" ]; then vendor_kept="${vendor_kept:+$vendor_kept$vendor_nl}$ticked"; fi
-  done
-  IFS=$vendor_ifs
-  vendors_ticked="$vendor_kept"
-}
-
-vendor_by_number() {
-  case "$1" in
-    "" | *[!0-9]*) return 1 ;;
-  esac
-  vendor_count=0
-  IFS=$vendor_nl
-  for page in $vendor_pages; do
-    vendor_count=$((vendor_count + 1))
-    if [ "$vendor_count" -eq "$1" ]; then
-      IFS=$vendor_ifs
-      printf '%s' "$page"
-      return 0
-    fi
-  done
-  IFS=$vendor_ifs
-  return 1
+  IFS=$voffer_old_ifs
 }
 
 vendor_named() {
-  IFS=$vendor_nl
-  for page in $vendor_pages; do
-    if [ "$(vendor_field "$page" 1)" = "$1" ]; then
-      IFS=$vendor_ifs
-      printf '%s' "$page"
+  vnamed_old_ifs=$IFS
+  IFS=$nl
+  for vendor_scan in $pick_items; do
+    if [ "$(vendor_field "$vendor_scan" 1)" = "$1" ]; then
+      IFS=$vnamed_old_ifs
+      printf '%s' "$vendor_scan"
       return 0
     fi
   done
-  IFS=$vendor_ifs
+  IFS=$vnamed_old_ifs
   return 1
 }
 
-vendor_offer() {
-  IFS=$vendor_nl
-  for offered in $1; do
-    if vendor_listed "$(vendor_field "$offered" 3)"; then continue; fi
-    vendor_pages="${vendor_pages:+$vendor_pages$vendor_nl}$offered"
-  done
-  IFS=$vendor_ifs
-}
-
-vendor_tick() {
-  vendors_ticked="${vendors_ticked:+$vendors_ticked$vendor_nl}$1"
-}
-
-toggle_vendors() {
-  for token in $(printf '%s' "$1" | tr ',' ' '); do
-    case "$token" in
-      "") continue ;;
-      none) vendors_ticked="" ;;
-      *[!0-9]*) say "$token names no status page: type a number from the list, or none" ;;
-      *)
-        if page="$(vendor_by_number "$token")"; then
-          vendor_url="$(vendor_field "$page" 3)"
-          if vendor_has "$vendor_url"; then
-            vendor_drop "$vendor_url"
-          else
-            vendor_tick "$page"
-          fi
-        else
-          say "no status page is numbered $token"
-        fi
-        ;;
-    esac
-  done
-}
-
-show_vendors() {
-  vendor_count=0
-  IFS=$vendor_nl
-  for shown in $vendor_pages; do
-    vendor_count=$((vendor_count + 1))
-    mark=" "
-    if vendor_has "$(vendor_field "$shown" 3)"; then mark=x; fi
-    say "  $vendor_count. [$mark] $(vendor_field "$shown" 2) ($(vendor_field "$shown" 3))"
-  done
-  IFS=$vendor_ifs
-}
-
-read_vendor_pages() {
-  vendor_pages=""
-  vendors_ticked=""
+vendors_discover() {
+  pick_offered=""
   vendor_found=""
   vendor_existing=""
   if [ "$github" = yes ] || [ -n "$ai_ticked" ] || [ -n "$paid_ticked" ]; then
@@ -1906,39 +1896,50 @@ process.stdout.write(pages.filter((v) => v && typeof v.url === "string" && v.url
 ' "$CONFIG_PATH" 2>/dev/null)" || vendor_existing=""
   vendor_offer "$vendor_found"
   vendor_offer "$vendor_existing"
-  vendors_ticked="$vendor_pages"
 }
 
-ask_vendors() {
-  section "Status pages"
-  if menu_ok; then
-    set -- many "Which status pages should Collector watch? It warns you when one shows an incident:"
-    n=0
-    numbers=""
-    ticked_numbers=""
-    IFS=$vendor_nl
-    for shown in $vendor_pages; do
-      n=$((n + 1))
-      numbers="$numbers $n"
-      tick=""
-      if vendor_has "$(vendor_field "$shown" 3)"; then
-        tick="+"
-        ticked_numbers="$ticked_numbers $n"
+question_vendors() {
+  case "$1" in
+    kind) printf 'list' ;;
+    title) printf '%s' "Status pages" ;;
+    menu) printf '%s' "Which status pages should Collector watch? It warns you when one shows an incident:" ;;
+    label) printf '%s' "$(vendor_field "$2" 2) ($(vendor_field "$2" 3))" ;;
+    prepare)
+      vendors_discover
+      pick_items="$pick_offered"
+      pick_ticked="$pick_offered"
+      ;;
+    restore)
+      pick_items="$vendor_pages"
+      pick_offered="$vendor_pages"
+      pick_ticked="$vendors_ticked"
+      ;;
+    intro) say "Collector reads each service's public status page and warns you when it shows an incident:" ;;
+    lead) printf '%s' "Enter keeps these, or type the numbers to change: " ;;
+    hint) printf '%s' "Which status pages should Collector watch?" ;;
+    show) say "  $2. [$3] $(vendor_field "$4" 2) ($(vendor_field "$4" 3))" ;;
+    add) say "$2 names no status page: type a number from the list, or none" ;;
+    clear) pick_ticked="" ;;
+    flip) simple_flip "$2" ;;
+    numbered_missing) say "no status page is numbered $2" ;;
+    present) [ -n "$pick_items" ] ;;
+    flag_allowed) return 0 ;;
+    flag_begin) pick_ticked="" ;;
+    flag_token)
+      if ! vendor_page="$(vendor_named "$2")"; then
+        usage >&2
+        die "--vendors names a status page Collector does not offer: $2"
       fi
-      set -- "$@" "$tick$n=$(vendor_field "$shown" 2) ($(vendor_field "$shown" 3))"
-    done
-    IFS=$vendor_ifs
-    pick "$@"
-    toggle_vendors "$(menu_changes "$numbers" "$ticked_numbers" "$picked")"
-    return
-  fi
-  say "Collector reads each service's public status page and warns you when it shows an incident:"
-  show_vendors
-  printf '%s' "Enter keeps these, or type the numbers to change: "
-  reply=""
-  IFS= read -r reply <&3 || die "no answer to: Which status pages should Collector watch?"
-  if [ -t 3 ]; then :; else printf '\n'; fi
-  toggle_vendors "$reply"
+      pick_add_once "$vendor_page"
+      ;;
+    flag_after) return 0 ;;
+    after) return 0 ;;
+    commit)
+      vendor_pages="$pick_offered"
+      vendors_ticked="$pick_ticked"
+      ;;
+    *) return 0 ;;
+  esac
 }
 
 payment_name() {
@@ -2025,7 +2026,7 @@ payment_tick() {
 
 read_payment_products() {
   payment_products=""
-  if [ "$projects_answered" = 1 ]; then
+  if answered projects; then
     payment_products="$projects_ticked"
     return 0
   fi
@@ -2151,6 +2152,46 @@ ask_payments() {
   for payment_product in $payment_products; do
     ask_payment_provider "$payment_product"
   done
+}
+
+question_payments() {
+  case "$1" in
+    kind) printf 'ask' ;;
+    prepare)
+      read_payment_products
+      pick_items="$(words_lines "$payment_products")"
+      read_payments
+      ;;
+    restore) return 0 ;;
+    present) [ -n "$payment_products" ] && [ "$headless" = 0 ] ;;
+    flag_allowed) return 0 ;;
+    flag_begin) payments_ticked="" ;;
+    flag_token)
+      payment_product="${2%%:*}"
+      payment_pick="${2#*:}"
+      if [ "$payment_pick" = "$2" ]; then
+        usage >&2
+        die "--payments needs owner/name:stripe or owner/name:polar, separated by commas, or none, and '$2' names no provider"
+      fi
+      case "$payment_pick" in
+        stripe | polar) ;;
+        *)
+          usage >&2
+          die "--payments follows a product with stripe or polar, and '$2' names neither"
+          ;;
+      esac
+      if ! in_words "$payment_product" "$payment_products"; then
+        usage >&2
+        die "--payments names a product Collector does not track: $payment_product"
+      fi
+      payment_tick "$payment_product" "$payment_pick"
+      ;;
+    flag_after) report_payment_gaps ;;
+    ask) ask_payments ;;
+    commit) return 0 ;;
+    after) return 0 ;;
+    *) return 0 ;;
+  esac
 }
 
 github_answers() { gh --version >/dev/null 2>&1; }
@@ -2304,7 +2345,7 @@ show_summary() {
   else
     say "  $services_item. [ ] Show other services you pay for: no"
   fi
-  if [ "$sites_answered" = 1 ]; then
+  if answered sites; then
     sites_count=0
     sites_names=""
     for ticked in $sites_ticked; do
@@ -2319,7 +2360,7 @@ show_summary() {
       say "  $sites_item. [x] Monitor your sites: $sites_count sites"
     fi
   fi
-  if [ "$projects_answered" = 1 ]; then
+  if answered projects; then
     projects_count=0
     for ticked in $projects_ticked; do
       projects_count=$((projects_count + 1))
@@ -2330,16 +2371,16 @@ show_summary() {
       say "  $projects_item. [x] Track your products: $projects_count repos"
     fi
   fi
-  if [ "$vendors_answered" = 1 ]; then
+  if answered vendors; then
     vendors_count=0
     vendors_names=""
-    IFS=$vendor_nl
+    IFS=$nl
     for ticked in $vendors_ticked; do
       vendors_count=$((vendors_count + 1))
-      vendors_names="${vendors_names:+$vendors_names$vendor_nl}$(vendor_field "$ticked" 2)"
+      vendors_names="${vendors_names:+$vendors_names$nl}$(vendor_field "$ticked" 2)"
     done
     vendors_said="$(list_words "$vendors_names")"
-    IFS=$vendor_ifs
+    IFS=$ifs_default
     if [ "$vendors_count" -eq 0 ]; then
       say "  $vendors_item. [ ] Watch your services' status pages: no"
     elif [ "$vendors_count" -le 3 ]; then
@@ -2348,7 +2389,7 @@ show_summary() {
       say "  $vendors_item. [x] Watch your services' status pages: $vendors_count pages"
     fi
   fi
-  if [ "$payments_answered" = 1 ]; then
+  if answered payments; then
     payments_count=0
     for payment_repo in $(payment_repos); do
       payments_count=$((payments_count + 1))
@@ -2377,161 +2418,85 @@ show_summary() {
   say "  $name_item. [x] Your name: $name"
 }
 
+json_text() {
+  awk 'BEGIN {
+    s = ARGV[1]
+    ARGV[1] = ""
+    gsub(/\\/, "\\\\", s)
+    gsub(/"/, "\\\"", s)
+    gsub(/\t/, "\\t", s)
+    gsub(/\r/, "\\r", s)
+    gsub(/\n/, "\\n", s)
+    printf "\"%s\"", s
+  }' "$1"
+}
+
+json_array_lines() {
+  json_out="["
+  json_sep=""
+  json_old_ifs=$IFS
+  IFS=$nl
+  for json_item in $1; do
+    json_out="$json_out$json_sep$(json_text "$json_item")"
+    json_sep=","
+  done
+  IFS=$json_old_ifs
+  printf '%s]' "$json_out"
+}
+
+json_array_words() {
+  json_lines=""
+  for json_word in $1; do
+    json_lines="${json_lines:+$json_lines$nl}$json_word"
+  done
+  json_array_lines "$json_lines"
+}
+
+json_flag() {
+  if "$@"; then printf 'true'; else printf 'false'; fi
+}
+
+json_number_flag() {
+  if [ "$1" = 1 ]; then printf 'true'; else printf 'false'; fi
+}
+
 save_answer() {
   mkdir -p "$(dirname "$CONFIG_PATH")"
-  bun -e 'const fs = require("node:fs");
-const file = process.argv[1];
-let text = null;
-try {
-  text = fs.readFileSync(file, "utf8");
-} catch (e) {
-  if (e.code !== "ENOENT") {
-    console.error(`collector install: cannot read ${file}: ${e.message}`);
-    process.exit(1);
-  }
-}
-let cfg = {};
-if (text !== null) {
-  try {
-    cfg = JSON.parse(text);
-  } catch (e) {
-    console.error(`collector install: ${file} is not valid JSON: ${e.message}`);
-    process.exit(1);
-  }
-  if (!cfg || typeof cfg !== "object" || Array.isArray(cfg)) {
-    console.error(`collector install: ${file} must hold a JSON object`);
-    process.exit(1);
-  }
-}
-cfg.container = process.argv[2];
-cfg.start_at_login = process.argv[3];
-cfg.github = process.argv[4];
-cfg.cards = process.argv[5];
-const hermes = process.argv[8];
-const crew = process.argv[9];
-const scheduled = process.argv[11];
-const machines = (process.argv[12] || "").split(/\s+/).filter(Boolean);
-const machinesTried = process.argv[13] === "1";
-const aiAnswered = process.argv[16] === "1";
-const aiTicked = (process.argv[17] || "").split(/\s+/).filter(Boolean);
-const aiReadable = (process.argv[18] || "").split(/\s+/).filter(Boolean);
-const hereName = () => {
-  const before = Array.isArray(cfg.machines) ? cfg.machines.filter((m) => m && typeof m === "object") : [];
-  const kept = before.find((m) => !m.ssh);
-  return kept && typeof kept.name === "string" && kept.name.trim() ? kept.name : "this machine";
-};
-if (machinesTried) {
-  const before = Array.isArray(cfg.machines) ? cfg.machines.filter((m) => m && typeof m === "object") : [];
-  const here = hereName();
-  const words = (i) => (process.argv[i] || "").split(/\s+/).filter(Boolean);
-  const asked = new Set([...words(14), ...words(15), ...machines]);
-  const remotes = before.filter((m) => m.ssh && (!asked.has(m.ssh) || machines.includes(m.ssh)));
-  const added = machines.filter((h) => !remotes.some((m) => m.ssh === h)).map((name) => ({ name, ssh: name }));
-  if (remotes.length || added.length || Array.isArray(cfg.machines)) cfg.machines = [{ name: here }, ...remotes, ...added];
-}
-if (aiAnswered) {
-  const kept = (Array.isArray(cfg.aiProviders) ? cfg.aiProviders : []).filter(
-    (slug) => typeof slug === "string" && !aiReadable.includes(slug),
-  );
-  const next = [...aiTicked, ...kept];
-  if (next.length) cfg.aiProviders = next;
-  else delete cfg.aiProviders;
-}
-if (process.argv[20] === "1") {
-  const picked = (process.argv[21] || "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((word) => {
-      const [name, url] = word.split("|");
-      return { name, url: url || name };
-    });
-  const offered = (process.argv[22] || "").split(/\s+/).filter(Boolean);
-  const before = Array.isArray(cfg.services) ? cfg.services.filter((s) => s && typeof s === "object") : [];
-  const byUrl = new Map(before.filter((s) => typeof s.url === "string").map((s) => [s.url, s]));
-  const kept = before.filter((s) =>
-    typeof s.url === "string" ? !offered.includes(s.url) && !picked.some((p) => p.url === s.url) : true,
-  );
-  const next = [...picked.map((p) => byUrl.get(p.url) ?? p), ...kept];
-  if (next.length) cfg.services = next;
-  else delete cfg.services;
-}
-if (process.argv[23] === "1") {
-  const picked = (process.argv[24] || "").split(/\s+/).filter(Boolean);
-  const offered = (process.argv[25] || "").split(/\s+/).filter(Boolean);
-  const before = cfg.projects && typeof cfg.projects === "object" ? cfg.projects : {};
-  const known = Array.isArray(cfg.projects) ? cfg.projects.filter((r) => typeof r === "string") : Object.keys(before);
-  const kept = known.filter((repo) => !offered.includes(repo) && !picked.includes(repo));
-  const entry = (repo) => (before[repo] && typeof before[repo] === "object" ? before[repo] : {});
-  const next = [...new Set([...picked, ...kept])];
-  if (next.length) cfg.projects = Object.fromEntries(next.map((repo) => [repo, entry(repo)]));
-  else delete cfg.projects;
-}
-if (process.argv[26] === "1") {
-  const lines = (i) => (process.argv[i] || "").split("\n").filter((line) => line.trim());
-  const field = (token, n) => (token.split("|")[n - 1] || "").trim();
-  const made = (token) => {
-    const page = { name: field(token, 2), url: field(token, 3), attention: true };
-    if (field(token, 4)) page.criticality = field(token, 4);
-    if (field(token, 5)) page.feed = field(token, 5);
-    if (field(token, 6)) page.probe = field(token, 6);
-    return page;
-  };
-  const picked = lines(27).map(made);
-  const offered = lines(28).map((token) => field(token, 3));
-  const before = Array.isArray(cfg.vendors) ? cfg.vendors.filter((v) => v && typeof v === "object") : [];
-  const byUrl = new Map(before.filter((v) => typeof v.url === "string").map((v) => [v.url, v]));
-  const kept = before.filter((v) =>
-    typeof v.url === "string" ? !offered.includes(v.url) && !picked.some((p) => p.url === v.url) : true,
-  );
-  const next = [...picked.map((p) => ({ ...(byUrl.get(p.url) ?? p), attention: true })), ...kept];
-  if (next.length) cfg.vendors = next;
-  else delete cfg.vendors;
-}
-if (process.argv[29] === "1") {
-  const words = (i) => (process.argv[i] || "").split(/\s+/).filter(Boolean);
-  const field = (token, n) => (token.split("|")[n - 1] || "").trim();
-  const offered = words(31);
-  const before = cfg.billing && typeof cfg.billing === "object" && !Array.isArray(cfg.billing) ? cfg.billing : {};
-  const next = Object.fromEntries(Object.entries(before).filter(([repo]) => !offered.includes(repo)));
-  const picked = {};
-  for (const token of words(30)) {
-    const repo = field(token, 1);
-    if (repo) picked[repo] = [...(picked[repo] ?? []), { provider: field(token, 2), key: field(token, 3) }];
-  }
-  Object.assign(next, picked);
-  if (Object.keys(next).length) cfg.billing = next;
-  else delete cfg.billing;
-}
-const youtubeChannel = (process.argv[19] || "").trim();
-if (youtubeChannel) {
-  const before = cfg.youtube && typeof cfg.youtube === "object" && !Array.isArray(cfg.youtube) ? cfg.youtube : {};
-  const machine =
-    typeof before.machine === "string" && before.machine.trim() ? before.machine.trim() : hereName();
-  cfg.youtube = { ...before, machine, channel: youtubeChannel };
-}
-if (hermes) cfg.hermes = hermes;
-else delete cfg.hermes;
-if (crew) cfg.crew = crew;
-else delete cfg.crew;
-if (scheduled) cfg.scheduled = scheduled;
-else delete cfg.scheduled;
-if (crew === "yes") cfg.foreman_dir = process.argv[10];
-const storeUrl = process.argv[6];
-const repos = (process.argv[7] || "").split("\n").filter(Boolean);
-if (storeUrl) {
-  cfg.store = { url: storeUrl, key: "CARD_STORE_KEY" };
-} else {
-  delete cfg.store;
-  if (cfg.cards === "github")
-    cfg.board = cfg.board || {
-      lanes: { "needs-triage": null, "needs-info": null, "ready-for-agent": null, "code-review": null },
-      priorities: { P0: "P0", P1: "P1", P2: "P2" },
-      interval: 10,
-    };
-  if (cfg.cards === "github" && !cfg.board.label_repos?.length && repos.length) cfg.board.label_repos = repos;
-}
-fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' "$CONFIG_PATH" "$container" "$start_at_login" "$github" "$cards" "$store_url" "$github_repos" "$hermes" "$crew" "$foreman_dir" "$scheduled" "$machines_saved" "$machines_tried" "$ssh_hosts" "$machines_failed" "$ai_answered" "$ai_ticked" "$ai_readable" "$youtube_saved" "$sites_answered" "$sites_ticked" "$site_urls" "$projects_answered" "$projects_ticked" "$project_repos" "$vendors_answered" "$vendors_ticked" "$vendor_pages" "$payments_answered" "$payments_ticked" "$payment_products" || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+  answers_json="{
+  \"config\": $(json_text "$CONFIG_PATH"),
+  \"container\": $(json_text "$container"),
+  \"start_at_login\": $(json_text "$start_at_login"),
+  \"github\": $(json_text "$github"),
+  \"cards\": $(json_text "$cards"),
+  \"store_url\": $(json_text "$store_url"),
+  \"github_repos\": $(json_array_lines "$github_repos"),
+  \"hermes\": $(json_text "$hermes"),
+  \"crew\": $(json_text "$crew"),
+  \"foreman_dir\": $(json_text "$foreman_dir"),
+  \"scheduled\": $(json_text "$scheduled"),
+  \"machines_saved\": $(json_array_words "$machines_saved"),
+  \"machines_tried\": $(json_number_flag "$machines_tried"),
+  \"ssh_hosts\": $(json_array_words "$ssh_hosts"),
+  \"machines_failed\": $(json_array_words "$machines_failed"),
+  \"ai_answered\": $(json_number_flag "$ai_answered"),
+  \"ai_ticked\": $(json_array_words "$ai_ticked"),
+  \"ai_readable\": $(json_array_words "$ai_readable"),
+  \"youtube\": $(json_text "$youtube_saved"),
+  \"sites_answered\": $(json_flag answered sites),
+  \"sites_ticked\": $(json_array_words "$sites_ticked"),
+  \"site_urls\": $(json_array_words "$site_urls"),
+  \"projects_answered\": $(json_flag answered projects),
+  \"projects_ticked\": $(json_array_words "$projects_ticked"),
+  \"project_repos\": $(json_array_words "$project_repos"),
+  \"vendors_answered\": $(json_flag answered vendors),
+  \"vendors_ticked\": $(json_array_lines "$vendors_ticked"),
+  \"vendor_pages\": $(json_array_lines "$vendor_pages"),
+  \"payments_answered\": $(json_flag answered payments),
+  \"payments_ticked\": $(json_array_words "$payments_ticked"),
+  \"payment_products\": $(json_array_words "$payment_products")
+}"
+  printf '%s' "$answers_json" | bun "$src/scripts/install-save.ts" "$CONFIG_PATH" ||
+    die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -2662,134 +2627,17 @@ elif [ "$headless" = 0 ]; then
 fi
 
 services_item=$((ai_item + 1))
-read_services_ticked
-if [ -n "$SERVICES" ]; then
-  paid_ticked=""
-  if [ "$SERVICES" != none ]; then
-    for slug in $(printf '%s' "$SERVICES" | tr ',' ' '); do
-      if ! in_words "$slug" "$paid_ticked"; then
-        paid_ticked="$paid_ticked $slug"
-      fi
-    done
-  fi
-  report_service_gaps
-elif [ "$headless" = 0 ]; then
-  ask_services
-fi
-
 sites_item=$((services_item + 1))
-if [ -n "$SITES" ]; then
-  sites_answered=1
-  read_sites
-  sites_ticked=""
-  if [ "$SITES" != none ]; then
-    for token in $(printf '%s' "$SITES" | tr ',' ' '); do
-      site_add "$token" || {
-        usage >&2
-        die "--sites needs site addresses separated by commas, or none, and '$token' is not one: give a domain name or an http:// address"
-      }
-    done
-  fi
-else
-  read_sites
-  if [ -n "$site_urls" ]; then
-    sites_answered=1
-    if [ "$headless" = 0 ]; then
-      ask_sites
-    fi
-  fi
-fi
-
 projects_item=$((sites_item + 1))
-if [ "$github" = yes ]; then
-  if [ -n "$PROJECTS" ]; then
-    projects_answered=1
-    read_projects
-    projects_ticked=""
-    if [ "$PROJECTS" != none ]; then
-      for token in $(printf '%s' "$PROJECTS" | tr ',' ' '); do
-        if ! repo_ok "$token"; then
-          usage >&2
-          die "--projects needs repos as owner/name, separated by commas, or none, and '$token' is not one"
-        fi
-        if ! project_has "$token"; then projects_ticked="$projects_ticked $token"; fi
-      done
-    fi
-  else
-    read_projects
-    if [ -n "$project_repos" ]; then
-      projects_answered=1
-      if [ "$headless" = 0 ]; then
-        ask_projects
-      fi
-    fi
-  fi
-elif [ -n "$PROJECTS" ]; then
-  say "Collector is not reading GitHub: it asks which repos are products only when the GitHub answer is yes."
-fi
-
 vendors_item=$((projects_item + 1))
-if [ -n "$VENDORS" ]; then
-  vendors_answered=1
-  read_vendor_pages
-  vendors_ticked=""
-  if [ "$VENDORS" != none ]; then
-    for token in $(printf '%s' "$VENDORS" | tr ',' ' '); do
-      if ! page="$(vendor_named "$token")"; then
-        usage >&2
-        die "--vendors names a status page Collector does not offer: $token"
-      fi
-      vendor_status_url="$(vendor_field "$page" 3)"
-      if ! vendor_has "$vendor_status_url"; then vendor_tick "$page"; fi
-    done
-  fi
-else
-  read_vendor_pages
-  if [ -n "$vendor_pages" ]; then
-    vendors_answered=1
-    if [ "$headless" = 0 ]; then
-      ask_vendors
-    fi
-  fi
-fi
-
 payments_item=$((vendors_item + 1))
-read_payment_products
-if [ -n "$PAYMENTS" ]; then
-  payments_answered=1
-  payments_ticked=""
-  if [ "$PAYMENTS" != none ]; then
-    for payment_token in $(printf '%s' "$PAYMENTS" | tr ',' ' '); do
-      payment_product="${payment_token%%:*}"
-      payment_pick="${payment_token#*:}"
-      if [ "$payment_pick" = "$payment_token" ]; then
-        usage >&2
-        die "--payments needs owner/name:stripe or owner/name:polar, separated by commas, or none, and '$payment_token' names no provider"
-      fi
-      case "$payment_pick" in
-        stripe | polar) ;;
-        *)
-          usage >&2
-          die "--payments follows a product with stripe or polar, and '$payment_token' names neither"
-          ;;
-      esac
-      if ! in_words "$payment_product" "$payment_products"; then
-        usage >&2
-        die "--payments names a product Collector does not track: $payment_product"
-      fi
-      payment_tick "$payment_product" "$payment_pick"
-    done
-  fi
-  report_payment_gaps
-else
-  read_payments
-  if [ -n "$payment_products" ] && [ "$headless" = 0 ]; then
-    payments_answered=1
-    ask_payments
-  fi
-fi
-
 name_item=$((payments_item + 1))
+
+ask_question services
+ask_question sites
+ask_question projects
+ask_question vendors
+ask_question payments
 if [ -n "$NAME" ]; then
   name="$NAME"
 elif [ "$headless" = 1 ]; then
@@ -2824,16 +2672,16 @@ else
     fi
     menu="$menu, $ai_item to change whether Collector shows your AI provider usage"
     menu="$menu, $services_item to change the other services you pay for"
-    if [ "$sites_answered" = 1 ]; then
+    if answered sites; then
       menu="$menu, $sites_item to change the sites Collector monitors"
     fi
-    if [ "$projects_answered" = 1 ]; then
+    if answered projects; then
       menu="$menu, $projects_item to change the repos Collector tracks"
     fi
-    if [ "$vendors_answered" = 1 ] && [ -n "$vendor_pages" ]; then
+    if answered vendors && [ -n "$vendor_pages" ]; then
       menu="$menu, $vendors_item to change the status pages Collector watches"
     fi
-    if [ "$payments_answered" = 1 ] && [ -n "$payment_products" ]; then
+    if answered payments && [ -n "$payment_products" ]; then
       menu="$menu, $payments_item to change which products take payments"
     fi
     menu="$menu, $name_item to change your first name"
@@ -2871,11 +2719,11 @@ else
       7) ask_scheduled ;;
       8) choose_hosts ;;
       "$ai_item") ask_ai_usage ;;
-      "$services_item") ask_services ;;
-      "$sites_item") ask_sites ;;
-      "$projects_item") ask_projects ;;
-      "$vendors_item") ask_vendors ;;
-      "$payments_item") ask_payments ;;
+      "$services_item") ask_menu_question services ;;
+      "$sites_item") ask_menu_question sites ;;
+      "$projects_item") ask_menu_question projects ;;
+      "$vendors_item") ask_menu_question vendors ;;
+      "$payments_item") ask_menu_question payments ;;
       "$name_item") ask_name ;;
       *) say "no answer is numbered $choice" ;;
     esac
@@ -2922,7 +2770,7 @@ if not isinstance(body.get("cards"), list):
 wait_for_store() {
   waited=0
   reason=""
-  while [ "$waited" -lt 15 ]; do
+  while [ "$waited" -lt "${COLLECTOR_WAIT_TRIES:-15}" ]; do
     if reason="$(store_answer "$1" 2>&1)"; then
       return 0
     fi
@@ -2951,7 +2799,7 @@ start_kiri_engine() {
     nohup "$(find_kiri)" daemon >/dev/null 2>&1 &
   fi
   waited=0
-  while [ "$waited" -lt 60 ]; do
+  while [ "$waited" -lt "${COLLECTOR_WAIT_TRIES:-60}" ]; do
     kiri_engine_runs && return 0
     waited=$((waited + 1))
     sleep 1
@@ -3056,7 +2904,7 @@ open_dashboard() {
   command -v open >/dev/null 2>&1 || return 0
   if command -v python3 >/dev/null 2>&1; then
     waited=0
-    while [ "$waited" -lt 15 ]; do
+    while [ "$waited" -lt "${COLLECTOR_WAIT_TRIES:-15}" ]; do
       if [ -n "${server_pid:-}" ] && ! kill -0 "$server_pid" 2>/dev/null; then
         break
       fi

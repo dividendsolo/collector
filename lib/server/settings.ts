@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import path from "node:path";
 import {
   AI_LABELS,
   CHANNEL_OK,
@@ -17,20 +16,31 @@ import { STATUS_PAGES } from "../vendor-pages";
 import { readableProviders } from "./ai";
 import {
   type BillingAccount,
+  type Board,
   CARDS_KINDS,
   type Config,
   config,
   configToWrite,
   projectRepos,
+  type Service,
+  type StoreSource,
+  type Vendor,
   writeConfig,
 } from "./config";
 import { parseEnv } from "./env";
 import { ENV_PATH } from "./paths";
+import { saveStateText } from "./state-file";
 
 export class SettingsError extends Error {}
 
 const STORE_KEY = "CARD_STORE_KEY";
 const OWNER_KEY = "COLLECTOR_OWNER";
+
+const BOARD_FIRST: Board = {
+  lanes: { "needs-triage": null, "needs-info": null, "ready-for-agent": null, "code-review": null },
+  priorities: { P0: "P0", P1: "P1", P2: "P2" },
+  interval: 10,
+};
 
 const envText = (): string => {
   try {
@@ -53,8 +63,7 @@ const writeEnv = (changes: Record<string, string | null>) => {
     const value = changes[name];
     if (value !== null) kept.push(`${name}=${value}`);
   }
-  fs.mkdirSync(path.dirname(ENV_PATH), { recursive: true });
-  fs.writeFileSync(ENV_PATH, `${kept.join("\n")}\n`, { mode: 0o600 });
+  saveStateText(ENV_PATH, `${kept.join("\n")}\n`, 0o600);
 };
 
 const on = (v: unknown, fallback: boolean): boolean => (v === "yes" ? true : v === "no" ? false : fallback);
@@ -111,12 +120,6 @@ const localMachine = (cfg: Config): string => {
 
 const aiNow = (cfg: Config): string[] =>
   (Array.isArray(cfg.aiProviders) ? cfg.aiProviders : []).filter((slug) => typeof slug === "string");
-
-const machinesAfter = (cfg: Config, hosts: string[]): Config["machines"] => {
-  const before = (Array.isArray(cfg.machines) ? cfg.machines : []).filter((m) => m && typeof m === "object");
-  const here = before.find((m) => !m.ssh) || { name: localMachine(cfg) };
-  return [here, ...hosts.map((ssh) => before.find((m) => m.ssh === ssh) || { name: ssh, ssh })];
-};
 
 export function settingsView(cfg: Config = config(), env: Record<string, string> = readEnv()): SettingAnswer[] {
   const readable = readableProviders();
@@ -271,8 +274,11 @@ export function settingsView(cfg: Config = config(), env: Record<string, string>
   ];
 }
 
-const secretValue = (value: unknown): string | null => {
-  if (value === false || value === "" || value === null) return null;
+type Changes = Record<string, string | null>;
+
+const secretValue = (value: unknown): string | null | undefined => {
+  if (value === true) return undefined;
+  if (value === false || value === "" || value === null || value === undefined) return null;
   if (typeof value !== "string") throw new SettingsError("a key is a line of text, or off");
   const key = value.trim();
   if (!key) return null;
@@ -280,9 +286,14 @@ const secretValue = (value: unknown): string | null => {
   return key;
 };
 
+const setSecret = (changes: Changes, name: string, value: unknown) => {
+  const change = secretValue(value);
+  if (change !== undefined) changes[name] = change;
+};
+
 const KEY_NAME = /^[A-Z][A-Z0-9_]*$/;
 
-const moneyValue = (value: unknown, cfg: Config, changes: Record<string, string | null>): MoneyAnswer[] => {
+const moneyValue = (value: unknown, cfg: Config, changes: Changes): MoneyAnswer[] => {
   if (!Array.isArray(value)) throw new SettingsError("money is a list of a product and its provider");
   const repos = projectRepos(cfg);
   const held = moneyNow(cfg);
@@ -298,7 +309,7 @@ const moneyValue = (value: unknown, cfg: Config, changes: Record<string, string 
     const named = typeof one.key === "string" && KEY_NAME.test(one.key.trim()) ? one.key.trim() : "";
     const key =
       named || held.find((h) => h.repo === repo && h.provider === provider)?.key || paymentKey(repo, provider);
-    if (one.secret !== undefined) changes[key] = secretValue(one.secret);
+    if (one.secret !== undefined) setSecret(changes, key, one.secret);
     out.push({ repo, provider, key });
   }
   return out.filter((row, i) => out.findIndex((one) => one.repo === row.repo && one.provider === row.provider) === i);
@@ -318,10 +329,84 @@ const entryOf = (cfg: Config, repo: string): Record<string, unknown> => {
   return (entry && typeof entry === "object" ? entry : {}) as Record<string, unknown>;
 };
 
-export function saveSetting(id: string, value: unknown): SettingAnswer[] {
-  const cfg = configToWrite();
-  const env = readEnv();
-  const changes: Record<string, string | null> = {};
+export type SiteAnswer = string | { name?: string; url?: string };
+
+const sitePick = (one: SiteAnswer): { name: string; url: string } => {
+  if (typeof one === "string") {
+    const site = one.trim();
+    if (!site) throw new SettingsError("sites: an empty answer is not a site");
+    if (!SITE_OK.test(site)) throw new SettingsError(`sites: ${site} is not a domain name or an https:// address`);
+    const url = siteUrl(site);
+    return { name: siteName(url), url };
+  }
+  const row = (one && typeof one === "object" ? one : {}) as Record<string, unknown>;
+  const site = typeof row.url === "string" ? row.url.trim() : "";
+  if (!site || !SITE_OK.test(site))
+    throw new SettingsError(`sites: ${site || "an empty answer"} is not a domain name or an https:// address`);
+  const url = siteUrl(site);
+  const name = typeof row.name === "string" && row.name.trim() ? row.name.trim() : siteName(url);
+  return { name, url };
+};
+
+const machinesAfter = (cfg: Config, hosts: string[]): Config["machines"] => {
+  const before = (Array.isArray(cfg.machines) ? cfg.machines : []).filter((m) => m && typeof m === "object");
+  const here = before.find((m) => !m.ssh) || { name: localMachine(cfg) };
+  const wanted = new Set(hosts);
+  const remotes = before.filter((m) => typeof m.ssh === "string" && m.ssh && wanted.has(m.ssh));
+  const added = hosts.filter((ssh) => !remotes.some((m) => m.ssh === ssh)).map((ssh) => ({ name: ssh, ssh }));
+  return [here, ...remotes, ...added];
+};
+
+const aiAfter = (cfg: Config, slugs: string[], readable: string[]): string[] => {
+  const kept = aiNow(cfg).filter((slug) => !readable.includes(slug) || slugs.includes(slug));
+  return [...kept, ...slugs.filter((slug) => !kept.includes(slug))];
+};
+
+const sitesAfter = (cfg: Config, answers: SiteAnswer[]): Service[] => {
+  const before = (Array.isArray(cfg.services) ? cfg.services : []).filter((s) => s && typeof s === "object");
+  return answers.map((answer) => {
+    const pick = sitePick(answer);
+    return before.find((s) => s.url === pick.url) ?? pick;
+  });
+};
+
+const vendorsAfter = (cfg: Config, slugs: string[]): Vendor[] => {
+  const before = (Array.isArray(cfg.vendors) ? cfg.vendors : []).filter((v) => v && typeof v === "object");
+  const wanted = new Set(STATUS_PAGES.filter((page) => slugs.includes(page.slug)).map((page) => page.url));
+  const offered = new Set(STATUS_PAGES.map((page) => page.url));
+  const kept = before.filter((v) => typeof v.url !== "string" || !offered.has(v.url) || wanted.has(v.url));
+  const added = STATUS_PAGES.filter((page) => wanted.has(page.url) && !kept.some((v) => v.url === page.url)).map(
+    (page) => ({
+      name: page.name,
+      url: page.url,
+      attention: true,
+      criticality: page.criticality,
+      ...(page.feed ? { feed: page.feed } : {}),
+      ...(page.probe ? { probe: page.probe } : {}),
+    }),
+  );
+  return [...kept, ...added];
+};
+
+const billingAfter = (cfg: Config, rows: MoneyAnswer[]): Record<string, BillingAccount[]> => {
+  const before = cfg.billing && typeof cfg.billing === "object" && !Array.isArray(cfg.billing) ? cfg.billing : {};
+  const held = (repo: string): BillingAccount[] => {
+    const accounts = before[repo];
+    const list = Array.isArray(accounts) ? accounts : accounts ? [accounts] : [];
+    return list.filter((one): one is BillingAccount => Boolean(one && typeof one === "object"));
+  };
+  const out: Record<string, BillingAccount[]> = {};
+  for (const row of rows) {
+    const account = held(row.repo).find((one) => one.provider === row.provider);
+    out[row.repo] = [
+      ...(out[row.repo] ?? []),
+      account ? { ...account, key: row.key } : { provider: row.provider, key: row.key },
+    ];
+  }
+  return out;
+};
+
+const applyAnswer = (cfg: Config, env: Record<string, string>, changes: Changes, id: string, value: unknown) => {
   const service = SERVICE_FIELDS.find((field) => id === `service-${field.id}`);
   const serviceKey = service ? service.env : "";
   switch (true) {
@@ -352,18 +437,39 @@ export function saveSetting(id: string, value: unknown): SettingAnswer[] {
     }
     case id === "store-url": {
       const url = text(value, id);
+      if (!url) {
+        if (cfg.store && (cfg.cards === "local" || cfg.cards === "server"))
+          throw new SettingsError("the cards live in that store: move the cards to GitHub issues before taking it out");
+        delete cfg.store;
+        break;
+      }
       if (!/^https?:\/\/\S+$/.test(url)) throw new SettingsError("the store's address starts with http:// or https://");
-      cfg.store = { url: url.replace(/\/$/, ""), key: cfg.store?.key || STORE_KEY };
+      const held: Partial<StoreSource> = cfg.store && typeof cfg.store === "object" ? cfg.store : {};
+      cfg.store = { ...held, url: url.replace(/\/$/, ""), key: held.key || STORE_KEY };
       break;
     }
     case id === "store-key":
-      changes[(cfg.store && cfg.store.key) || STORE_KEY] = secretValue(value);
+      setSecret(changes, (cfg.store && cfg.store.key) || STORE_KEY, value);
       break;
     case id === "hermes":
     case id === "crew":
     case id === "scheduled":
       cfg[id] = tick(value, id) ? "yes" : "no";
       break;
+    case id === "board":
+      if (cfg.cards === "github" && !cfg.store && !cfg.board) cfg.board = { ...BOARD_FIRST };
+      break;
+    case id === "github-repos": {
+      const repos = lines(value, id, REPO_OK, "owner/name");
+      if (cfg.cards === "github" && repos.length && !cfg.board?.label_repos?.length)
+        cfg.board = { ...(cfg.board ?? BOARD_FIRST), label_repos: repos };
+      break;
+    }
+    case id === "foreman-dir": {
+      const dir = text(value, id);
+      if (cfg.crew === "yes" && dir) cfg.foreman_dir = dir;
+      break;
+    }
     case id === "machines": {
       const hosts = lines(value, id, HOST_OK, "an ssh host");
       cfg.machines = machinesAfter(cfg, hosts);
@@ -371,13 +477,14 @@ export function saveSetting(id: string, value: unknown): SettingAnswer[] {
     }
     case id === "ai": {
       const readable = readableProviders();
-      const slugs = [...picks(value, id, readable), ...aiNow(cfg).filter((slug) => !readable.includes(slug))];
-      if (slugs.length) cfg.aiProviders = slugs;
+      const slugs = picks(value, id, readable);
+      const next = aiAfter(cfg, slugs, readable);
+      if (next.length) cfg.aiProviders = next;
       else delete cfg.aiProviders;
       break;
     }
     case serviceKey !== "":
-      changes[serviceKey] = secretValue(value);
+      setSecret(changes, serviceKey, value);
       break;
     case id === "youtube": {
       const channel = text(value, id);
@@ -395,13 +502,10 @@ export function saveSetting(id: string, value: unknown): SettingAnswer[] {
       break;
     }
     case id === "sites": {
-      const urls = lines(value, id, SITE_OK, "a domain name or an https:// address");
-      const before = Array.isArray(cfg.services) ? cfg.services : [];
-      cfg.services = urls.map((site) => {
-        const url = siteUrl(site);
-        return before.find((s) => s && s.url === url) || { name: siteName(url), url };
-      });
-      if (!cfg.services.length) delete cfg.services;
+      if (!Array.isArray(value)) throw new SettingsError("sites is a list, one on each line");
+      const next = sitesAfter(cfg, value as SiteAnswer[]);
+      if (next.length) cfg.services = next;
+      else delete cfg.services;
       break;
     }
     case id === "projects": {
@@ -416,27 +520,25 @@ export function saveSetting(id: string, value: unknown): SettingAnswer[] {
         id,
         STATUS_PAGES.map((page) => page.slug),
       );
-      const before = Array.isArray(cfg.vendors) ? cfg.vendors : [];
-      const custom = before.filter((v) => v && !STATUS_PAGES.some((page) => page.url === v.url));
-      const pages = STATUS_PAGES.filter((page) => slugs.includes(page.slug)).map((page) => ({
-        name: page.name,
-        url: page.url,
-        attention: true,
-        criticality: page.criticality,
-        ...(page.feed ? { feed: page.feed } : {}),
-        ...(page.probe ? { probe: page.probe } : {}),
-        ...(before.find((v) => v && v.url === page.url) || {}),
-      }));
-      const next = [...pages, ...custom];
+      const next = vendorsAfter(cfg, slugs);
       if (next.length) cfg.vendors = next;
       else delete cfg.vendors;
       break;
     }
     case id === "money": {
       const rows = moneyValue(value, cfg, changes);
-      const billing: Record<string, BillingAccount[]> = {};
-      for (const row of rows)
-        billing[row.repo] = [...(billing[row.repo] || []), { provider: row.provider, key: row.key }];
+      const named = new Set(rows.map((row) => row.repo));
+      const offered = new Set(projectRepos(cfg));
+      const before = cfg.billing && typeof cfg.billing === "object" && !Array.isArray(cfg.billing) ? cfg.billing : {};
+      const kept: Record<string, BillingAccount[]> = {};
+      for (const [repo, accounts] of Object.entries(before)) {
+        if (named.has(repo) || offered.has(repo)) continue;
+        const list = (Array.isArray(accounts) ? accounts : [accounts]).filter((one): one is BillingAccount =>
+          Boolean(one && typeof one === "object"),
+        );
+        if (list.length) kept[repo] = list;
+      }
+      const billing = { ...kept, ...billingAfter(cfg, rows) };
       if (Object.keys(billing).length) cfg.billing = billing;
       else delete cfg.billing;
       break;
@@ -450,7 +552,23 @@ export function saveSetting(id: string, value: unknown): SettingAnswer[] {
     default:
       throw new SettingsError(`no install answer is named ${id}`);
   }
+};
+
+export interface AnswerWrite {
+  id: string;
+  value: unknown;
+}
+
+export function saveAnswers(answers: AnswerWrite[]): SettingAnswer[] {
+  const cfg = configToWrite();
+  const env = readEnv();
+  const changes: Changes = {};
+  for (const answer of answers) applyAnswer(cfg, env, changes, answer.id, answer.value);
   writeConfig(cfg);
   writeEnv(changes);
   return settingsView();
+}
+
+export function saveSetting(id: string, value: unknown): SettingAnswer[] {
+  return saveAnswers([{ id, value }]);
 }

@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { isReviewDay, isReviewRepo } from "@/lib/arch-reviews";
+import { ask, folder } from "./ask";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-arch-reviews-"));
 const envBefore = process.env.COLLECTOR_CONFIG;
@@ -135,16 +135,14 @@ describe("the report route, on the machine that wrote the report", () => {
   });
 });
 
-describe("collect.py's report read on the machine", () => {
-  const read = (spec: unknown) =>
-    JSON.parse(
-      execFileSync("python3", [path.join(process.cwd(), "tests", "arch-review.driver.py")], {
-        cwd: process.cwd(),
-        input: JSON.stringify(spec),
-        encoding: "utf8",
-        timeout: 10_000,
-      }),
-    );
+describe("the architecture report reader on the machine", () => {
+  const read = (spec: {
+    files: Record<string, { content?: string; link?: string }>;
+    reads: [string, string][];
+  }): unknown[] => {
+    const dir = folder(spec.files, "arch-reviews");
+    return spec.reads.map(([repo, day]) => ask("arch_review", { args: [repo, day, dir] }).value);
+  };
 
   it("reads the one report a repo and a day name", () => {
     expect(

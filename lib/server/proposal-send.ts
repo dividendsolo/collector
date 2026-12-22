@@ -84,25 +84,10 @@ export async function sendProposal(p: Proposal, mailer: Mailer = resendMailer(),
   return next;
 }
 
-const sendSchema = z.object({ id: proposalId });
+export const sendSchema = z.object({ id: proposalId });
 
-const body = async (req: Request): Promise<unknown> => {
-  try {
-    return await req.json();
-  } catch {
-    return undefined;
-  }
-};
-
-export const sendProposalRequest = async (req: Request, mailer?: Mailer) => {
-  const parsed = sendSchema.safeParse(await body(req));
-  if (!parsed.success) return json({ why: "proposal: send a proposal's id" }, 400);
-  const held = (await listProposals()).find((p) => p.id === parsed.data.id);
-  if (!held) return json({ why: `no proposal with the id ${parsed.data.id}` }, 404);
-  try {
-    return json(proposalsView(await sendProposal(held, mailer)));
-  } catch (e) {
-    if (e instanceof ProposalSendError) return json({ why: e.message }, e.status);
-    throw e;
-  }
+export const sendProposalRequest = async (input: { id: string }, mailer?: Mailer) => {
+  const held = (await listProposals()).find((p) => p.id === input.id);
+  if (!held) return json({ why: `no proposal with the id ${input.id}` }, 404);
+  return json(proposalsView(await sendProposal(held, mailer)));
 };

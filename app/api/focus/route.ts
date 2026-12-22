@@ -1,24 +1,21 @@
+import { z } from "zod";
 import { changeFocus, clearFocus, readFocus } from "@/lib/server/focus";
 import { json } from "@/lib/server/respond";
-import { route } from "@/lib/server/route";
+import { route, write } from "@/lib/server/route";
 
 export const dynamic = "force-dynamic";
 
 export const GET = route(async () => readFocus());
 
-export const POST = route(
-  async (req: Request) => {
-    let raw: unknown;
-    try {
-      raw = await req.json();
-    } catch {
-      return json({ why: "the body is a JSON object with kind and product" }, 400);
-    }
-    const changed = await changeFocus(raw);
+const focusWrite = z.object({ kind: z.unknown().optional(), product: z.unknown().optional() });
+
+export const POST = write(
+  async (body) => {
+    const changed = await changeFocus(body);
     if (!changed.ok) return json({ why: changed.why }, 400);
     return json(changed.focus);
   },
-  { phone: true },
+  { body: focusWrite, phone: true },
 );
 
 export const DELETE = route(async () => json(clearFocus()), { phone: true });

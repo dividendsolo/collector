@@ -1,5 +1,6 @@
 import { clockTimeZone, dateTime } from "./clock";
 import { duration, prio, runDoing } from "./format";
+import { STALE_SECONDS } from "./intervals";
 import type { CardRun } from "./runs";
 import { AGENT_STACK_STATUSES } from "./statuses";
 
@@ -92,7 +93,7 @@ export interface WorkRow {
   onDeck?: string[];
 }
 
-export const STALE_SECONDS = 45;
+export { STALE_SECONDS };
 
 export interface Staleness {
   page: number | null;

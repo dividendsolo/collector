@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { createServer } from "node:net";
 import os from "node:os";
@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { archived, type Brief, inbox, isBriefFile, keyOf } from "@/lib/briefs";
 import { bearer } from "@/lib/server/http";
+import { ask, type Fixture, folder } from "./ask";
 
 const WORKMAC = "0123456789abcdef0123456789abcdef";
 const KEYS = JSON.stringify({ workmac: WORKMAC });
@@ -159,31 +160,23 @@ const rows = async () => {
   return body as { at: number; inbox: Brief[]; archived: Brief[]; why?: string };
 };
 
-describe("collect.py's brief folder read (collector#64)", () => {
-  const read = (spec: unknown) =>
-    JSON.parse(
-      execFileSync("python3", [path.join(process.cwd(), "tests", "briefs.driver.py")], {
-        cwd: process.cwd(),
-        input: JSON.stringify(spec),
-        encoding: "utf8",
-        timeout: 10_000,
-      }),
-    ) as { rows: any[]; one: any; missing: any };
+const briefsReader = (fn: string, args: unknown[]) => ask("briefs", { fn, args });
 
+describe("the briefs reader (collector#64)", () => {
   const brief = (front: string, body = "# Lead Watch - 2026-11-08\n\nHello.\n") => ({ content: `${front}${body}` });
+  const rowsOf = (files: Record<string, Fixture>) => briefsReader("read", [folder(files)]).value;
+  const oneOf = (files: Record<string, Fixture>, name: string) => briefsReader("read_one", [name, folder(files)]).value;
 
   it("reads the folder's rows, oldest first, with the front matter they carry", () => {
-    const out = read({
-      files: {
-        [LEAD]: brief(
-          "---\nbrief: Lead Watch\nsubject: Lead Watch - 2026-11-08 - 3 leads\nsent_at: 2026-11-08T14:17:17Z\nresend_id: 9f2\n---\n",
-        ),
-        [ILLYISM]: brief(
-          "---\nbrief: Illyism Watch\nsubject: Illyism Watch - 2026-11-08\nsent_at: 2026-11-08T03:01:02Z\n---\n",
-        ),
-      },
+    const rows = rowsOf({
+      [LEAD]: brief(
+        "---\nbrief: Lead Watch\nsubject: Lead Watch - 2026-11-08 - 3 leads\nsent_at: 2026-11-08T14:17:17Z\nresend_id: 9f2\n---\n",
+      ),
+      [ILLYISM]: brief(
+        "---\nbrief: Illyism Watch\nsubject: Illyism Watch - 2026-11-08\nsent_at: 2026-11-08T03:01:02Z\n---\n",
+      ),
     });
-    expect(out.rows).toEqual([
+    expect(rows).toEqual([
       { file: ILLYISM, brief: "Illyism Watch", subject: "Illyism Watch - 2026-11-08", sent_at: "2026-11-08T03:01:02Z" },
       {
         file: LEAD,
@@ -195,28 +188,26 @@ describe("collect.py's brief folder read (collector#64)", () => {
   });
 
   it("skips the writer's half-written dot-file and anything that is not a brief", () => {
-    const out = read({
-      files: {
-        [LEAD]: brief("---\nbrief: Lead Watch\n---\n"),
-        [`.${LEAD}.tmp`]: { content: "---\nbrief: Lead Watch\n" },
-        "leads-hits-2026-11-08.json": { content: "{}" },
-        "notes.txt": { content: "hello" },
-      },
+    const rows = rowsOf({
+      [LEAD]: brief("---\nbrief: Lead Watch\n---\n"),
+      [`.${LEAD}.tmp`]: { content: "---\nbrief: Lead Watch\n" },
+      "leads-hits-2026-11-08.json": { content: "{}" },
+      "notes.txt": { content: "hello" },
     });
-    expect(out.rows.map((r: any) => r.file)).toEqual([LEAD]);
+    expect(rows.map((r: any) => r.file)).toEqual([LEAD]);
   });
 
   it("reads one brief whole: its front matter, then its Markdown", () => {
-    const out = read({
-      files: {
+    const one = oneOf(
+      {
         [LEAD]: brief(
           "---\nbrief: Lead Watch\nsubject: Lead Watch - 2026-11-08 - 3 leads\nsent_at: 2026-11-08T14:17:17Z\n---\n",
           "# Lead Watch - 2026-11-08\n\n1. https://x.com/someone/status/1\n   Asked for:   a landing-page roast\n",
         ),
       },
-      read: LEAD,
-    });
-    expect(out.one).toEqual({
+      LEAD,
+    );
+    expect(one).toEqual({
       file: LEAD,
       brief: "Lead Watch",
       subject: "Lead Watch - 2026-11-08 - 3 leads",
@@ -226,16 +217,21 @@ describe("collect.py's brief folder read (collector#64)", () => {
   });
 
   it("reads a brief with no front matter as its own body rather than dropping it", () => {
-    const out = read({ files: { [LEAD]: { content: "# A brief someone wrote by hand\n" } }, read: LEAD });
-    expect(out.one).toMatchObject({ brief: null, subject: null, sent_at: null });
-    expect(out.one.body).toBe("# A brief someone wrote by hand");
+    const one = oneOf({ [LEAD]: { content: "# A brief someone wrote by hand\n" } }, LEAD);
+    expect(one).toMatchObject({ brief: null, subject: null, sent_at: null });
+    expect(one.body).toBe("# A brief someone wrote by hand");
   });
 
   it("answers null for a brief that is no longer there, and never reads outside the folder", () => {
-    const out = read({ files: { [LEAD]: brief("---\nbrief: Lead Watch\n---\n") }, read: "../../etc/passwd" });
-    expect(out.one).toBe(null);
-    const gone = read({ files: {}, missing: file("2026-11-01T000000Z", "lead-watch", "zzzzzz") });
-    expect(gone.missing).toBe(null);
+    expect(oneOf({ [LEAD]: brief("---\nbrief: Lead Watch\n---\n") }, "../../etc/passwd")).toBe(null);
+    expect(oneOf({}, file("2026-11-01T000000Z", "lead-watch", "zzzzzz"))).toBe(null);
+  });
+
+  it("reads a name that is a path, a dot-file or not Markdown as no brief", () => {
+    const files = { [LEAD]: brief("---\nbrief: Lead Watch\n---\n") };
+    for (const name of ["../../etc/passwd", "/etc/passwd", ".hidden.md", "notes.txt", ""]) {
+      expect(oneOf(files, name), name).toBe(null);
+    }
   });
 
   describe("a symlink in the folder is no brief (collector#125)", () => {
@@ -244,29 +240,35 @@ describe("collect.py's brief folder read (collector#64)", () => {
     const files = { [LEAD]: brief("---\nbrief: Lead Watch\n---\n"), [LINK]: { link: `${SECRET}\n` } };
 
     it("lists only the regular brief", () => {
-      const out = read({ files });
-      expect(out.rows.map((r: any) => r.file)).toEqual([LEAD]);
-      expect(JSON.stringify(out)).not.toContain(SECRET);
+      const answer = briefsReader("read", [folder(files)]);
+      expect(answer.value.map((r: any) => r.file)).toEqual([LEAD]);
+      expect(JSON.stringify(answer)).not.toContain(SECRET);
     });
 
-    it("reads the symlink as no brief, and the file it points to nowhere", () => {
-      const out = read({ files, read: LINK });
-      expect(out.one).toBe(null);
-      expect(JSON.stringify(out)).not.toContain(SECRET);
+    it("reads the symlink as no brief, says why, and never shows the file it points to", () => {
+      const answer = briefsReader("read_one", [LINK, folder(files)]);
+      expect(answer.value).toBe(null);
+      expect(answer.reason).toBe("not a plain file this read opens");
+      expect(JSON.stringify(answer)).not.toContain(SECRET);
     });
 
     it("skips a FIFO named like a brief instead of waiting on it forever", () => {
-      const out = read({
-        files: { [LEAD]: brief("---\nbrief: Lead Watch\n---\n"), [LINK]: { fifo: true } },
-        read: LINK,
-      });
-      expect(out.rows.map((r: any) => r.file)).toEqual([LEAD]);
-      expect(out.one).toBe(null);
+      const dir = folder({ [LEAD]: brief("---\nbrief: Lead Watch\n---\n"), [LINK]: { fifo: true } });
+      expect(briefsReader("read", [dir]).value.map((r: any) => r.file)).toEqual([LEAD]);
+      expect(briefsReader("read_one", [LINK, dir]).value).toBe(null);
     });
   });
 
   it("reads no folder as no briefs, the way every other read here reads without its file", () => {
-    expect(read({ files: {} }).rows).toEqual([]);
+    expect(rowsOf({})).toEqual([]);
+    expect(briefsReader("read", [path.join(folder({}), "gone")]).value).toEqual([]);
+  });
+
+  it("reads a folder it was handed but cannot list as no briefs, and says why", () => {
+    const notes = path.join(folder({ "notes.md": { content: "# Hi\n" } }), "notes.md");
+    const answer = briefsReader("read", [notes]);
+    expect(answer.value).toEqual([]);
+    expect(answer.reason).toContain("could not be listed");
   });
 });
 

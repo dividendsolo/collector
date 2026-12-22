@@ -3,7 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { coveredFrom, creditUsed, missingBefore } from "@/lib/server/jog";
-import { EMPTY_RUN_STORE, JogRunStoreError, mergeRuns, readRunStore, writeRunStore } from "@/lib/server/jog-runs";
+import { EMPTY_RUN_STORE, mergeRuns, readRunStore, writeRunStore } from "@/lib/server/jog-runs";
+import { StateFileError } from "@/lib/server/state-file";
 
 const run = (jobId: number, at: string, minutes: number) => ({
   jobId,
@@ -43,7 +44,7 @@ describe("the Jog run store (collector#265)", () => {
     writeRunStore(file, store);
     expect(readRunStore(file)).toEqual(store);
     fs.writeFileSync(file, "{nope");
-    expect(() => readRunStore(file)).toThrow(JogRunStoreError);
+    expect(() => readRunStore(file)).toThrow(StateFileError);
     fs.rmSync(dir, { recursive: true });
   });
 

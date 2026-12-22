@@ -6,15 +6,54 @@ import { swr } from "./cache";
 import { accountsOf, config, configToWrite, projectHosting, projectRepos, projectStage, writeConfig } from "./config";
 import { datafast } from "./datafast";
 import { envFile } from "./env";
+import { ghApi, ghCli } from "./gh";
 import { deployConfig, hostingFacts, kamalHosts, vercelHolds, vercelProjects } from "./hosting";
 import { ENV_PATH } from "./paths";
-import { run } from "./run";
 import { gemsOf, near, type StackGroup, stackChips } from "./stack";
 
+interface RepoInfo {
+  default_branch: string;
+  name: string;
+  html_url: string;
+  description?: string | null;
+  homepage?: string | null;
+  private: boolean;
+  pushed_at?: string;
+  archived: boolean;
+  open_issues_count: number;
+}
+
+interface Pull {
+  id: number;
+}
+
+interface Run {
+  status?: string;
+  conclusion?: string | null;
+  name?: string;
+  html_url?: string;
+}
+
+interface Tree {
+  tree?: { path: string }[];
+}
+
+interface Org {
+  login?: string;
+}
+
+interface RepoListEntry {
+  nameWithOwner?: string;
+  description?: string | null;
+  isPrivate?: boolean;
+  isArchived?: boolean;
+  pushedAt?: string;
+}
+
 async function readFile(repo: string, p: string): Promise<string> {
-  const [data] = await run(["gh", "api", `repos/${repo}/contents/${p}`], { timeout: 15 });
+  const res = await ghApi<{ content?: string }>(`repos/${repo}/contents/${p}`, { timeout: 15 });
   try {
-    return data?.content ? Buffer.from(data.content, "base64").toString("utf8") : "";
+    return res.ok && res.data.content ? Buffer.from(res.data.content, "base64").toString("utf8") : "";
   } catch {
     return "";
   }
@@ -39,16 +78,19 @@ async function techStack(repo: string, paths: string[], hosting: string | null):
 }
 
 async function project(repo: string): Promise<any> {
-  const [info, err] = await run(["gh", "api", `repos/${repo}`], { timeout: 15 });
-  if (!info) return { repo, error: err };
+  const infoRes = await ghApi<RepoInfo>(`repos/${repo}`, { timeout: 15 });
+  if (!infoRes.ok) return { repo, error: infoRes.error };
+  const info = infoRes.data;
   const branch = info.default_branch;
-  const [[pulls], [runs], [tree]] = await Promise.all([
-    run(["gh", "api", `repos/${repo}/pulls?state=open&per_page=100`], { timeout: 15 }),
-    run(["gh", "api", `repos/${repo}/actions/runs?branch=${branch}&event=push&per_page=1`], { timeout: 15 }),
-    run(["gh", "api", `repos/${repo}/git/trees/${branch}?recursive=1`], { timeout: 20 }),
+  const [pullsRes, runsRes, treeRes] = await Promise.all([
+    ghApi<Pull[]>(`repos/${repo}/pulls?state=open&per_page=100`, { timeout: 15 }),
+    ghApi<{ workflow_runs?: Run[] }>(`repos/${repo}/actions/runs?branch=${branch}&event=push&per_page=1`, {
+      timeout: 15,
+    }),
+    ghApi<Tree>(`repos/${repo}/git/trees/${branch}?recursive=1`, { timeout: 20 }),
   ]);
-  const last = (runs?.workflow_runs || [])[0];
-  const paths: string[] = (tree?.tree || []).map((x: any) => x.path);
+  const last = runsRes.ok ? (runsRes.data.workflow_runs || [])[0] : undefined;
+  const paths: string[] = (treeRes.ok ? treeRes.data.tree || [] : []).map((x) => x.path);
   const cfg = config();
   const [hosts, vercel] = await Promise.all([kamalDeploy(repo, paths), vercelProjects.get()]);
   const hosting = hostingFacts({
@@ -57,7 +99,7 @@ async function project(repo: string): Promise<any> {
     vercel: vercelHolds(repo, vercel.names),
     kept: projectHosting(cfg, repo),
   });
-  const prs = (pulls || []).length;
+  const prs = (pullsRes.ok ? pullsRes.data : []).length;
   return {
     repo,
     name: info.name,
@@ -151,13 +193,12 @@ export function saveProjects(repos: unknown[]) {
 }
 
 export const allRepos = swr<any[]>("repos", 600_000, async () => {
-  const [orgs] = await run(["gh", "api", "user/orgs"], { timeout: 15 });
-  const owners: (string | null)[] = [null, ...(orgs || []).map((o: any) => o.login)];
+  const orgs = await ghApi<Org[]>("user/orgs", { timeout: 15 });
+  const owners: (string | null)[] = [null, ...(orgs.ok ? orgs.data.map((o) => o.login ?? "") : []).filter(Boolean)];
   const lists = await Promise.all(
     owners.map((owner) =>
-      run(
+      ghCli<RepoListEntry[]>(
         [
-          "gh",
           "repo",
           "list",
           ...(owner ? [owner] : []),
@@ -166,14 +207,14 @@ export const allRepos = swr<any[]>("repos", 600_000, async () => {
           "--json",
           "nameWithOwner,description,isPrivate,isArchived,pushedAt",
         ],
-        { timeout: 30 },
+        { json: true, timeout: 30 },
       ),
     ),
   );
   return lists
-    .flatMap(([d]) => d || [])
-    .filter((r: any) => !r.isArchived)
-    .sort((a: any, b: any) => (b.pushedAt || "").localeCompare(a.pushedAt || ""));
+    .flatMap((res) => (res.ok ? res.data : []))
+    .filter((r) => !r.isArchived)
+    .sort((a, b) => (b.pushedAt || "").localeCompare(a.pushedAt || ""));
 });
 
 export const publicRepos = async () =>

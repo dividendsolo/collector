@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import { renamedRepo, renamedStages } from "../lib/rename-repo";
 import type { Config } from "../lib/server/config";
-import { ConfigFileError, configToWrite, repoRenameOf, writeConfig } from "../lib/server/config";
+import { configToWrite, repoRenameOf, writeConfig } from "../lib/server/config";
 import { CONFIG_PATH, STAGES_PATH } from "../lib/server/paths";
 import { readStageFile } from "../lib/server/stages";
+import { StateFileError } from "../lib/server/state-file";
 
 function renameConfig(): boolean {
   if (!fs.existsSync(CONFIG_PATH)) {
@@ -14,7 +15,7 @@ function renameConfig(): boolean {
   try {
     cfg = configToWrite();
   } catch (e) {
-    if (!(e instanceof ConfigFileError)) throw e;
+    if (!(e instanceof StateFileError)) throw e;
     console.error(e.message);
     return false;
   }
@@ -46,7 +47,7 @@ function renameStages(): boolean {
   try {
     cfg = configToWrite();
   } catch (e) {
-    if (!(e instanceof ConfigFileError)) throw e;
+    if (!(e instanceof StateFileError)) throw e;
     console.error(e.message);
     return false;
   }

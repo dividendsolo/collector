@@ -14,6 +14,7 @@ import {
   type StoreComment,
   TYPE,
 } from "@/lib/card-store";
+import { READ_INTERVALS } from "@/lib/intervals";
 import { moveTime } from "@/lib/journey";
 import { AGENT_STACK_STATUSES } from "@/lib/statuses";
 import { useApi } from "./data";
@@ -398,7 +399,7 @@ function StoreCardPage({
 export function CardPage({ repo, number }: { repo: string; number: number }) {
   const { data, error, mutate } = useApi<{ card: StoreCard | null; events: CardEvent[]; comments?: StoreComment[] }>(
     `/api/card-store?repo=${encodeURIComponent(repo)}&n=${number}`,
-    60_000,
+    READ_INTERVALS.apiDefault,
   );
   if (!data && error)
     return (

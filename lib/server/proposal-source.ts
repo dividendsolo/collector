@@ -1,7 +1,8 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { SOURCE_NAME, sourceNameFor } from "@/lib/proposal-schema";
 import { STATE_DIR } from "./paths";
+import { saveStateText } from "./state-file";
 
 export const SOURCE_DIR = path.join(STATE_DIR, "proposals");
 
@@ -27,8 +28,7 @@ export function writeSource(id: string, text: string): string {
   if (!SOURCE_NAME.test(name)) throw new ProposalSourceError(`"${id}" is not a proposal id`);
   const file = fileIn(name);
   if (!file) throw refused(name);
-  mkdirSync(SOURCE_DIR, { recursive: true });
-  writeFileSync(file, text, "utf8");
+  saveStateText(file, text);
   return name;
 }
 

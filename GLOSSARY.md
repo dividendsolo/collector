@@ -29,7 +29,7 @@ Everything Collector read from one machine at one moment: its jobs, ports, conne
 _Avoid_: poll, read, dump
 
 **Stale**:
-Said of a row drawn from a snapshot older than the page's own read interval. A stale row shows its age instead of its state.
+Said of a row drawn from a snapshot older than the page's own read interval, whose length lives in `lib/intervals.ts`. A stale row shows its age instead of its state.
 _Avoid_: old, outdated, late
 
 **Tailnet**:

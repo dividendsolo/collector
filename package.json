@@ -14,6 +14,7 @@
     "lint": "biome check . && bin/no-comments && bin/token-lint",
     "format": "biome check --write .",
     "test": "vitest run",
+    "check": "bun run typecheck && bun run lint && bun run test",
     "check:config": "bun scripts/check-config.ts",
     "settings": "bun scripts/settings.ts",
     "full-roast": "bun scripts/full-roast.ts",
@@ -21,7 +22,7 @@
     "oss-release": "bun oss/release.ts"
   },
   "dependencies": {
-    "@xyflow/react": "^12.12.1",
+    "@xyflow/react": "^13.1.0",
     "drizzle-orm": "0.45.4",
     "next": "16.4.6",
     "postgres": "^4.3.0",

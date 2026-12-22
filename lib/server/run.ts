@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
-import { commandEnv, githubOff } from "./gh";
+import { commandEnv, GITHUB_OFF_MESSAGE, githubOff } from "./gh";
 import { attemptsFor, backoffDelay, type RetryOptions } from "./retry";
 
 export interface RunResult {
@@ -15,11 +15,9 @@ export interface RunOptions extends RetryOptions {
   env?: NodeJS.ProcessEnv;
 }
 
-export const GITHUB_OFF = "GitHub is off: the install's answer to the GitHub question was no";
-
 function once(cmd: string[], opts: RunOptions): Promise<RunResult> {
   if (path.basename(cmd[0]) === "gh" && githubOff())
-    return Promise.resolve({ ok: false, stdout: "", error: GITHUB_OFF });
+    return Promise.resolve({ ok: false, stdout: "", error: GITHUB_OFF_MESSAGE });
   return new Promise<RunResult>((resolve) => {
     let out = "";
     let err = "";
