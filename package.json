@@ -9,6 +9,7 @@
     "build": "next build",
     "motion:css": "bun scripts/motion-css.ts",
     "postbuild": "bun scripts/build-stamp.ts",
+    "prestart": "bun scripts/apply-update.ts --swap-only",
     "start": "next start -H 127.0.0.1 -p ${COLLECTOR_PORT:-4000}",
     "typecheck": "tsc --noEmit",
     "lint": "biome check . && bin/no-comments && bin/token-lint",

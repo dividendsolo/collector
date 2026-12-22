@@ -246,7 +246,9 @@ was, and nothing restarts. `bun scripts/rebuild-if-stale.ts --check` is the read
 The dashboard runs the same check against `origin/main` and, while a newer commit is waiting, a bar above the panels
 says which build the page is serving. Update runs that job on the spot: `--now` skips the five-minute wait, and
 `--status <file>` writes each phase to a file the page reads, so a failed build is reported in the bar and the page
-keeps serving the build it had. The page's server reads `origin/main` without holding up any other request: one fetch
+keeps serving the build it had. Update restarts the launchd job that runs the page, whatever that job is called
+(`COLLECTOR_LABEL` names another). A Collector that no launchd job runs, such as one started in a terminal, cannot
+restart itself: the bar says the new version is ready, and `bun start` puts it in service. The page's server reads `origin/main` without holding up any other request: one fetch
 at a time, given up after 15 seconds, and the answer is kept for ten minutes.
 
 `install.sh` does not install that job, so a Collector installed the usual way never updates by itself: the bar is how
