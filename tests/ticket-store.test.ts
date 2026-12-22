@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,11 +55,12 @@ const freePort = () =>
     });
   });
 
-const settle = () => new Promise((done) => setTimeout(done, 10));
+let configStamp = Date.now() / 1000;
 
 const configure = async (url: string) => {
   writeFileSync(configPath, JSON.stringify({ store: { url, key: KEY_NAME } }));
-  await settle();
+  configStamp += 1;
+  utimesSync(configPath, configStamp, configStamp);
 };
 
 const store = (path: string, init: RequestInit = {}) =>

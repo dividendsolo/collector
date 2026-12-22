@@ -1,8 +1,9 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { windowReader } from "@/lib/server/window-place";
+import { timingException } from "./timing-exception";
 
 const dir = mkdtempSync(path.join(tmpdir(), "window-reader-"));
 const starts = path.join(dir, "starts");
@@ -55,10 +56,12 @@ describe("windowReader", () => {
 
   it("ends its process after it sits idle", async () => {
     writeFileSync(starts, "");
-    const reader = windowReader({ command, idleMs: 50 });
+    const reader = windowReader({
+      command,
+      idleMs: 1000 * timingException(0.05, "time limit", "the reader has to sit idle for the limit"),
+    });
     stop = reader.stop;
     await reader.read();
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(reader.running()).toBe(false);
+    await vi.waitFor(() => expect(reader.running()).toBe(false), { timeout: 5_000, interval: 10 });
   });
 });

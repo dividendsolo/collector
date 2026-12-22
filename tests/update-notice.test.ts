@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { SERVED, sleepSync, writeStamp } from "@/lib/rebuild";
 import { readUpdateRun, startUpdate, updateNotice, updateRunning, updateRunPath } from "@/lib/update";
+import { timingException } from "./timing-exception";
 
 const ROOT = process.cwd();
 const STAMP_SCRIPT = path.join(ROOT, "scripts", "build-stamp.ts");
@@ -123,10 +124,13 @@ describe("the notice for a newer version", () => {
     git(w.live, "config", "protocol.ext.allow", "always");
     git(w.live, "remote", "set-url", "origin", `ext::sh -c echo% fetch% >>% ${calls};% sleep% 30`);
     git(w.live, "update-ref", "-d", "refs/remotes/origin/main");
+    const timeoutMs = 1000 * timingException(1.5, "time limit", "a fetch that hangs has to reach the limit");
+    const probeMs =
+      1000 * timingException(0.05, "responsiveness", "a timer fires on time only if nothing blocks the server");
     const started = Date.now();
-    const first = updateNotice(w.live, { fresh: true, timeoutMs: 1500 });
-    const second = updateNotice(w.live, { fresh: true, timeoutMs: 1500 });
-    const other = await new Promise<number>((done) => setTimeout(() => done(Date.now() - started), 50));
+    const first = updateNotice(w.live, { fresh: true, timeoutMs });
+    const second = updateNotice(w.live, { fresh: true, timeoutMs });
+    const other = await new Promise<number>((done) => setTimeout(() => done(Date.now() - started), probeMs));
     expect(other).toBeLessThan(500);
     const [a, b] = await Promise.all([first, second]);
     expect(Date.now() - started).toBeLessThan(5000);

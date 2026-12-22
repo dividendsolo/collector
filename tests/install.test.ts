@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { timingException } from "./timing-exception";
 
 const ROOT = process.cwd();
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), "utf8");
@@ -154,6 +155,7 @@ function frameWorld(
     payments?: boolean;
     env?: string;
     hang?: string;
+    timeout?: number;
     account?: string;
     name?: boolean;
     piped?: boolean;
@@ -363,7 +365,7 @@ exit 1
     cwd: ROOT,
     encoding: "utf8",
     input,
-    timeout: 20_000,
+    timeout: tools.timeout ?? 20_000,
     killSignal: "SIGKILL",
     env: {
       ...process.env,
@@ -1003,11 +1005,14 @@ describe("install.sh stops on end of input (collector#27)", () => {
     expect(elapsed).toBeLessThan(5_000);
   });
 
-  it("fails a frameWorld child that never exits after 20 s, with its stdout and stderr in the message", () => {
+  it("fails a frameWorld child that never exits at its time limit, with its stdout and stderr in the message", () => {
     const started = Date.now();
     let message = "";
     try {
-      frameWorld(["--container", "no", "--start-at-login", "no"], "", undefined, { hang: "bun" });
+      frameWorld(["--container", "no", "--start-at-login", "no"], "", undefined, {
+        hang: "bun",
+        timeout: 1000 * timingException(2, "time limit", "an installer that never exits has to reach the limit"),
+      });
     } catch (error) {
       message = (error as Error).message;
     }
@@ -1015,9 +1020,9 @@ describe("install.sh stops on end of input (collector#27)", () => {
     expect(message).toContain("waiting for an answer");
     expect(message).toContain("stdout:");
     expect(message).toContain("stderr:");
-    expect(elapsed).toBeGreaterThanOrEqual(18_000);
-    expect(elapsed).toBeLessThan(30_000);
-  }, 40_000);
+    expect(elapsed).toBeGreaterThanOrEqual(1_900);
+    expect(elapsed).toBeLessThan(10_000);
+  });
 });
 
 describe("README, for a stranger", () => {
