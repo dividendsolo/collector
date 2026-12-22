@@ -2,17 +2,21 @@ import { runText } from "./run";
 
 export const GATEWAY_LABEL = "ai.hermes.gateway";
 
+const RUNTIME_JOB = ".hermes.runtime.";
+
+const RUNTIME_GATEWAY = /-m hermes_cli\.main(?: --profile default)? gateway run\b/;
+
 export const TICKER_STALE_S = 600;
 
 export const GATEWAY_SETTLE_S = 15 * 60;
 
 export const GATEWAY_START_S = 10 * 60;
 
-export const kickstartArgs = (uid = process.getuid?.() ?? 0) => [
+export const kickstartArgs = (uid = process.getuid?.() ?? 0, label = GATEWAY_LABEL) => [
   "/bin/launchctl",
   "kickstart",
   "-k",
-  `gui/${uid}/${GATEWAY_LABEL}`,
+  `gui/${uid}/${label}`,
 ];
 
 export function parsePid(out: string, code: number): string | null {
@@ -23,8 +27,26 @@ export function parsePid(out: string, code: number): string | null {
 export const pidFromRun = (r: { ok: boolean; stdout: string; error: string | null }) =>
   parsePid(r.stdout, r.ok ? 0 : 1);
 
-export async function gatewayPid(): Promise<string | null> {
-  return pidFromRun(await runText(["/bin/launchctl", "list", GATEWAY_LABEL], { timeout: 5 }));
+export async function gatewayPid(label = GATEWAY_LABEL): Promise<string | null> {
+  return pidFromRun(await runText(["/bin/launchctl", "list", label], { timeout: 5 }));
+}
+
+export async function gatewayLabel(uid = process.getuid?.() ?? 0, run = runText): Promise<string> {
+  const listed = await run(["/bin/launchctl", "list"], { timeout: 5 });
+  const jobs = listed.stdout.split("\n").map((line) => {
+    const [pid, , label = ""] = line.split("\t");
+    return { up: /^\d+$/.test(pid), label: label.trim() };
+  });
+  if (jobs.some((j) => j.label === GATEWAY_LABEL && j.up)) return GATEWAY_LABEL;
+  let stopped: string | undefined;
+  for (const { up, label } of jobs) {
+    if (!label.includes(RUNTIME_JOB)) continue;
+    const job = await run(["/bin/launchctl", "print", `gui/${uid}/${label}`], { timeout: 5 });
+    if (!RUNTIME_GATEWAY.test(job.stdout)) continue;
+    if (up) return label;
+    stopped ??= label;
+  }
+  return stopped ?? GATEWAY_LABEL;
 }
 
 export interface GatewayStart {
@@ -54,14 +76,14 @@ export async function startGateway({
 }: {
   uid?: number;
   run?: typeof runText;
-  read?: () => Promise<string | null>;
+  read?: (label: string) => Promise<string | null>;
   waitMs?: number;
 } = {}): Promise<GatewayStart> {
-  const kick = await run(kickstartArgs(uid), { timeout: 20 });
-  const pid = await waitPid(read, waitMs);
+  const label = await gatewayLabel(uid, run);
+  const kick = await run(kickstartArgs(uid, label), { timeout: 20 });
+  const pid = await waitPid(() => read(label), waitMs);
   if (pid) return { ok: true, state: "running", pid };
   const tail = kick.error ? ` (${kick.error})` : "";
-  if (pid === null)
-    return { ok: false, state: null, why: `launchd has no ${GATEWAY_LABEL} job on this machine${tail}` };
-  return { ok: false, state: "stopped", why: kick.error || `${GATEWAY_LABEL} is not running after the kickstart` };
+  if (pid === null) return { ok: false, state: null, why: `launchd has no ${label} job on this machine${tail}` };
+  return { ok: false, state: "stopped", why: kick.error || `${label} is not running after the kickstart` };
 }

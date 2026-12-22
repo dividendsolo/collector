@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { kickstartArgs, parsePid, pidFromRun, startGateway } from "@/lib/server/hermes";
+import { gatewayLabel, kickstartArgs, parsePid, pidFromRun, startGateway } from "@/lib/server/hermes";
 import { warnings } from "@/lib/server/warnings";
 
 const DRIVER = `import datetime, json, os, sys, tempfile, time
@@ -19,11 +19,12 @@ if spec.get("plist"):
     os.makedirs(os.path.join(home, "Library", "LaunchAgents"), exist_ok=True)
     open(os.path.join(home, "Library", "LaunchAgents", "ai.hermes.gateway.plist"), "w").close()
 now = datetime.datetime.now(datetime.timezone.utc)  # main() hands every reader the snapshot's own time
-ps = lambda cmd: spec.get("etime") if cmd == ["ps", "-o", "etime=", "-p", spec["pid"]] else None
-print(json.dumps(collect.hermes_gateway(now, home=home, pid=lambda label: spec["pid"], ps=ps)))`;
+ps = lambda cmd: spec.get("etime") if cmd == ["ps", "-o", "etime=", "-p", spec["pid"] or spec.get("runtime")] else None
+print(json.dumps(collect.hermes_gateway(now, home=home, pid=lambda label: spec["pid"], ps=ps, runtime=lambda: spec.get("runtime"))))`;
 
 const read = (spec: {
   pid: string | null;
+  runtime?: string | null;
   plist?: boolean;
   ticker_age_s?: number;
   ticker_text?: string;
@@ -32,6 +33,33 @@ const read = (spec: {
   JSON.parse(
     execFileSync("python3", ["-c", DRIVER], { input: JSON.stringify(spec), encoding: "utf8" }),
   ) as Gateway | null;
+
+const RUNTIME = "com.example.hermes.runtime.";
+const LISTED = `PID\tStatus\tLabel\n12\t0\t${RUNTIME}aa\n957\t0\t${RUNTIME}bb\n`;
+const GATEWAY = "exec python3 -m hermes_cli.main --profile default gateway run --quiet";
+const WORK = "exec python3 -m hermes_cli.main --profile work gateway run --quiet";
+const OTHER = "exec python3 -m hermes_cli.main dashboard";
+
+const RUNTIME_DRIVER = `import json, os, sys
+sys.path.insert(0, os.getcwd())
+import collect
+spec = json.load(sys.stdin)
+def read(cmd):
+    return spec["listed"] if cmd == ["launchctl", "list"] else spec["jobs"].get(cmd[2].rpartition(".")[2])
+print(json.dumps(collect.runtime_gateway_pid(read)))`;
+
+const runtimePid = (listed: string, jobs: Record<string, string>) =>
+  JSON.parse(
+    execFileSync("python3", ["-c", RUNTIME_DRIVER], { input: JSON.stringify({ listed, jobs }), encoding: "utf8" }),
+  ) as string | null;
+
+const launchd =
+  (listed: string, jobs: Record<string, string>, seen: string[][] = []) =>
+  async (cmd: string[]) => {
+    seen.push(cmd);
+    const stdout = cmd[1] === "list" ? listed : cmd[1] === "print" ? (jobs[cmd[2].split(".").pop() ?? ""] ?? "") : "";
+    return { ok: true, stdout, error: null };
+  };
 
 interface Gateway {
   installed: boolean;
@@ -64,6 +92,23 @@ describe("collect.py's gateway read", () => {
   });
   it("counts a plist launchd has not loaded as an installed job that is not running", () => {
     expect(read({ pid: null, plist: true })).toEqual(gw({ running: false, pid: null, ticker_age_s: null }));
+  });
+  it("reads the desktop app's gateway as running while the old job's plist is still on disk", () => {
+    expect(read({ pid: null, plist: true, runtime: "957", ticker_age_s: 30, etime: "03:07" })).toEqual(
+      gw({ pid: "957", ticker_age_s: 30, uptime_s: 187 }),
+    );
+  });
+  it("reads a desktop app's gateway job that is loaded and stopped as down", () => {
+    expect(read({ pid: null, runtime: "" })).toEqual(gw({ running: false, pid: null, ticker_age_s: null }));
+  });
+  it("keeps the old job when both run", () => {
+    expect(read({ pid: "1064", runtime: "957" })?.pid).toBe("1064");
+  });
+  it("finds the desktop app's gateway by the job's command, not by its name alone", () => {
+    expect(runtimePid(LISTED, { aa: OTHER, bb: GATEWAY })).toBe("957");
+    expect(runtimePid(LISTED, { aa: OTHER, bb: WORK })).toBeNull();
+    expect(runtimePid(LISTED.replace("957", "-"), { aa: OTHER, bb: GATEWAY })).toBe("");
+    expect(runtimePid("", {})).toBeNull();
   });
   it("reads no ticker file, and a file that holds no number, as no age", () => {
     expect(read({ pid: "1064", ticker_text: "" })?.ticker_age_s).toBeNull();
@@ -178,8 +223,31 @@ describe("the Start Hermes button", () => {
       },
       read: async () => "4242",
     });
-    expect(seen).toEqual([kickstartArgs(501)]);
+    expect(seen).toEqual([["/bin/launchctl", "list"], kickstartArgs(501)]);
     expect(r).toEqual({ ok: true, state: "running", pid: "4242" });
+  });
+  it("kickstarts the desktop app's gateway job, and reads that job's PID, when the app runs the gateway", async () => {
+    const seen: string[][] = [];
+    const read: string[] = [];
+    const r = await startGateway({
+      uid: 501,
+      waitMs: 0,
+      run: launchd(LISTED, { aa: OTHER, bb: GATEWAY }, seen),
+      read: async (label) => {
+        read.push(label);
+        return "957";
+      },
+    });
+    expect(r.ok).toBe(true);
+    expect(seen.at(-1)).toEqual(kickstartArgs(501, `${RUNTIME}bb`));
+    expect(read).toEqual([`${RUNTIME}bb`]);
+  });
+  it("picks the job to start: a running old job, then the app's gateway, then the old label", async () => {
+    const old = `${LISTED}1064\t0\tai.hermes.gateway\n`;
+    expect(await gatewayLabel(501, launchd(old, { bb: GATEWAY }))).toBe("ai.hermes.gateway");
+    expect(await gatewayLabel(501, launchd(old.replace("1064", "-"), { bb: GATEWAY }))).toBe(`${RUNTIME}bb`);
+    expect(await gatewayLabel(501, launchd(LISTED.replace("957", "-"), { bb: GATEWAY }))).toBe(`${RUNTIME}bb`);
+    expect(await gatewayLabel(501, launchd(LISTED, { bb: WORK }))).toBe("ai.hermes.gateway");
   });
   it("waits for the PID the kickstart brings up, then answers with it", async () => {
     let reads = 0;
