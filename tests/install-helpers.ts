@@ -163,7 +163,7 @@ case "$1" in
     printf '%s\\n' "$*" >> ${sitesLog}
     ${cannedSites}exit 0
     ;;
-  *scripts/projects.ts | *scripts/vendors.ts)
+  *scripts/projects.ts | *scripts/vendors.ts | */scripts/install-save.ts)
     exec ${BUN} "$@"
     ;;
 esac

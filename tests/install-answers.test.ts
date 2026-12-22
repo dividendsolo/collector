@@ -111,7 +111,7 @@ describe("install.sh asks which status pages to watch (collector#20)", () => {
     const w = frameWorld(answers, "\n", existing, world);
     expect(w.code).toBe(0);
     expect(w.stdout).toContain("  5. [x] Stripe (https://www.stripe-status.com)");
-    expect(w.cfg().vendors).toEqual([...chosen, { ...stripe, attention: true }]);
+    expect(w.cfg().vendors).toEqual([{ ...stripe }, ...chosen]);
     expect(badConfigValues(w.cfg())).toEqual([]);
   });
 
@@ -140,7 +140,7 @@ describe("install.sh asks which status pages to watch (collector#20)", () => {
     const w = frameWorld(answers, "\n", existing, world);
     expect(w.code).toBe(0);
     expect(w.stdout).toContain("  5. [x] Google Cloud (https://status.cloud.google.com)");
-    expect(w.cfg().vendors).toEqual([...chosen, { ...google, attention: true }]);
+    expect(w.cfg().vendors).toEqual([{ ...google }, ...chosen]);
   });
 
   it("offers each page once on a second install, when config.json already holds it", () => {
@@ -446,6 +446,7 @@ describe("install.sh writes the same config.json as main for the flag answers (c
       container: "no",
       start_at_login: "no",
       github: "yes",
+      store: { url: `http://127.0.0.1:${storePort}`, key: "CARD_STORE_KEY" },
       cards: "local",
       services: [
         { name: "example.com", url: "https://example.com" },
@@ -460,7 +461,6 @@ describe("install.sh writes the same config.json as main for the flag answers (c
         "octo-user/example": [{ provider: "stripe", key: "EXAMPLE_STRIPE_KEY" }],
         "octo-user/library": [{ provider: "polar", key: "LIBRARY_POLAR_TOKEN" }],
       },
-      store: { url: `http://127.0.0.1:${storePort}`, key: "CARD_STORE_KEY" },
     };
     expect(w.cfg()).toEqual(expected);
     expect(w.raw()).toBe(`${JSON.stringify(expected, null, 2)}\n`);

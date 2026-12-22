@@ -540,6 +540,24 @@ describe("install.sh asks where the cards live (collector#12)", () => {
     expect(w.cfg().board.label_repos).toEqual(["mine/kept"]);
   });
 
+  it("a re-run that moves the cards from the store on this Mac to GitHub: drops the store and writes the first board", () => {
+    const existing = JSON.stringify({
+      cards: "local",
+      store: { url: "http://127.0.0.1:4100", key: "CARD_STORE_KEY" },
+    });
+    const w = frameWorld(
+      ["--container", "no", "--start-at-login", "no", "--github", "yes", "--cards", "github"],
+      "",
+      existing,
+      { gh: "signed-in", login: "octo-user" },
+    );
+    expect(w.code).toBe(0);
+    expect(w.cfg().cards).toBe("github");
+    expect(w.cfg().store).toBeUndefined();
+    expect(w.cfg().board.lanes["needs-triage"]).toBeNull();
+    expect(w.cfg().board.label_repos).toEqual(["octo-user/one", "octo-user/two"]);
+  });
+
   it("with --container yes and --cards local: the collector container gets the key the store got", () => {
     const w = frameWorld(["--container", "yes", "--start-at-login", "no", "--github", "no", "--cards", "local"]);
     expect(w.code).toBe(0);

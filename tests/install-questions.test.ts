@@ -258,6 +258,13 @@ describe("install.sh asks about the other machines to watch (collector#15)", () 
     expect(w.cfg().machines).toEqual([{ name: "laptop" }, { name: "VPS", ssh: "div@203.0.113.5" }]);
   });
 
+  it("unticks the only remote machine saved, and the save takes it out", () => {
+    const existing = `${JSON.stringify({ machines: [{ name: "here" }, { name: "vps", ssh: "vps" }] })}\n`;
+    const w = frameWorld(answers, "\n", existing, { ssh: { config: "Host vps\n", answers: ["vps"] } });
+    expect(w.code).toBe(0);
+    expect(w.cfg().machines).toEqual([{ name: "here" }]);
+  });
+
   it("menu item 8 replaces the answer: 1,2 then 8 and 1 saves only dev", () => {
     const w = frameWorld([], "n\nn\n\n1,2\n8\n1\n\n", undefined, {
       ssh: { config: SSH_CONFIG, answers: ["dev", "vps"] },
@@ -372,7 +379,7 @@ describe("install.sh asks about the AI providers it can read (collector#16)", ()
     const existing = `${JSON.stringify({ aiProviders: ["openai", "minimax"] })}\n`;
     const w = frameWorld(answers, "\n", existing, everyProvider);
     expect(w.code).toBe(0);
-    expect(w.cfg().aiProviders).toEqual(["minimax", "openai"]);
+    expect(w.cfg().aiProviders).toEqual(["openai", "minimax"]);
   });
 
   it("offers exactly the providers Collector has a reader for", () => {
