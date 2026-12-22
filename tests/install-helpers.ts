@@ -289,7 +289,14 @@ exit 1
     input,
     timeout: tools.timeout ?? 120_000,
     killSignal: "SIGKILL",
-    env: { ...process.env, HOME: home, COLLECTOR_CONFIG: config, COLLECTOR_ENV: envPath, PATH: `${bin}:/usr/bin:/bin` },
+    env: {
+      ...process.env,
+      COLLECTOR_WAIT_TRIES: "1",
+      HOME: home,
+      COLLECTOR_CONFIG: config,
+      COLLECTOR_ENV: envPath,
+      PATH: `${bin}:/usr/bin:/bin`,
+    },
   });
   if (r.error || r.signal === "SIGKILL")
     throw new Error(

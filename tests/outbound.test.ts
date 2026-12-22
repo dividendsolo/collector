@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { getJson, HttpError, TimeoutError, why } from "@/lib/server/http";
 import { backoffDelay, MAX_ATTEMPTS, withRetry } from "@/lib/server/retry";
 import { run, runText } from "@/lib/server/run";
+import { timingException } from "./timing-exception";
 
 const servers: http.Server[] = [];
 
@@ -39,19 +40,30 @@ describe("a call that never answers is given up on (repo standard S2)", () => {
   it("times out when the server never responds", async () => {
     const url = await silent();
     const t = Date.now();
-    await expect(getJson(`${url}/hang`, {}, 0.3, { attempts: 1 })).rejects.toBeInstanceOf(TimeoutError);
+    await expect(
+      getJson(`${url}/hang`, {}, timingException(0.3, "time limit", "a silent server has to reach the limit"), {
+        attempts: 1,
+      }),
+    ).rejects.toBeInstanceOf(TimeoutError);
     expect(Date.now() - t).toBeLessThan(3000);
   });
 
   it("names the limit it gave up at, so a log reads plainly", async () => {
     const url = await silent();
-    const err = await getJson(`${url}/hang`, {}, 0.2, { attempts: 1 }).catch((e) => e);
+    const err = await getJson(
+      `${url}/hang`,
+      {},
+      timingException(0.2, "time limit", "the message names the limit it reached"),
+      { attempts: 1 },
+    ).catch((e) => e);
     expect(why(err)).toBe("timed out");
     expect((err as Error).message).toBe("timed out after 0.2 s");
   });
 
   it("kills a command that never exits after its timeout", async () => {
-    const r = await runText([process.execPath, "-e", "setTimeout(() => {}, 60000)"], { timeout: 0.3 });
+    const r = await runText([process.execPath, "-e", "setTimeout(() => {}, 60000)"], {
+      timeout: timingException(0.3, "time limit", "a command that never exits has to reach the limit"),
+    });
     expect(r.ok).toBe(false);
     expect(r.error).toBe("timed out after 0.3 s");
   });

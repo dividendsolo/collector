@@ -2604,7 +2604,7 @@ if not isinstance(body.get("cards"), list):
 wait_for_store() {
   waited=0
   reason=""
-  while [ "$waited" -lt 15 ]; do
+  while [ "$waited" -lt "${COLLECTOR_WAIT_TRIES:-15}" ]; do
     if reason="$(store_answer "$1" 2>&1)"; then
       return 0
     fi
@@ -2633,7 +2633,7 @@ start_kiri_engine() {
     nohup "$(find_kiri)" daemon >/dev/null 2>&1 &
   fi
   waited=0
-  while [ "$waited" -lt 60 ]; do
+  while [ "$waited" -lt "${COLLECTOR_WAIT_TRIES:-60}" ]; do
     kiri_engine_runs && return 0
     waited=$((waited + 1))
     sleep 1
@@ -2738,7 +2738,7 @@ open_dashboard() {
   command -v open >/dev/null 2>&1 || return 0
   if command -v python3 >/dev/null 2>&1; then
     waited=0
-    while [ "$waited" -lt 15 ]; do
+    while [ "$waited" -lt "${COLLECTOR_WAIT_TRIES:-15}" ]; do
       if [ -n "${server_pid:-}" ] && ! kill -0 "$server_pid" 2>/dev/null; then
         break
       fi

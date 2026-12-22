@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { timingException } from "./timing-exception";
 
 const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "collector-gh-")));
 const bin = path.join(dir, "bin");
@@ -109,7 +110,10 @@ describe("one gh module speaks to gh (collector#33)", () => {
 
   it("gives error when gh times out", async () => {
     fakeGh("sleep 5");
-    const r = await ghCli(["auth", "token"], { timeout: 0.2, attempts: 1 });
+    const r = await ghCli(["auth", "token"], {
+      timeout: timingException(0.2, "time limit", "a gh that hangs has to reach the limit"),
+      attempts: 1,
+    });
     expect(r.kind).toBe("error");
     if (!r.ok) expect(r.error).toContain("timed out");
   });
