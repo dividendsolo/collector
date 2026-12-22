@@ -220,7 +220,7 @@ const runningSchema = z.object({
   name: z.string().nullable(),
   seconds: z.number(),
   model: z.string().optional(),
-  provider: z.string().optional(),
+  provider: z.string().nullable().optional(),
   tmux: z.literal(true).optional(),
   pane: z.string().optional(),
   feature: z.string().optional(),
