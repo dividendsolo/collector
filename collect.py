@@ -1157,9 +1157,43 @@ def alive(pid):
         return False
 
 
+def capacity_stints(scratch):
+    """The foreman's live stints from `capacity.json`, the slot table agent-stack#1179 moved them to, each
+    {pid, role, repo, card}; None when the file is missing or holds no list, so an older foreman's `slots.json`
+    still answers. A stint marked done holds no slot while its verify gate runs (agent-stack#1028)."""
+    try:
+        with open(os.path.join(scratch, "capacity.json")) as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    slots = data.get("slots") if isinstance(data, dict) else None
+    if not isinstance(slots, list):
+        return None
+    rows = []
+    for stint in slots:
+        if not isinstance(stint, dict) or stint.get("done") is True:
+            continue
+        pid = stint.get("pid")
+        if not isinstance(pid, int) or isinstance(pid, bool):
+            continue
+        role, repo, card = stint.get("role") or stint.get("kind"), stint.get("repo"), stint.get("number")
+        if role not in ("build", "review") or not isinstance(repo, str) or not repo:
+            continue
+        if not isinstance(card, int) or isinstance(card, bool):
+            continue
+        if not alive(pid):
+            continue
+        rows.append({"pid": pid, "role": role, "repo": repo, "card": card})
+    return rows
+
+
 def slot_stints(scratch):
-    """The foreman's live build and review stints from `slots.json`, each {pid, role, repo, card}. A build stint
-    whose builder is done (`builder-done-<pid>`) holds no slot while its verify gate runs (agent-stack#1028)."""
+    """The foreman's live build and review stints, each {pid, role, repo, card}: from the foreman's `capacity.json`
+    slot table when it has one, otherwise from the `slots.json` stint table an older foreman still writes. A build
+    stint whose builder is done holds no slot while its verify gate runs (agent-stack#1028)."""
+    live = capacity_stints(scratch)
+    if live is not None:
+        return live
     try:
         with open(os.path.join(scratch, "slots.json")) as f:
             data = json.load(f)
@@ -1268,7 +1302,8 @@ def waiting_step(path=WAITING_STEP):
 def crew_read(running, steps=(), scratch=FOREMAN, pause_file=PAUSE_FILE, gh_file=GH_BACKOFF,
               waiting_file=WAITING_STEP):
     """The foreman's positions on this machine: each build and review slot free or held, from the foreman's stint
-    table in `slots.json`, and whether `~/.hermes/runs-paused` stops the ticks. A build stint whose builder is
+    table in `capacity.json` (`slots.json` on a foreman older than agent-stack#1179), and whether
+    `~/.hermes/runs-paused` stops the ticks. A build stint whose builder is
     done holds no slot while its verify gate runs; the gate is its own `gates` row, from `gate-running/` and
     `gate-queue/` with the gate's step file. `waiting` carries the waiting crew's own step file while its run is
     live. No foreman folder, no crew: null."""
