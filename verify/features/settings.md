@@ -81,7 +81,7 @@ None. An answer the server refuses comes back as a message on the page and
 
 ## Proof
 
-`.claude/skills/verify-collector/features/settings.proof.mjs`
+`verify/features/settings.proof.mjs`
 
 ## Gotchas
 

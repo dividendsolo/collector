@@ -17,7 +17,7 @@ copy from the commit, on its own free port, and removes it when it ends.
 
 ## The feature map
 
-**`.claude/skills/verify-collector/features/`** — one `<id>.md` per user-facing
+**`verify/features/`** — one `<id>.md` per user-facing
 feature (Feature, Who, Sub-features, Paths, Should see, States to exercise,
 Live areas, Setup, Wrong turns, Leads to, Files, Proof, Gotchas — all required)
 beside its `<id>.proof.mjs`, which exports `paths` and `wrongTurns`, one async

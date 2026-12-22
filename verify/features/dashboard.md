@@ -89,7 +89,7 @@ None. Every path is the app with no `config.json`, so a run seeds nothing.
 
 ## Proof
 
-`.claude/skills/verify-collector/features/dashboard.proof.mjs`
+`verify/features/dashboard.proof.mjs`
 
 ## Gotchas
 

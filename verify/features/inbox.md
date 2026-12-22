@@ -63,7 +63,7 @@ None. A message that arrived is handled or unhandled; neither is a refusal.
 
 ## Proof
 
-`.claude/skills/verify-collector/features/inbox.proof.mjs`
+`verify/features/inbox.proof.mjs`
 
 ## Gotchas
 
