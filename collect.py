@@ -2855,6 +2855,8 @@ def tailnet_reasons(jobs, state):
 
 
 HERMES_GATEWAY_LABEL = "ai.hermes.gateway"
+HERMES_RUNTIME_JOB = ".hermes.runtime."
+HERMES_RUNTIME_GATEWAY = re.compile(r"-m hermes_cli\.main(?: --profile default)? gateway run\b")
 GATEWAY_TICKER = ".hermes/cron/ticker_last_success"
 GATEWAY_TICKER_STALE = 600
 
@@ -2875,6 +2877,25 @@ def launchctl_pid(label):
             found = value.strip().strip(";").strip('"')
             return "" if found in ("", "0", "-") else found
     return ""
+
+
+def runtime_gateway_pid(read=read_command):
+    """The PID of the gateway the Hermes desktop app runs, "" when launchd has that job and nothing runs, or None with
+    no such job. The app names its jobs `<vendor>.hermes.runtime.<id>`, so the id is not known ahead, and the
+    job's own command says whether it is the default profile's gateway."""
+    found = None
+    for line in (read(["launchctl", "list"]) or "").splitlines():
+        pid, _, label = line.partition("\t")
+        label = label.rpartition("\t")[2].strip()
+        if HERMES_RUNTIME_JOB not in label:
+            continue
+        job = read(["launchctl", "print", f"gui/{os.getuid()}/{label}"]) or ""
+        if not HERMES_RUNTIME_GATEWAY.search(job):
+            continue
+        if pid.strip().isdigit():
+            return pid.strip()
+        found = ""
+    return found
 
 
 def ticker_age(now, path):
@@ -2898,12 +2919,16 @@ def process_uptime(pid, ps=read_command):
         return None
 
 
-def hermes_gateway(now, home=HOME, pid=launchctl_pid, ps=read_command):
-    """This machine's Hermes gateway: whether launchd runs `ai.hermes.gateway`, how long its process has been up, and
-    how long ago its cron ticker last succeeded. None on a machine with no such job — no plist, and launchd does not know the label — which is a machine
+def hermes_gateway(now, home=HOME, pid=launchctl_pid, ps=read_command, runtime=runtime_gateway_pid):
+    """This machine's Hermes gateway: whether launchd runs `ai.hermes.gateway` or the Hermes desktop app's own job for
+    it, how long its process has been up, and how long ago its cron ticker last succeeded. None on a machine with
+    neither job — no plist, and launchd does not know the label — which is a machine
     without Hermes, and the page draws no row for it. A job loaded with no PID is installed and not running, which is
     the row that matters. `now` is the snapshot's time, as every reader here takes it."""
     running = pid(HERMES_GATEWAY_LABEL)
+    if not running:
+        desktop = runtime()
+        running = running if desktop is None else desktop
     plist = os.path.join(home, "Library/LaunchAgents", HERMES_GATEWAY_LABEL + ".plist")
     if running is None and not os.path.exists(plist):
         return None
