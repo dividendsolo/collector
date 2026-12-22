@@ -92,6 +92,7 @@ export function frameWorld(
     account?: string;
     name?: boolean;
     piped?: boolean;
+    noInput?: boolean;
     menu?: boolean;
     steps?: [string, string][];
     xcodeEats?: boolean;
@@ -298,7 +299,7 @@ exit 1
   const r = spawnSync(program, argv, {
     cwd: ROOT,
     encoding: "utf8",
-    input,
+    ...(tools.noInput ? { stdio: ["ignore", "pipe", "pipe"] as const } : { input }),
     timeout: tools.timeout ?? 120_000,
     killSignal: "SIGKILL",
     env: {

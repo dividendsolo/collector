@@ -33,6 +33,13 @@ describe("install.sh asks for the user's first name (collector#22)", () => {
     expect(parseEnv(w.env()).COLLECTOR_OWNER).toBe("grace");
   });
 
+  it("takes the account's first name when the script runs from a file with no input at all, as a login job runs it", () => {
+    const w = frameWorld(answers, "", undefined, { account: "Ada Lovelace", name: true, noInput: true });
+    expect(w.code).toBe(0);
+    expect(w.out).not.toContain("no answer to");
+    expect(parseEnv(w.env()).COLLECTOR_OWNER).toBe("Ada");
+  });
+
   it("answers with no prompt from --name", () => {
     const w = frameWorld([...answers, "--name", "Ada"], "");
     expect(w.code).toBe(0);

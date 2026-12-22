@@ -413,7 +413,9 @@ esac
 headless=1
 if [ -f "$0" ] && [ "$(head -c 2 "$0" 2>/dev/null)" = "#!" ]; then
   exec 3<&0
-  headless=0
+  if [ -t 0 ] || [ ! -c /dev/stdin ]; then
+    headless=0
+  fi
 elif [ -z "${COLLECTOR_NO_TTY:-}" ] && (: < /dev/tty) 2>/dev/null; then
   exec 3< /dev/tty
   headless=0
@@ -497,6 +499,8 @@ if ! command -v bun >/dev/null 2>&1; then
     die "bun was installed to $BUN_BIN but is not on PATH: open a new terminal and run this again"
 fi
 say "bun $(bun --version)"
+say "Installing packages"
+( cd "$src" && bun install < /dev/null ) || die "bun install failed"
 
 command -v python3 >/dev/null 2>&1 ||
   say "note: python3 is not installed. Collector reads every machine with it (collect.py), so its job and agent rows stay empty until it is: https://www.python.org/downloads/"
@@ -2877,8 +2881,6 @@ if [ "$cards" = local ] && [ "$mode" = folder ] && [ "$start_at_login" = yes ] &
   store_in_login_job=1
 fi
 if [ "$mode" = folder ]; then
-  say "Installing packages"
-  bun install || die "bun install failed"
   say "Building"
   bun run build || die "bun run build failed"
 fi

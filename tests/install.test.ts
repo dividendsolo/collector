@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { INSTALL, ONE_COMMAND, ours, ROOT, read } from "./install-helpers";
+import { frameWorld, INSTALL, ONE_COMMAND, ours, ROOT, read } from "./install-helpers";
 
 vi.setConfig({ testTimeout: 120_000 });
 
@@ -38,6 +38,19 @@ describe("install.sh", () => {
     expect(INSTALL).toContain("COLLECTOR_PORT");
     expect(INSTALL).toContain("bun start");
   });
+  it.each(["yes", "no"])(
+    "installs the packages before it runs any script of its own, with --container %s",
+    (container) => {
+      const w = frameWorld(["--container", container, "--start-at-login", "no"], "\n");
+      expect(w.code).toBe(0);
+      const calls = w.bun.trim().split("\n");
+      const installed = calls.indexOf("install");
+      const firstScript = calls.findIndex((call) => /scripts\/\S+\.ts/.test(call));
+      expect(installed).toBeGreaterThanOrEqual(0);
+      expect(firstScript).toBeGreaterThan(installed);
+      expect(calls.filter((call) => call === "install")).toHaveLength(1);
+    },
+  );
   it("installs the folder it is run from, even as `sh install.sh` with no path in `$0`", () => {
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "collector-install-")));
     fs.writeFileSync(path.join(dir, "install.sh"), INSTALL);
