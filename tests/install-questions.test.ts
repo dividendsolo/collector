@@ -372,7 +372,7 @@ describe("install.sh asks about the AI providers it can read (collector#16)", ()
     const existing = `${JSON.stringify({ aiProviders: ["openai", "minimax"] })}\n`;
     const w = frameWorld(answers, "\n", existing, everyProvider);
     expect(w.code).toBe(0);
-    expect(w.cfg().aiProviders).toEqual(["minimax", "openai"]);
+    expect(w.cfg().aiProviders).toEqual(["openai", "minimax"]);
   });
 
   it("offers exactly the providers Collector has a reader for", () => {

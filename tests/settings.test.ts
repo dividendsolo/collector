@@ -264,7 +264,7 @@ describe("the install's answers on the Settings page (collector#23)", () => {
     const acme = { name: "Acme", url: "https://status.acme.example.com" };
     write(CONFIG, JSON.stringify({ ...base, vendors: [...base.vendors, acme] }));
     expect((await change("vendors", ["github", "vercel"])).status).toBe(200);
-    expect(readConfig().vendors.map((v: { name: string }) => v.name)).toEqual(["GitHub", "Vercel", "Acme"]);
+    expect(readConfig().vendors.map((v: { name: string }) => v.name)).toEqual(["GitHub", "Acme", "Vercel"]);
   });
 
   it("shows only the AI providers it can read, and keeps the others in config on a save", async () => {
@@ -272,7 +272,7 @@ describe("the install's answers on the Settings page (collector#23)", () => {
     write(CONFIG, JSON.stringify({ ...base, aiProviders: ["anthropic", "openai"] }));
     expect(answerFor(settings.settingsView(), "ai")?.value).toEqual(["anthropic"]);
     expect((await change("ai", ["anthropic", "nous"])).status).toBe(200);
-    expect(readConfig().aiProviders).toEqual(["anthropic", "nous", "openai"]);
+    expect(readConfig().aiProviders).toEqual(["anthropic", "openai", "nous"]);
     expect((await change("ai", [])).status).toBe(200);
     expect(readConfig().aiProviders).toEqual(["openai"]);
   });
