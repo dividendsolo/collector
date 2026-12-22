@@ -1,4 +1,5 @@
 import { activeCardSessionCards, cardStartOf, withCardSessions } from "@/lib/card-start";
+import { isRead, type MachineRecord } from "@/lib/snapshot";
 import { lastAi } from "./ai";
 import { boardError } from "./board";
 import { readCardSessions } from "./card-sessions";
@@ -15,6 +16,14 @@ import { lastVendors } from "./vendors";
 import { warnings } from "./warnings";
 import { lastX, xUsage } from "./x";
 
+export function pageMachines(machines: MachineRecord[]): MachineRecord[] {
+  return machines.map((machine) => {
+    if (!isRead(machine)) return machine;
+    const { inbox: _inbox, briefs: _briefs, ...rest } = machine;
+    return rest as MachineRecord;
+  });
+}
+
 export async function state() {
   const [snap, , catalog, publicList, reach, opens] = await Promise.all([
     snapshot.get(),
@@ -26,7 +35,7 @@ export async function state() {
   ]);
   const cfg = config();
   const sessions = readCardSessions();
-  const machines = withCardSessions(structuredClone(snap.machines), sessions, opens, snap.at);
+  const machines = withCardSessions(structuredClone(pageMachines(snap.machines)), sessions, opens, snap.at);
   const x = lastX();
   const list = warnings({
     machines,

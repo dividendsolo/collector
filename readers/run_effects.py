@@ -5,7 +5,7 @@ import os
 import re
 import shlex
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime
 
 from readers.hermes_db import open_read
@@ -209,7 +209,17 @@ def shown_path(path):
     return "~" + path[at:] if at != -1 else path
 
 
-def matched_session(state_db, job_id, at, finished=None, prompt=None):
+@contextmanager
+def state_read(state_db, con=None):
+    """The open read of state.db a caller already holds, or one of its own, closed after."""
+    if con is not None:
+        yield con
+        return
+    with closing(open_read(state_db)) as own:
+        yield own
+
+
+def matched_session(state_db, job_id, at, finished=None, prompt=None, con=None):
     """The id of the cron session an execution ran, or None when no single session is clearly its own.
 
     An older Hermes names the session `cron_<job_id>_*`, matched by start time (within ten minutes). A current one
@@ -224,7 +234,7 @@ def matched_session(state_db, job_id, at, finished=None, prompt=None):
     except (TypeError, ValueError):
         return None
     try:
-        with closing(open_read(state_db)) as con:
+        with state_read(state_db, con) as con:
             row = con.execute(
                 "select id from sessions where id glob ? and abs(started_at - ?) <= 600 "
                 "order by abs(started_at - ?) limit 1",
@@ -243,7 +253,7 @@ def matched_session(state_db, job_id, at, finished=None, prompt=None):
     return ids[0] if len(ids) == 1 else None
 
 
-def session_effects(state_db, session_id):
+def session_effects(state_db, session_id, con=None):
     """What one finished run changed: the cards, emails, commits and files its tool calls name, `(value, reason)`.
 
     This opens the session's own row in state.db and hands `read` the tool calls it holds, so a run with no row, no
@@ -253,7 +263,7 @@ def session_effects(state_db, session_id):
     if not os.path.exists(state_db):
         return empty, "no state.db on this machine"
     try:
-        with closing(open_read(state_db)) as con:
+        with state_read(state_db, con) as con:
             row = con.execute("select cwd from sessions where id = ?", (session_id,)).fetchone()
             cwd = row[0] if row else None
             calls = [raw for (raw,) in con.execute(
@@ -275,6 +285,21 @@ def read_runs(db, state_db=None, keep=10, prompts=None):
     """
     if not os.path.exists(db):
         return {}, "no executions table on this machine"
+    state = None
+    try:
+        state = open_read(state_db) if state_db and os.path.exists(state_db) else None
+    except sqlite3.Error:
+        pass
+    try:
+        return runs_with_effects(db, state_db, state, keep, prompts or {})
+    finally:
+        if state is not None:
+            state.close()
+
+
+def runs_with_effects(db, state_db, state, keep, prompts):
+    """What `read_runs` answers, with `state` the one open read of state.db every run shares: opening it anew for each
+    run cost more than all the queries."""
     runs, sessions = {}, {}
     try:
         with closing(open_read(db)) as con:
@@ -284,7 +309,7 @@ def read_runs(db, state_db=None, keep=10, prompts=None):
                 run = {"at": started or claimed, "finished": finished, "status": status,
                        "error": (error or "")[:300], "delivery": delivery}
                 if finished:
-                    session = matched_session(state_db, job_id, run["at"], finished, (prompts or {}).get(job_id))
+                    session = matched_session(state_db, job_id, run["at"], finished, prompts.get(job_id), state)
                     if session:
                         sessions.setdefault(session, []).append(run)
                 runs.setdefault(job_id, []).append(run)
@@ -292,5 +317,5 @@ def read_runs(db, state_db=None, keep=10, prompts=None):
         return {}, "the executions table could not be read"
     for session, claimed_by in sessions.items():
         if len(claimed_by) == 1:
-            claimed_by[0]["effects"] = session_effects(state_db, session)[0]
+            claimed_by[0]["effects"] = session_effects(state_db, session, state)[0]
     return runs, (None if runs else "no execution in Hermes's table")
