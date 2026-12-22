@@ -23,6 +23,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
@@ -269,6 +270,13 @@ def read_command(cmd, timeout=10):
     return done.stdout if done.returncode == 0 else None
 
 
+def together(*reads):
+    """What each of `reads` returns, in their order, all run at once: nearly all of a read is waiting for another
+    program to answer. The first one that raises raises here, as it would in a plain call."""
+    with ThreadPoolExecutor(max_workers=len(reads)) as pool:
+        return [asked.result() for asked in [pool.submit(read) for read in reads]]
+
+
 def timer_units(listed):
     """`systemctl list-timers --all` output -> [(timer, the unit it starts)], as systemd lists them. The columns
     are NEXT, LEFT, LAST, PASSED, UNIT, ACTIVATES; a unit name holds no space, so the two are found by name."""
@@ -391,24 +399,26 @@ def systemd_jobs(now):
     """Every systemd timer on this machine, the system's and this user's, each with its next run, its last run
     and the last exit of the service it starts. A machine with no systemd, or none running (a Mac, a
     container), has no timers and shows no error."""
-    jobs = []
-    for scope in ([], ["--user"]):
-        listed = read_command(["systemctl", *scope, "list-timers", "--all", "--no-pager", "--no-legend"])
-        if not listed:
-            continue
-        units = timer_units(listed)
-        if not units:
-            continue
-        timers = read_command(["systemctl", *scope, "show", "--no-pager",
-                               "-p", "Id", "-p", "ActiveState", "-p", "TimersCalendar",
-                               "-p", "NextElapseUSecRealtime", "-p", "LastTriggerUSec",
-                               *[u for u, _ in units]]) or ""
-        services = sorted({s for _, s in units if s})
-        exits = read_command(["systemctl", *scope, "show", "--no-pager",
+    system, own = together(lambda: scope_timers([], now), lambda: scope_timers(["--user"], now))
+    return system + own
+
+
+def scope_timers(scope, now):
+    """The timers of one systemd: the system's (`[]`) or this user's (`["--user"]`)."""
+    listed = read_command(["systemctl", *scope, "list-timers", "--all", "--no-pager", "--no-legend"])
+    units = timer_units(listed or "")
+    if not units:
+        return []
+    services = sorted({s for _, s in units if s})
+    timers, exits = together(
+        lambda: read_command(["systemctl", *scope, "show", "--no-pager",
+                              "-p", "Id", "-p", "ActiveState", "-p", "TimersCalendar",
+                              "-p", "NextElapseUSecRealtime", "-p", "LastTriggerUSec",
+                              *[u for u, _ in units]]),
+        lambda: read_command(["systemctl", *scope, "show", "--no-pager",
                               "-p", "Id", "-p", "ExecMainStatus", "-p", "Result", "-p", "ExecMainExitTimestamp",
-                              *services]) or ""
-        jobs += parse_timers(listed, timers, exits, now)
-    return jobs
+                              *services]))
+    return parse_timers(listed, timers or "", exits or "", now)
 
 
 DOCKER_BINS = ("docker", "/usr/local/bin/docker", "/opt/homebrew/bin/docker")
@@ -468,14 +478,36 @@ def process_cwd(pid):
     return tools.cwd_lsof(out)[0]
 
 
-def process_ttys():
-    """pid -> the terminal each process runs on, from `ps -axo pid=,tty=`: `??` on macOS and `?` on Linux for none."""
-    ttys = {}
-    for line in (read_command(["ps", "-axo", "pid=,tty="]) or "").splitlines():
-        fields = line.split()
-        if len(fields) == 2:
-            ttys[fields[0]] = fields[1]
-    return ttys
+def process_table(own=None):
+    """Every process on this machine, from two `ps` reads the whole snapshot shares, as the texts its readers take:
+    `commands` (pid, etime, command), `args` (pid, command) and `details` (pid, ppid, user, etime, comm), with
+    `ttys`, pid -> the terminal it runs on (`??` on macOS and `?` on Linux for none), and `links`, each (pid, ppid).
+
+    A process that is its own parent says nothing: read as a parent it would only make a loop. This program's own
+    children are left out of the commands: one caught before it starts its own program still carries this program's
+    command line, config and all, and a watched name in that config would read as running."""
+    own = str(own or os.getpid())
+    wide, full = together(
+        lambda: read_command(["ps", "-axo", "pid=,ppid=,user=,tty=,etime=,comm="]),
+        lambda: read_command(["ps", "-axo", "pid=,ppid=,etime=,command="]))
+    commands, args, details, ttys, links = [], [], [], {}, []
+    for line in (full or "").splitlines():
+        parts = line.split(None, 3)
+        if len(parts) == 4 and parts[1] != own:
+            commands.append(f"{parts[0]} {parts[2]} {parts[3]}")
+            args.append(f"{parts[0]} {parts[3]}")
+    for line in (wide or "").splitlines():
+        parts = line.split(None, 5)
+        if len(parts) < 5:
+            continue
+        pid, ppid, user, tty, etime = parts[:5]
+        ttys[pid] = tty
+        if pid != ppid:
+            links.append((pid, ppid))
+        if len(parts) == 6:
+            details.append(f"{pid} {ppid} {user} {etime} {parts[5]}")
+    return {"commands": "\n".join(commands), "args": "\n".join(args), "details": "\n".join(details),
+            "ttys": ttys, "links": links}
 
 
 def verify_runs():
@@ -629,79 +661,63 @@ NETTOP_FIELDS = "bytes_in,bytes_out"
 
 
 def network_texts():
-    """What each network tool on this machine printed, handed to `network.read`."""
-    ssh = sshd_read()
+    """What each network tool on this machine printed, handed to `network.read` with what `ps` printed."""
     linux = platform.system() == "Linux"
-    texts = {
-        "addresses": interface_addresses(),
-        "ps": read_command(["ps", "-axo", "pid=,ppid=,user=,etime=,comm="]) or "",
-        "ps_args": read_command(["ps", "-axo", "pid=,args="]) if linux else None,
-        "ssh_text": ssh[1] if ssh else None,
-        "ssh_source": ssh[0] if ssh else None,
-        "firewall": firewall_read(),
-        "netmap": tailnet_netmap_text(),
-        "tailnet_status": tailnet_status_text(),
+    asked = {
+        "ssh": sshd_read,
+        "addresses": interface_addresses,
+        "firewall": firewall_read,
+        "netmap": tailnet_netmap_text,
+        "tailnet_status": tailnet_status_text,
     }
-    if platform.system() == "Darwin":
-        texts["sw_vers"] = read_command(["sw_vers"])
-    else:
-        texts["os_release"] = read_text("/etc/os-release") if os.path.exists("/etc/os-release") else None
     if linux:
-        texts["ss_listen"] = read_command(["sudo", "-n", "ss", "-tulnp"]) or read_command(["ss", "-tulnp"]) or ""
-        texts["ss_established"] = read_command(["ss", "-tnpi"]) or ""
+        asked["ss_listen"] = lambda: read_command(["sudo", "-n", "ss", "-tulnp"]) or read_command(["ss", "-tulnp"]) or ""
+        asked["ss_established"] = lambda: read_command(["ss", "-tnpi"]) or ""
     else:
-        texts["lsof_listen"] = (read_command([LSOF, "-nP", "-iTCP", "-sTCP:LISTEN"]) or "") + "\n" + (
-            read_command([LSOF, "-nP", "-iUDP"]) or "")
-        texts["lsof_established"] = read_command([LSOF, "-nP", "-iTCP", "-sTCP:ESTABLISHED"]) or ""
-        texts["nettop"] = read_command([NETTOP, "-P", "-L", "1", "-n", "-J", NETTOP_FIELDS]) or ""
+        asked["lsof_tcp"] = lambda: read_command([LSOF, "-nP", "-iTCP", "-sTCP:LISTEN"]) or ""
+        asked["lsof_udp"] = lambda: read_command([LSOF, "-nP", "-iUDP"]) or ""
+        asked["lsof_established"] = lambda: read_command([LSOF, "-nP", "-iTCP", "-sTCP:ESTABLISHED"]) or ""
+        asked["nettop"] = lambda: read_command([NETTOP, "-P", "-L", "1", "-n", "-J", NETTOP_FIELDS]) or ""
+    if platform.system() == "Darwin":
+        asked["sw_vers"] = lambda: read_command(["sw_vers"])
+    texts = dict(zip(asked, together(*asked.values())))
+    ssh = texts.pop("ssh")
+    texts.update(ssh_text=ssh[1] if ssh else None, ssh_source=ssh[0] if ssh else None)
+    if not linux:
+        texts["lsof_listen"] = texts.pop("lsof_tcp") + "\n" + texts.pop("lsof_udp")
+    if platform.system() != "Darwin":
+        texts["os_release"] = read_text("/etc/os-release") if os.path.exists("/etc/os-release") else None
     return texts
 
 
-def network_read():
+def network_read(texts, table):
     """This machine's Network section (collector#65, collector#66): what it listens on, who can connect to it, what
     it is connected out to, and what its sshd allows. No ss and no lsof is not an error — the section reads empty,
-    the way every other read here does without its tool."""
-    value, _ = network.read(network_texts())
+    the way every other read here does without its tool. `texts` is `network_texts()`, `table` `process_table()`."""
+    args = table["args"] if platform.system() == "Linux" else None
+    value, _ = network.read({**texts, "ps": table["details"], "ps_args": args})
     return value
 
 
-def child_pids(links=None):
-    """pid -> the pids started under it, from `ps -axo pid=,ppid=`. A leftover often holds no socket itself: the
-    server it started listens (a shell runs `bun start`, and the server under that holds the port)."""
+def child_pids(links):
+    """pid -> the pids started under it, from the table's (pid, ppid) links. A leftover often holds no socket itself:
+    the server it started listens (a shell runs `bun start`, and the server under that holds the port)."""
     children = {}
-    for pid, ppid in parent_links() if links is None else links:
+    for pid, ppid in links:
         children.setdefault(ppid, []).append(pid)
     return children
 
 
-def parent_links():
-    """(pid, ppid) for each line of `ps -axo pid=,ppid=`: one read of the machine's parentage, which both the children
-    map (a leftover's server) and the walk up to tmux (collector#37) are built from. A process that is its own parent
-    says nothing: read as a parent it would only make a loop."""
-    links = []
-    for line in (read_command(["ps", "-axo", "pid=,ppid="]) or "").splitlines():
-        fields = line.split()
-        if len(fields) == 2 and fields[0] != fields[1]:
-            links.append((fields[0], fields[1]))
-    return links
-
-
-def parent_pids(links=None):
-    """pid -> the pid it runs under, the same `ps -axo pid=,ppid=` read the other way."""
-    return dict(parent_links() if links is None else links)
-
-
-def running_agents():
+def running_agents(table, ports):
     """One row per agent run: a Hermes agent working in a card worktree (<repo>/.worktrees/<build|review>-<card>),
     a running Claude Code or Codex session, with its own folder, card and model, the work script on the cards it says
     it is on now, and the process left behind in a worktree nothing works on. While a verify run is going on for the
-    card's commit, the row shows that verify and its own time."""
-    out = read_command(["ps", "-axo", "pid=,etime=,command="]) or ""
-    links = parent_links()
+    card's commit, the row shows that verify and its own time. `table` is `process_table()`, `ports` `listen_ports()`."""
+    out, links = table["commands"], table["links"]
     steps, verifies = work_steps(), verify_runs()
     heads = verify_heads() if verifies else {}
     rows = tools.worktrees(out, steps=steps, verifying={heads[c] for c, _, _ in verifies if c in heads},
-                           ports=listen_ports(), children=child_pids(links), agent_model=agent_model)[0]
+                           ports=ports, children=child_pids(links), agent_model=agent_model)[0]
     found = {(row["repo"], row["kind"], row["card"]): row
              for row in tools.steps(rows, steps, int(time.time()), WORK_SCRIPT)[0]}
     for commit, feature, secs in sorted(verifies, key=lambda v: v[2]):
@@ -710,8 +726,8 @@ def running_agents():
             continue
         row = found.setdefault(key, {"repo": key[0], "kind": key[1], "card": key[2], "type": "script", "name": WORK_SCRIPT})
         row.update(kind="verify", feature=feature, seconds=secs)
-    return ([found[k] for k in sorted(found)] + tools.sessions(out, ttys=process_ttys(),
-                                                               parents=parent_pids(links),
+    return ([found[k] for k in sorted(found)] + tools.sessions(out, ttys=table["ttys"],
+                                                               parents=dict(links),
                                                                cwd_of=process_cwd, facts_of=git_facts)[0])
 
 
@@ -1481,11 +1497,10 @@ def launchd_job(label):
     return (done.returncode == 0, done.stdout)
 
 
-def watch_rows(now):
+def watch_rows(now, table):
     """One row per watched agent (collector#54), from the entries config.json gave this machine: `readers/watch.py`
-    reads them, from one `ps` of this machine's processes and `launchctl list <label>` for each launchd entry."""
-    ps_out = read_command(["ps", "-axo", "pid=,etime=,command="]) or ""
-    return watch_reader.read(WATCH, now, ps_out=ps_out, jobs=launchd_job, self_pid=os.getpid(),
+    reads them, from `process_table()` and `launchctl list <label>` for each launchd entry."""
+    return watch_reader.read(WATCH, now, ps_out=table["commands"], jobs=launchd_job, self_pid=os.getpid(),
                              home=HOME, ok_exits=OK_EXITS)[0]
 
 
@@ -1524,6 +1539,45 @@ def inbox_rows(home=HOME, tail=INBOX_TAIL):
     return value
 
 
+def process_reads(now):
+    """The parts of a snapshot that read the machine's processes, which all share one `process_table()`."""
+    table, ports, texts = together(process_table, listen_ports, network_texts)
+    return running_agents(table, ports), network_read(texts, table), watch_rows(now, table)
+
+
+def snapshot(now):
+    """This machine's whole snapshot. Its parts wait on different programs and files, so they are read at once."""
+    (running, networks, watched), tailnet, hermes_rows, scheduled, timers, containers, gateway, profiles = together(
+        lambda: process_reads(now),
+        tailscale_state,
+        lambda: hermes_jobs(now) if HERMES_ON else [],
+        lambda: scheduled_jobs(now),
+        lambda: systemd_jobs(now),
+        lambda: docker_jobs(now),
+        lambda: hermes_gateway(now) if HERMES_ON else None,
+        lambda: hermes_profiles() if HERMES_ON else [])
+    return {
+        "host": socket.gethostname(),
+        "tz": time.strftime("%Z"),
+        "now": now.isoformat(),
+        "jobs": tailnet_reasons(hermes_rows + scheduled + timers + containers, tailnet),
+        "tailscale": tailnet,
+        "hermes_gateway": gateway,
+        "briefs": briefs_read(),
+        "network": networks,
+        "watch": watched,
+        "notices": notices_rows(now),
+        "inbox": inbox_rows(),
+        "running": running,
+        "crew": crew_read(running, work_steps()) if CREW_ON else None,
+        "host_broken": host_broken(),
+        "stuck_reviews": stuck_reviews(),
+        "pull_deploys": pull_deploys(),
+        "profiles": profiles,
+        "disk": disk_read(),
+    }
+
+
 def main():
     if len(sys.argv) > 2 and sys.argv[2] == "brief":
         print(json.dumps(brief_file(sys.argv[3] if len(sys.argv) > 3 else "")))
@@ -1541,30 +1595,7 @@ def main():
         print(json.dumps(foreman_runs(sys.argv[3] if len(sys.argv) > 3 else "")))
         return
     now = datetime.now(timezone.utc).astimezone()
-    tailnet = tailscale_state()
-    running = running_agents()
-    print(json.dumps({
-        "host": socket.gethostname(),
-        "tz": time.strftime("%Z"),
-        "now": now.isoformat(),
-        "jobs": tailnet_reasons((hermes_jobs(now) if HERMES_ON else [])
-                               + scheduled_jobs(now) + systemd_jobs(now)
-                               + docker_jobs(now), tailnet),
-        "tailscale": tailnet,
-        "hermes_gateway": hermes_gateway(now) if HERMES_ON else None,
-        "briefs": briefs_read(),
-        "network": network_read(),
-        "watch": watch_rows(now),
-        "notices": notices_rows(now),
-        "inbox": inbox_rows(),
-        "running": running,
-        "crew": crew_read(running, work_steps()) if CREW_ON else None,
-        "host_broken": host_broken(),
-        "stuck_reviews": stuck_reviews(),
-        "pull_deploys": pull_deploys(),
-        "profiles": hermes_profiles() if HERMES_ON else [],
-        "disk": disk_read(),
-    }))
+    print(json.dumps(snapshot(now)))
 
 
 if __name__ == "__main__":
