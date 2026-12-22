@@ -66,7 +66,7 @@ is not in the table.
 
 ## Proof
 
-`.claude/skills/verify-collector/features/cron.proof.mjs`
+`verify/features/cron.proof.mjs`
 
 ## Gotchas
 

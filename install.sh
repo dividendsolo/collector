@@ -2,6 +2,9 @@
 
 set -eu
 
+install_collector() {
+
+
 REPO_URL="${COLLECTOR_REPO_URL:-https://github.com/dividendsolo/collector.git}"
 REF="${COLLECTOR_REF:-main}"
 DIR=""
@@ -410,7 +413,9 @@ esac
 headless=1
 if [ -f "$0" ] && [ "$(head -c 2 "$0" 2>/dev/null)" = "#!" ]; then
   exec 3<&0
-  headless=0
+  if [ -t 0 ] || [ ! -c /dev/stdin ]; then
+    headless=0
+  fi
 elif [ -z "${COLLECTOR_NO_TTY:-}" ] && (: < /dev/tty) 2>/dev/null; then
   exec 3< /dev/tty
   headless=0
@@ -494,6 +499,8 @@ if ! command -v bun >/dev/null 2>&1; then
     die "bun was installed to $BUN_BIN but is not on PATH: open a new terminal and run this again"
 fi
 say "bun $(bun --version)"
+say "Installing packages"
+( cd "$src" && bun install < /dev/null ) || die "bun install failed"
 
 command -v python3 >/dev/null 2>&1 ||
   say "note: python3 is not installed. Collector reads every machine with it (collect.py), so its job and agent rows stay empty until it is: https://www.python.org/downloads/"
@@ -516,8 +523,50 @@ ask_yes_no() {
   done
 }
 
-ask_container() { ask_yes_no "Run Collector in a container?" container; }
-ask_start_at_login() { ask_yes_no "Start Collector when you log in?" start_at_login; }
+menu_ok() { [ -t 3 ] && [ -z "${COLLECTOR_NO_MENU:-}" ]; }
+
+pick() {
+  picked="$(bun "$src/scripts/pick.ts" "$@")" || exit 130
+}
+
+menu_changes() {
+  changes=""
+  for item in $1; do
+    was=0
+    now=0
+    if in_words "$item" "$2"; then was=1; fi
+    if in_words "$item" "$3"; then now=1; fi
+    if [ "$was" != "$now" ]; then changes="$changes $item"; fi
+  done
+  printf '%s' "$changes"
+}
+
+section() {
+  [ -t 3 ] || return 0
+  width="$(stty size < /dev/tty 2>/dev/null | awk '{print $2}')"
+  case "$width" in
+    "" | *[!0-9]*) width=80 ;;
+  esac
+  if [ "$width" -lt 40 ]; then width=80; fi
+  if [ "$width" -gt 100 ]; then width=100; fi
+  title="─── ${1} "
+  rule="$title"
+  n=$((${#1} + 5))
+  while [ "$n" -lt "$width" ]; do
+    rule="${rule}─"
+    n=$((n + 1))
+  done
+  printf '\n\033[1;36m%s\033[0m\n' "$rule"
+}
+
+ask_container() {
+  section "Container"
+  ask_yes_no "Run Collector in a container?" container
+}
+ask_start_at_login() {
+  section "Start at login"
+  ask_yes_no "Start Collector when you log in?" start_at_login
+}
 
 env_value() {
   [ -f "$ENV_PATH" ] || return 0
@@ -533,6 +582,7 @@ account_name() {
 }
 
 ask_name() {
+  section "Your first name"
   saved="$(env_value COLLECTOR_OWNER)"
   default="${saved:-$(account_name)}"
   while :; do
@@ -601,7 +651,17 @@ ask_card_store() {
 }
 
 ask_cards() {
+  section "Cards"
   say "The board reads cards from one place: a card store on this Mac, GitHub issues, or a card store you run on a server."
+  if menu_ok; then
+    set -- one "Where do your cards live?" --default "${cards:-local}" "local=A card store on this Mac"
+    if [ "$github" = yes ]; then set -- "$@" "github=GitHub issues"; fi
+    set -- "$@" "server=A card store on a server"
+    pick "$@"
+    cards="$picked"
+    if [ "$cards" = server ]; then ask_card_store; fi
+    return
+  fi
   while :; do
     if [ "$github" = yes ]; then
       printf 'Cards live in 1) a card store on this Mac, 2) GitHub issues, 3) a card store on a server? [1] '
@@ -703,6 +763,7 @@ ask_hermes() {
     hermes=""
     return 0
   fi
+  section "Hermes"
   say "Collector found $hermes_found_text."
   ask_yes_no "Monitor them, and warn you when a run fails or a job stops running?" hermes
 }
@@ -729,6 +790,7 @@ ask_crew() {
     crew=""
     return 0
   fi
+  section "Crew"
   say "Collector found a foreman folder, with the crew's build and review agents."
   ask_yes_no "Monitor the crew's build and review agents?" crew
 }
@@ -784,6 +846,7 @@ ask_scheduled() {
     scheduled=""
     return 0
   fi
+  section "Your scheduled jobs"
   say "Collector found $scheduled_found_text of your own, not Apple's."
   ask_yes_no "Monitor them, and warn you when a run fails?" scheduled
 }
@@ -797,11 +860,12 @@ try {
   text = fs.readFileSync(path.join(process.argv[1], ".ssh", "config"), "utf8");
 } catch (e) {}
 const names = [];
+const codeHosts = /^(ssh\.)?(github\.com|gitlab\.com|bitbucket\.org|codeberg\.org|ssh\.dev\.azure\.com|vs-ssh\.visualstudio\.com)$/i;
 for (const raw of text.split("\n")) {
   const parts = raw.trim().split(/\s+/);
   if (!parts.length || parts[0].toLowerCase() !== "host") continue;
   for (const name of parts.slice(1)) {
-    if (name.startsWith("-") || /[*?!]/.test(name) || names.includes(name)) continue;
+    if (name.startsWith("-") || /[*?!]/.test(name) || codeHosts.test(name) || names.includes(name)) continue;
     names.push(name);
   }
 }
@@ -834,7 +898,7 @@ test_ssh_host() {
     "" | -*) return 1 ;;
   esac
   command -v ssh >/dev/null 2>&1 || return 1
-  ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$1" 'python3 -c pass' >/dev/null 2>&1
+  ssh -n -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$1" 'python3 -c pass' < /dev/null >/dev/null 2>&1
 }
 
 host_by_number() {
@@ -895,6 +959,7 @@ read_hosts() {
 }
 
 choose_hosts() {
+  section "Other machines"
   machines_saved=""
   machines_failed=""
   if [ "$ssh_hosts_count" -eq 0 ]; then
@@ -914,6 +979,17 @@ choose_hosts() {
     how="Type the numbers or host names to watch, separated by commas, or press Enter for none:"
   fi
   say "Collector reads another machine's jobs by running python3 there over ssh, and warns you when a run on it fails."
+  if menu_ok && [ "$ssh_hosts_count" -gt 0 ]; then
+    set -- many "Which machines should Collector watch?"
+    for name in $ssh_hosts; do set -- "$@" "$name=$name"; done
+    pick "$@"
+    read_hosts "$picked"
+    printf '%s ' "Other hosts to watch, separated by commas, or press Enter for none:"
+    reply=""
+    IFS= read -r reply <&3 || reply=""
+    read_hosts "$reply"
+    return
+  fi
   printf '%s ' "Do you have a VPS, a server or another computer you want Collector to watch? $how"
   reply=""
   IFS= read -r reply <&3 || die "no answer to: Do you have a VPS, a server or another computer you want Collector to watch?"
@@ -1079,6 +1155,18 @@ show_ai_providers() {
 }
 
 ask_ai_usage() {
+  section "AI usage"
+  if menu_ok; then
+    set -- many "Show usage from your AI providers? Collector reads these, and warns you before a limit:"
+    for slug in $ai_readable; do
+      tick=""
+      if in_words "$slug" "$ai_ticked"; then tick="+"; fi
+      set -- "$@" "$tick$slug=$(ai_name "$slug"): Collector reads $(ai_reads "$slug")."
+    done
+    pick "$@"
+    toggle_ai "$(menu_changes "$ai_readable" "$ai_ticked" "$picked")"
+    return
+  fi
   say "Show usage from your AI providers? Collector reads these, and warns you before a limit:"
   show_ai_providers
   printf '%s ' "Type the numbers to change, or press Enter for the ticked ones:"
@@ -1205,7 +1293,42 @@ mark_answered() {
   if ! answered "$1"; then answered_questions="$answered_questions $1"; fi
 }
 
+ask_list_menu() {
+  question "$pick_id" menu_intro
+  set -- many "$(question "$pick_id" menu)"
+  menu_n=0
+  menu_numbers=""
+  menu_ticked=""
+  menu_old_ifs=$IFS
+  IFS=$nl
+  for menu_item in $pick_items; do
+    menu_n=$((menu_n + 1))
+    menu_numbers="$menu_numbers $menu_n"
+    menu_tick=""
+    if pick_has "$menu_item"; then
+      menu_tick="+"
+      menu_ticked="$menu_ticked $menu_n"
+    fi
+    set -- "$@" "$menu_tick$menu_n=$(question "$pick_id" label "$menu_item")"
+  done
+  IFS=$menu_old_ifs
+  pick "$@"
+  pick_toggle "$(menu_changes "$menu_numbers" "$menu_ticked" "$picked")"
+  menu_other="$(question "$pick_id" other)"
+  if [ -n "$menu_other" ]; then
+    printf '%s ' "$menu_other"
+    pick_reply=""
+    IFS= read -r pick_reply <&3 || pick_reply=""
+    pick_toggle "$pick_reply"
+  fi
+}
+
 ask_list() {
+  section "$(question "$pick_id" title)"
+  if menu_ok && [ -n "$pick_items" ]; then
+    ask_list_menu
+    return
+  fi
   question "$pick_id" intro
   pick_show
   question "$pick_id" lead
@@ -1428,6 +1551,9 @@ ask_service_keys() {
 question_services() {
   case "$1" in
     kind) printf 'list' ;;
+    title) printf '%s' "Paid services" ;;
+    menu) printf '%s' "Show other services you pay for? Collector reads each one from a key in .env:" ;;
+    label) printf '%s' "$(service_name "$2"): $(service_says "$2")." ;;
     prepare)
       pick_items="$(words_lines "$services_readable")"
       read_services_ticked
@@ -1533,6 +1659,10 @@ process.stdout.write(urls.join("\n"));
 question_sites() {
   case "$1" in
     kind) printf 'list' ;;
+    title) printf '%s' "Sites" ;;
+    menu) printf '%s' "Which sites should Collector watch? It opens each one once a minute and warns you when one goes down:" ;;
+    label) printf '%s' "$2" ;;
+    other) printf '%s' "Other sites to watch, separated by commas, or press Enter for none:" ;;
     prepare)
       sites_discover
       pick_items="$pick_offered"
@@ -1610,9 +1740,9 @@ projects_discover() {
   project_found=""
   project_existing=""
   if [ "$github" = yes ]; then
-    project_found="$(gh repo list ${github_account:+"$github_account"} --limit 100 --no-archived --json nameWithOwner,pushedAt --jq 'sort_by(.pushedAt) | reverse | .[].nameWithOwner' 2>/dev/null || true)"
+    project_found="$(gh repo list ${github_account:+"$github_account"} --limit 100 --no-archived --visibility private --json nameWithOwner,pushedAt --jq 'sort_by(.pushedAt) | reverse | .[].nameWithOwner' 2>/dev/null || true)"
     if [ -z "$project_found" ]; then
-      say "Collector found no repo in the GitHub account gh is signed in to."
+      say "Collector found no private repo in the GitHub account gh is signed in to."
     fi
     pick_offer "$project_found"
     if [ -n "$pick_offered" ] && [ -n "$sites_ticked" ]; then
@@ -1635,6 +1765,14 @@ process.stdout.write(repos.filter((r) => typeof r === "string").join("\n"));
 question_projects() {
   case "$1" in
     kind) printf 'list' ;;
+    title) printf '%s' "Projects" ;;
+    menu) printf '%s' "Which repos are products?" ;;
+    label) 
+      menu_site="$(project_site "$2" || true)"
+      printf '%s' "$2${menu_site:+ ($menu_site)}"
+       ;;
+    menu_intro) question_projects intro ;;
+    other) printf '%s' "Other repos to track (owner/name), separated by commas, or press Enter for none:" ;;
     prepare)
       projects_discover
       pick_items="$pick_offered"
@@ -1647,9 +1785,9 @@ question_projects() {
       ;;
     intro)
       if [ -n "$project_matches" ]; then
-        say "Collector lists your GitHub repos, newest first, and the site each one serves:"
+        say "Collector lists your private GitHub repos, newest first, and the site each one serves:"
       else
-        say "Collector lists your GitHub repos, newest first:"
+        say "Collector lists your private GitHub repos, newest first:"
       fi
       ;;
     lead) printf '%s' "Enter keeps these, or type the numbers to change and the repos to add (owner/name): " ;;
@@ -1767,6 +1905,9 @@ process.stdout.write(pages.filter((v) => v && typeof v.url === "string" && v.url
 question_vendors() {
   case "$1" in
     kind) printf 'list' ;;
+    title) printf '%s' "Status pages" ;;
+    menu) printf '%s' "Which status pages should Collector watch? It warns you when one shows an incident:" ;;
+    label) printf '%s' "$(vendor_field "$2" 2) ($(vendor_field "$2" 3))" ;;
     prepare)
       vendors_discover
       pick_items="$pick_offered"
@@ -1961,7 +2102,7 @@ ask_payment_key() {
 ask_payment_provider() {
   payment_product="$1"
   payment_current="$(payment_of "$payment_product")"
-  while :; do
+  while ! menu_ok; do
     if [ -n "$payment_current" ]; then
       printf 'Which provider does %s take payments with (stripe, polar, or none)? Press Enter to keep %s: ' "$payment_product" "$(payment_providers_said "$payment_product")"
     else
@@ -1981,6 +2122,15 @@ ask_payment_provider() {
     esac
     break
   done
+  if menu_ok; then
+    first="$(printf '%s' "$payment_current" | awk '{print $1}')"
+    pick one "Which provider does $payment_product take payments with?" --default "${first:-stripe}" "stripe=Stripe" "polar=Polar" "none=None"
+    case "$picked" in
+      none) payment_pick="" ;;
+      "$first") payment_pick="$payment_current" ;;
+      *) payment_pick="$picked" ;;
+    esac
+  fi
   if [ -z "$payment_pick" ]; then
     payment_drop "$payment_product"
     return 0
@@ -1994,6 +2144,7 @@ ask_payment_provider() {
 }
 
 ask_payments() {
+  section "Payments"
   say "Collector reads each product's monthly recurring revenue, subscribers and total revenue from its payment provider, and shows them on the Projects page."
   ask_yes_no "Do any of your products take payments?" payments
   if [ "$payments" != yes ]; then
@@ -2054,6 +2205,7 @@ github_login() { gh api user --jq .login 2>/dev/null || true; }
 github_signed_in() { [ -n "$(github_login)" ]; }
 
 ask_github() {
+  section "GitHub"
   if ! github_answers; then
     say "Collector reads cards, pull requests, merges, CI and deploys from GitHub with the gh command, and gh is not installed: install it from https://cli.github.com/, run gh auth login, then run this install again."
     github=no
@@ -2073,7 +2225,9 @@ ask_github() {
   fi
   if github_signed_in; then
     github_account="$(github_login)"
-    ask_yes_no "Use the GitHub account gh is signed in to, $github_account?" github
+    shown_account="$github_account"
+    if [ -t 3 ]; then shown_account="$(printf '\033[1;33m%s\033[0m' "$github_account")"; fi
+    ask_yes_no "Use the GitHub account gh is signed in to, $shown_account?" github
   else
     github=no
   fi
@@ -2345,154 +2499,8 @@ save_answer() {
   \"payments_ticked\": $(json_array_words "$payments_ticked"),
   \"payment_products\": $(json_array_words "$payment_products")
 }"
-  printf '%s' "$answers_json" | bun -e 'const fs = require("node:fs");
-const answers = JSON.parse(fs.readFileSync(0, "utf8"));
-const file = answers.config;
-let text = null;
-try {
-  text = fs.readFileSync(file, "utf8");
-} catch (e) {
-  if (e.code !== "ENOENT") {
-    console.error(`collector install: cannot read ${file}: ${e.message}`);
-    process.exit(1);
-  }
-}
-let cfg = {};
-if (text !== null) {
-  try {
-    cfg = JSON.parse(text);
-  } catch (e) {
-    console.error(`collector install: ${file} is not valid JSON: ${e.message}`);
-    process.exit(1);
-  }
-  if (!cfg || typeof cfg !== "object" || Array.isArray(cfg)) {
-    console.error(`collector install: ${file} must hold a JSON object`);
-    process.exit(1);
-  }
-}
-cfg.container = answers.container;
-cfg.start_at_login = answers.start_at_login;
-cfg.github = answers.github;
-cfg.cards = answers.cards;
-const hermes = answers.hermes;
-const crew = answers.crew;
-const scheduled = answers.scheduled;
-const machines = answers.machines_saved;
-const machinesTried = answers.machines_tried;
-const aiAnswered = answers.ai_answered;
-const aiTicked = answers.ai_ticked;
-const aiReadable = answers.ai_readable;
-const hereName = () => {
-  const before = Array.isArray(cfg.machines) ? cfg.machines.filter((m) => m && typeof m === "object") : [];
-  const kept = before.find((m) => !m.ssh);
-  return kept && typeof kept.name === "string" && kept.name.trim() ? kept.name : "this machine";
-};
-if (machinesTried) {
-  const before = Array.isArray(cfg.machines) ? cfg.machines.filter((m) => m && typeof m === "object") : [];
-  const here = hereName();
-  const asked = new Set([...answers.ssh_hosts, ...answers.machines_failed, ...machines]);
-  const remotes = before.filter((m) => m.ssh && (!asked.has(m.ssh) || machines.includes(m.ssh)));
-  const added = machines.filter((h) => !remotes.some((m) => m.ssh === h)).map((name) => ({ name, ssh: name }));
-  if (remotes.length || added.length || Array.isArray(cfg.machines)) cfg.machines = [{ name: here }, ...remotes, ...added];
-}
-if (aiAnswered) {
-  const kept = (Array.isArray(cfg.aiProviders) ? cfg.aiProviders : []).filter(
-    (slug) => typeof slug === "string" && !aiReadable.includes(slug),
-  );
-  const next = [...aiTicked, ...kept];
-  if (next.length) cfg.aiProviders = next;
-  else delete cfg.aiProviders;
-}
-if (answers.sites_answered) {
-  const picked = answers.sites_ticked.map((word) => {
-    const [name, url] = word.split("|");
-    return { name, url: url || name };
-  });
-  const offered = answers.site_urls;
-  const before = Array.isArray(cfg.services) ? cfg.services.filter((s) => s && typeof s === "object") : [];
-  const byUrl = new Map(before.filter((s) => typeof s.url === "string").map((s) => [s.url, s]));
-  const kept = before.filter((s) =>
-    typeof s.url === "string" ? !offered.includes(s.url) && !picked.some((p) => p.url === s.url) : true,
-  );
-  const next = [...picked.map((p) => byUrl.get(p.url) ?? p), ...kept];
-  if (next.length) cfg.services = next;
-  else delete cfg.services;
-}
-if (answers.projects_answered) {
-  const picked = answers.projects_ticked;
-  const offered = answers.project_repos;
-  const before = cfg.projects && typeof cfg.projects === "object" ? cfg.projects : {};
-  const known = Array.isArray(cfg.projects) ? cfg.projects.filter((r) => typeof r === "string") : Object.keys(before);
-  const kept = known.filter((repo) => !offered.includes(repo) && !picked.includes(repo));
-  const entry = (repo) => (before[repo] && typeof before[repo] === "object" ? before[repo] : {});
-  const next = [...new Set([...picked, ...kept])];
-  if (next.length) cfg.projects = Object.fromEntries(next.map((repo) => [repo, entry(repo)]));
-  else delete cfg.projects;
-}
-if (answers.vendors_answered) {
-  const field = (token, n) => (token.split("|")[n - 1] || "").trim();
-  const made = (token) => {
-    const page = { name: field(token, 2), url: field(token, 3), attention: true };
-    if (field(token, 4)) page.criticality = field(token, 4);
-    if (field(token, 5)) page.feed = field(token, 5);
-    if (field(token, 6)) page.probe = field(token, 6);
-    return page;
-  };
-  const picked = answers.vendors_ticked.map(made);
-  const offered = answers.vendor_pages.map((token) => field(token, 3));
-  const before = Array.isArray(cfg.vendors) ? cfg.vendors.filter((v) => v && typeof v === "object") : [];
-  const byUrl = new Map(before.filter((v) => typeof v.url === "string").map((v) => [v.url, v]));
-  const kept = before.filter((v) =>
-    typeof v.url === "string" ? !offered.includes(v.url) && !picked.some((p) => p.url === v.url) : true,
-  );
-  const next = [...picked.map((p) => ({ ...(byUrl.get(p.url) ?? p), attention: true })), ...kept];
-  if (next.length) cfg.vendors = next;
-  else delete cfg.vendors;
-}
-if (answers.payments_answered) {
-  const field = (token, n) => (token.split("|")[n - 1] || "").trim();
-  const offered = answers.payment_products;
-  const before = cfg.billing && typeof cfg.billing === "object" && !Array.isArray(cfg.billing) ? cfg.billing : {};
-  const next = Object.fromEntries(Object.entries(before).filter(([repo]) => !offered.includes(repo)));
-  const picked = {};
-  for (const token of answers.payments_ticked) {
-    const repo = field(token, 1);
-    if (repo) picked[repo] = [...(picked[repo] ?? []), { provider: field(token, 2), key: field(token, 3) }];
-  }
-  Object.assign(next, picked);
-  if (Object.keys(next).length) cfg.billing = next;
-  else delete cfg.billing;
-}
-const youtubeChannel = (answers.youtube || "").trim();
-if (youtubeChannel) {
-  const before = cfg.youtube && typeof cfg.youtube === "object" && !Array.isArray(cfg.youtube) ? cfg.youtube : {};
-  const machine =
-    typeof before.machine === "string" && before.machine.trim() ? before.machine.trim() : hereName();
-  cfg.youtube = { ...before, machine, channel: youtubeChannel };
-}
-if (hermes) cfg.hermes = hermes;
-else delete cfg.hermes;
-if (crew) cfg.crew = crew;
-else delete cfg.crew;
-if (scheduled) cfg.scheduled = scheduled;
-else delete cfg.scheduled;
-if (crew === "yes") cfg.foreman_dir = answers.foreman_dir;
-const storeUrl = answers.store_url;
-const repos = answers.github_repos;
-if (storeUrl) {
-  cfg.store = { url: storeUrl, key: "CARD_STORE_KEY" };
-} else {
-  delete cfg.store;
-  if (cfg.cards === "github")
-    cfg.board = cfg.board || {
-      lanes: { "needs-triage": null, "needs-info": null, "ready-for-agent": null, "code-review": null },
-      priorities: { P0: "P0", P1: "P1", P2: "P2" },
-      interval: 10,
-    };
-  if (cfg.cards === "github" && !cfg.board.label_repos?.length && repos.length) cfg.board.label_repos = repos;
-}
-fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-' || die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
+  printf '%s' "$answers_json" | bun "$src/scripts/install-save.ts" "$CONFIG_PATH" ||
+    die "could not save the answers in $CONFIG_PATH; fix the file and run the install again (the file is unchanged)"
 }
 
 if [ -n "$CONTAINER" ]; then
@@ -2681,10 +2689,26 @@ else
       menu="$menu, $payments_item to change which products take payments"
     fi
     menu="$menu, $name_item to change your first name"
-    printf '%s, or press Enter to start: ' "$menu"
     choice=""
-    IFS= read -r choice <&3 || die "no answer to: $menu, or press Enter to start"
-    if [ -t 3 ]; then :; else printf '\n'; fi
+    if menu_ok; then
+      set -- one "Start Collector, or change an answer?" --default start "start=Start Collector" "1=Change: run in a container" "2=Change: start when you log in" "3=Change: the GitHub account" "4=Change: where the cards live"
+      if [ -n "$hermes" ]; then set -- "$@" "5=Change: the Hermes cron jobs and profiles"; fi
+      if [ -n "$crew" ]; then set -- "$@" "6=Change: the crew"; fi
+      if [ -n "$scheduled" ]; then set -- "$@" "7=Change: your own launchd and crontab jobs"; fi
+      if [ "$machines_tried" = 1 ]; then set -- "$@" "8=Change: the other machines"; fi
+      set -- "$@" "$ai_item=Change: AI provider usage" "$services_item=Change: the other services you pay for"
+      if [ "$sites_answered" = 1 ]; then set -- "$@" "$sites_item=Change: the sites to watch"; fi
+      if [ "$projects_answered" = 1 ]; then set -- "$@" "$projects_item=Change: the repos to track"; fi
+      if [ "$vendors_answered" = 1 ] && [ -n "$vendor_pages" ]; then set -- "$@" "$vendors_item=Change: the status pages"; fi
+      if [ "$payments_answered" = 1 ] && [ -n "$payment_products" ]; then set -- "$@" "$payments_item=Change: which products take payments"; fi
+      set -- "$@" "$name_item=Change: your first name"
+      pick "$@"
+      if [ "$picked" != start ]; then choice="$picked"; fi
+    else
+      printf '%s, or press Enter to start: ' "$menu"
+      IFS= read -r choice <&3 || die "no answer to: $menu, or press Enter to start"
+      if [ -t 3 ]; then :; else printf '\n'; fi
+    fi
     case "$choice" in
       "") break ;;
       1) ask_container ;;
@@ -2750,7 +2774,7 @@ if not isinstance(body.get("cards"), list):
 wait_for_store() {
   waited=0
   reason=""
-  while [ "$waited" -lt 15 ]; do
+  while [ "$waited" -lt "${COLLECTOR_WAIT_TRIES:-15}" ]; do
     if reason="$(store_answer "$1" 2>&1)"; then
       return 0
     fi
@@ -2779,7 +2803,7 @@ start_kiri_engine() {
     nohup "$(find_kiri)" daemon >/dev/null 2>&1 &
   fi
   waited=0
-  while [ "$waited" -lt 60 ]; do
+  while [ "$waited" -lt "${COLLECTOR_WAIT_TRIES:-60}" ]; do
     kiri_engine_runs && return 0
     waited=$((waited + 1))
     sleep 1
@@ -2857,8 +2881,6 @@ if [ "$cards" = local ] && [ "$mode" = folder ] && [ "$start_at_login" = yes ] &
   store_in_login_job=1
 fi
 if [ "$mode" = folder ]; then
-  say "Installing packages"
-  bun install || die "bun install failed"
   say "Building"
   bun run build || die "bun run build failed"
 fi
@@ -2884,7 +2906,7 @@ open_dashboard() {
   command -v open >/dev/null 2>&1 || return 0
   if command -v python3 >/dev/null 2>&1; then
     waited=0
-    while [ "$waited" -lt 15 ]; do
+    while [ "$waited" -lt "${COLLECTOR_WAIT_TRIES:-15}" ]; do
       if [ -n "${server_pid:-}" ] && ! kill -0 "$server_pid" 2>/dev/null; then
         break
       fi
@@ -2964,3 +2986,6 @@ else
     wait "$server_pid"
   fi
 fi
+}
+
+install_collector "$@"

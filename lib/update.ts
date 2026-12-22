@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { servingJob } from "./launchd-job";
 import { lastLine, readStamp, runGitAsync, SERVED, STAGING, short } from "./rebuild";
 import { ROOT, STATE_DIR } from "./server/paths";
 import { once } from "./server/store";
@@ -126,7 +127,7 @@ export async function updateNotice(
   };
 }
 
-export type RunPhase = "updating" | "failed" | "restarted" | "current";
+export type RunPhase = "updating" | "failed" | "restarted" | "current" | "ready";
 
 export interface UpdateRun {
   phase: RunPhase;
@@ -168,9 +169,15 @@ export interface StartOptions {
   dir?: string;
   state?: string;
   restart?: string;
+  job?: () => string | null;
 }
 
-export async function startUpdate({ dir = ROOT, state = STATE_DIR, restart }: StartOptions = {}): Promise<{
+export async function startUpdate({
+  dir = ROOT,
+  state = STATE_DIR,
+  restart,
+  job = servingJob,
+}: StartOptions = {}): Promise<{
   ok: boolean;
   why: string;
 }> {
@@ -180,7 +187,11 @@ export async function startUpdate({ dir = ROOT, state = STATE_DIR, restart }: St
   const file = updateRunPath(state);
   writeUpdateRun(file, "updating", "an update started");
   const args = [path.join(ROOT, "scripts", "rebuild-if-stale.ts"), "--dir", dir, "--now", "--status", file];
+  if (notice.served) args.push("--running", notice.served);
+  const label = restart ? null : job();
   if (restart) args.push("--restart", restart);
+  else if (label) args.push("--label", label);
+  else args.push("--by-hand");
   try {
     spawn(bunBinary(), args, { cwd: dir, detached: true, stdio: "ignore" }).unref();
   } catch (e) {
@@ -194,9 +205,12 @@ export async function startUpdate({ dir = ROOT, state = STATE_DIR, restart }: St
 export interface UpdateView extends Notice {
   run: UpdateRun | null;
   running: boolean;
+  ready: boolean;
 }
 
 export async function updateView(dir = ROOT, state = STATE_DIR, options: NoticeOptions = {}): Promise<UpdateView> {
   const run = readUpdateRun(state);
-  return { ...(await updateNotice(dir, options)), run, running: updateRunning(run) };
+  const notice = await updateNotice(dir, options);
+  const ready = notice.available && run?.phase === "ready" && pendingCommit(dir) === notice.latest;
+  return { ...notice, run, running: updateRunning(run), ready };
 }

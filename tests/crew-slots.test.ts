@@ -487,6 +487,108 @@ describe("collect.py's crew reading (collector#231)", () => {
   });
 });
 
+describe("the foreman's slots from capacity.json (collector#56)", () => {
+  type Stint = { role?: string; kind?: string; repo: string; card: number; done?: boolean; step?: string };
+  const capacityRead = ({
+    slots = [] as Stint[],
+    capacityFile = true,
+    running = [] as object[],
+    slotsJson = null as Record<string, { role: string; repo: string; number: number }> | null,
+  } = {}) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-capacity-"));
+    const foreman = path.join(dir, "foreman");
+    fs.mkdirSync(foreman);
+    const code = [
+      "import json, os, subprocess, sys, time",
+      `sys.path.insert(0, ${JSON.stringify(process.cwd())})`,
+      "import collect",
+      "procs = []",
+      "def live():",
+      '    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])',
+      "    procs.append(p)",
+      "    return p.pid",
+      `foreman = ${JSON.stringify(foreman)}`,
+      `slots = json.loads(${JSON.stringify(JSON.stringify(slots))})`,
+      `running = json.loads(${JSON.stringify(JSON.stringify(running))})`,
+      `old = json.loads(${JSON.stringify(JSON.stringify(slotsJson))})`,
+      `capacity = ${capacityFile ? "True" : "False"}`,
+      "table, steps = [], []",
+      "for slot in slots:",
+      "    pid = live()",
+      '    table.append({"ticket": "t-%d" % pid, "kind": slot.get("kind") or slot.get("role"), "scope": "",',
+      '                  "repo": slot["repo"], "number": slot["card"], "role": slot.get("role") or slot.get("kind"),',
+      '                  "pid": pid, "owner": "%d-1" % pid, "since": 1, "state": "running",',
+      '                  "done": bool(slot.get("done"))})',
+      '    if slot.get("step"):',
+      '        steps.append({"pid": pid, "repo": slot["repo"], "card": slot["card"], "step": slot["step"],',
+      '                      "since": time.time() - 600})',
+      "if capacity:",
+      '    with open(os.path.join(foreman, "capacity.json"), "w") as f:',
+      '        json.dump({"slots": table, "free": {"build": 0, "review": 1, "gate": 1}}, f)',
+      "if old is not None:",
+      "    stints = {}",
+      "    for entry in old.values():",
+      "        stints[str(live())] = entry",
+      '    with open(os.path.join(foreman, "slots.json"), "w") as f: json.dump({"stints": stints}, f)',
+      `print(json.dumps(collect.crew_read(running, steps=steps, scratch=foreman, pause_file=${JSON.stringify(
+        path.join(dir, "pause"),
+      )}, gh_file=${JSON.stringify(path.join(dir, "gh.json"))}, waiting_file=${JSON.stringify(path.join(dir, "waiting.json"))})))`,
+      "[p.kill() for p in procs]",
+    ].join("\n");
+    return JSON.parse(execFileSync(PYTHON, ["-c", code], { encoding: "utf8" })) as Crew;
+  };
+
+  it("reads a running build and review from capacity.json, with their repo and card", () => {
+    const crew = capacityRead({
+      slots: [
+        { role: "build", repo: "situation", card: 920 },
+        { role: "review", repo: "collector", card: 55 },
+      ],
+    });
+    expect(crew.slots).toEqual([
+      { slot: "build-1", role: "build", state: "held", repo: "situation", card: 920 },
+      { slot: "build-2", role: "build", state: "free" },
+      { slot: "review", role: "review", state: "held", repo: "collector", card: 55 },
+    ]);
+  });
+
+  it("holds no slot for a stint the foreman marks done", () => {
+    const crew = capacityRead({ slots: [{ role: "build", repo: "agent-stack", card: 1214, done: true }] });
+    expect(crew.slots.map((s) => s.state)).toEqual(["free", "free", "free"]);
+  });
+
+  it("carries the step and the time the build has run, from the row and the build's step file", () => {
+    const builder = { ...BUILDER, kind: "building" };
+    const [slot] = capacityRead({
+      slots: [{ role: "build", repo: "situation", card: 920, step: "building" }],
+      running: [builder],
+    }).slots;
+    expect(slot).toEqual({
+      slot: "build-1",
+      role: "build",
+      state: "held",
+      repo: "situation",
+      card: 920,
+      step: "building",
+      profile: "situation-builder",
+      seconds: 2040,
+    });
+  });
+
+  it("still reads an old foreman's slots.json when there is no capacity.json", () => {
+    const crew = capacityRead({
+      capacityFile: false,
+      slotsJson: { "build-1.lock": { role: "build", repo: "quarry", number: 30 } },
+    });
+    expect(crew.slots[0]).toEqual({ slot: "build-1", role: "build", state: "held", repo: "quarry", card: 30 });
+  });
+
+  it("ignores a leftover slots.json once capacity.json holds the slot table", () => {
+    const crew = capacityRead({ slotsJson: { "build-1.lock": { role: "build", repo: "quarry", number: 30 } } });
+    expect(crew.slots.map((s) => s.state)).toEqual(["free", "free", "free"]);
+  });
+});
+
 describe("why a run left its profile's default model, from the run's own log (collector-private#604)", () => {
   const profiled = () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "collector-hermes-"));

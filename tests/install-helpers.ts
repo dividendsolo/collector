@@ -32,9 +32,11 @@ export const firstFreePort = () => {
 export const BUN = fs.realpathSync(spawnSync("which", ["bun"], { encoding: "utf8" }).stdout.trim());
 
 export const IN_A_TERMINAL = [
-  "import os, pty, select, sys",
+  "import json, os, pty, select, sys",
   "pid, fd = pty.fork()",
   "if pid == 0: os.execvp(sys.argv[1], sys.argv[1:])",
+  'steps = json.loads(os.environ.get("TERMINAL_STEPS", "[]"))',
+  "seen = b''",
   "stdin_open = True",
   "status = None",
   "while True:",
@@ -45,6 +47,10 @@ export const IN_A_TERMINAL = [
   '    except OSError: data = b""',
   "    if not data: break",
   "    os.write(1, data)",
+  "    seen += data",
+  "    if steps and steps[0][0].encode() in seen:",
+  "      os.write(fd, steps.pop(0)[1].encode())",
+  "      seen = b''",
   "  if 0 in ready:",
   "    data = os.read(0, 1024)",
   "    if not data: stdin_open = False",
@@ -86,6 +92,10 @@ export function frameWorld(
     account?: string;
     name?: boolean;
     piped?: boolean;
+    noInput?: boolean;
+    menu?: boolean;
+    steps?: [string, string][];
+    xcodeEats?: boolean;
   } = { kiri: true, brew: true },
 ) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "collector-frame-")));
@@ -163,13 +173,16 @@ case "$1" in
     printf '%s\\n' "$*" >> ${sitesLog}
     ${cannedSites}exit 0
     ;;
-  *scripts/projects.ts | *scripts/vendors.ts)
+  *scripts/projects.ts | *scripts/vendors.ts | */scripts/install-save.ts)
     exec ${BUN} "$@"
     ;;
 esac
 if [ "$1" = "-e" ]; then
   exec ${BUN} "$@"
 fi
+case "$1" in
+  */scripts/pick.ts) exec ${BUN} "$@" ;;
+esac
 exit 0
 `,
   );
@@ -183,7 +196,7 @@ exit 0
   script("sleep", "exit 0\n");
   script("uname", "printf 'Darwin\\n'\n");
   if (tools.account !== undefined) script("id", `[ "$1" = "-F" ] || exit 1\nprintf '%s\\n' '${tools.account}'\n`);
-  script("xcode-select", "exit 0\n");
+  script("xcode-select", tools.xcodeEats ? "cat > /dev/null\nexit 0\n" : "exit 0\n");
   const sshLog = path.join(logs, "ssh.txt");
   if (tools.ssh) {
     const sshDir = path.join(home, ".ssh");
@@ -192,7 +205,7 @@ exit 0
     const answers = tools.ssh.answers.map((host) => `${host}) exit 0 ;;`).join("\n    ");
     script(
       "ssh",
-      `printf '%s\\n' "$*" >> ${sshLog}\nfor a in "$@"; do\n  case "$a" in\n    ${answers}\n  esac\ndone\nexit 255\n`,
+      `printf '%s\\n' "$*" >> ${sshLog}\ncase " $* " in *" -n "*) ;; *) cat > /dev/null ;; esac\nfor a in "$@"; do\n  case "$a" in\n    ${answers}\n  esac\ndone\nexit 255\n`,
     );
   }
   if (tools.kiri !== false) script("kiri", kiriBody);
@@ -286,10 +299,19 @@ exit 1
   const r = spawnSync(program, argv, {
     cwd: ROOT,
     encoding: "utf8",
-    input,
+    ...(tools.noInput ? { stdio: ["ignore", "pipe", "pipe"] as const } : { input }),
     timeout: tools.timeout ?? 120_000,
     killSignal: "SIGKILL",
-    env: { ...process.env, HOME: home, COLLECTOR_CONFIG: config, COLLECTOR_ENV: envPath, PATH: `${bin}:/usr/bin:/bin` },
+    env: {
+      ...process.env,
+      COLLECTOR_WAIT_TRIES: "1",
+      HOME: home,
+      COLLECTOR_CONFIG: config,
+      COLLECTOR_ENV: envPath,
+      PATH: `${bin}:/usr/bin:/bin`,
+      TERMINAL_STEPS: JSON.stringify(tools.steps ?? []),
+      ...(tools.menu ? {} : { COLLECTOR_NO_MENU: "1" }),
+    },
   });
   if (r.error || r.signal === "SIGKILL")
     throw new Error(

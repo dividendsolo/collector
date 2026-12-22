@@ -57,7 +57,7 @@ Hermes gets neither question, and neither answer is saved there. `--hermes yes`,
 Next it counts the scheduled jobs that are yours: the jobs in `~/Library/LaunchAgents` and the lines in your own
 `crontab`, never the ones macOS ships ("Collector found 3 launchd jobs and 2 crontab lines of your own, not Apple's."),
 and asks whether to show them and warn you when one fails. `--scheduled yes` and `--scheduled no` answer that, and a
-machine with none of either is not asked. Then it reads the hosts in `~/.ssh/config` and asks whether you have a VPS,
+machine with none of either is not asked. Then it reads the hosts in `~/.ssh/config`, leaving out code hosts such as github.com, and asks whether you have a VPS,
 a server or another computer to watch: it lists what it found, one numbered line each (`1. dev`, `2. vps`), or says
 it found no host there, and the hosts you type, by number or by name (`div@vps.example.com` works too), are tested
 with the same `ssh <host> python3 -` read Collector sends every refresh; only the hosts that answer are saved, as
@@ -100,8 +100,9 @@ and one you took the tick off is removed. `--sites shop.example.com,api.example.
 `--sites none` watches no site, and the summary's next item asks again. A machine with neither Vercel nor Cloudflare
 ticked and no site in its config is not asked.
 
-Then, when the GitHub answer was yes, it asks which repos are products: "Collector lists your GitHub repos, newest first,
-and the site each one serves:" over one numbered line each, read with `gh repo list` from the account gh is signed in to,
+Then, when the GitHub answer was yes, it asks which repos are products: "Collector lists your private GitHub repos, newest first,
+and the site each one serves:" over one numbered line each, read with `gh repo list --visibility private` from the account gh is signed in to
+(a public repo is not offered, and you can still type one),
 newest push first. A repo whose name matches the name you gave a site, or the name in front of its domain (`example` for
 `example.com`, `zero-phase` for `Zero Phase`), names that site on its line. Every repo starts ticked, a typed number takes
 a tick off or puts it back, and an `owner/name` typed on that line is added. The answer is `projects` in `config.json`,
@@ -245,7 +246,9 @@ was, and nothing restarts. `bun scripts/rebuild-if-stale.ts --check` is the read
 The dashboard runs the same check against `origin/main` and, while a newer commit is waiting, a bar above the panels
 says which build the page is serving. Update runs that job on the spot: `--now` skips the five-minute wait, and
 `--status <file>` writes each phase to a file the page reads, so a failed build is reported in the bar and the page
-keeps serving the build it had. The page's server reads `origin/main` without holding up any other request: one fetch
+keeps serving the build it had. Update restarts the launchd job that runs the page, whatever that job is called
+(`COLLECTOR_LABEL` names another). A Collector that no launchd job runs, such as one started in a terminal, cannot
+restart itself: the bar says the new version is ready, and `bun start` puts it in service. The page's server reads `origin/main` without holding up any other request: one fetch
 at a time, given up after 15 seconds, and the answer is kept for ten minutes.
 
 `install.sh` does not install that job, so a Collector installed the usual way never updates by itself: the bar is how

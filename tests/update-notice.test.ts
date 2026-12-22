@@ -2,9 +2,18 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-import { SERVED, sleepSync, writeStamp } from "@/lib/rebuild";
-import { readUpdateRun, startUpdate, updateNotice, updateRunning, updateRunPath } from "@/lib/update";
+import { describe, expect, it, vi } from "vitest";
+import { SERVED, STAGING, sleepSync, writeStamp } from "@/lib/rebuild";
+import {
+  readUpdateRun,
+  rememberServed,
+  startUpdate,
+  updateNotice,
+  updateRunning,
+  updateRunPath,
+  updateView,
+} from "@/lib/update";
+import { timingException } from "./timing-exception";
 
 const ROOT = process.cwd();
 const STAMP_SCRIPT = path.join(ROOT, "scripts", "build-stamp.ts");
@@ -75,7 +84,9 @@ function world(opts: { fails?: boolean } = {}) {
     return done();
   };
   const click = (dir = live) => startUpdate({ dir, state, restart: `echo clicked >> ${restarted}` });
-  return { live, state, restarted, first, merge, buildId, stamp, waitFor, click, held };
+  const clickWith = (restart: string) => startUpdate({ dir: live, state, restart });
+  const clickByHand = () => startUpdate({ dir: live, state, job: () => null });
+  return { root, clickWith, clickByHand, live, state, restarted, first, merge, buildId, stamp, waitFor, click, held };
 }
 
 const at = (offset: number) => new Date(Date.now() - offset).toISOString();
@@ -123,10 +134,13 @@ describe("the notice for a newer version", () => {
     git(w.live, "config", "protocol.ext.allow", "always");
     git(w.live, "remote", "set-url", "origin", `ext::sh -c echo% fetch% >>% ${calls};% sleep% 30`);
     git(w.live, "update-ref", "-d", "refs/remotes/origin/main");
+    const timeoutMs = 1000 * timingException(1.5, "time limit", "a fetch that hangs has to reach the limit");
+    const probeMs =
+      1000 * timingException(0.05, "responsiveness", "a timer fires on time only if nothing blocks the server");
     const started = Date.now();
-    const first = updateNotice(w.live, { fresh: true, timeoutMs: 1500 });
-    const second = updateNotice(w.live, { fresh: true, timeoutMs: 1500 });
-    const other = await new Promise<number>((done) => setTimeout(() => done(Date.now() - started), 50));
+    const first = updateNotice(w.live, { fresh: true, timeoutMs });
+    const second = updateNotice(w.live, { fresh: true, timeoutMs });
+    const other = await new Promise<number>((done) => setTimeout(() => done(Date.now() - started), probeMs));
     expect(other).toBeLessThan(500);
     const [a, b] = await Promise.all([first, second]);
     expect(Date.now() - started).toBeLessThan(5000);
@@ -182,6 +196,71 @@ describe("the click that updates Collector", () => {
     expect(w.stamp()).toBe(w.first);
     expect(w.held(w.restarted)).toBeNull();
     expect((await updateNotice(w.live, { fresh: true })).available).toBe(true);
+  });
+
+  it("restarts on the build it already has when an earlier restart failed, instead of calling itself up to date", async () => {
+    const w = world();
+    const next = w.merge("second");
+    rememberServed({ id: "old", commit: w.first });
+    try {
+      expect((await w.clickWith("exit 3")).ok).toBe(true);
+      expect(w.waitFor(() => readUpdateRun(w.state)?.phase === "failed")).toBe(true);
+      expect(w.stamp()).toBe(next);
+      expect((await updateNotice(w.live, { fresh: true })).available).toBe(true);
+      expect((await w.click()).ok).toBe(true);
+      expect(w.waitFor(() => ["restarted", "current"].includes(readUpdateRun(w.state)?.phase ?? ""))).toBe(true);
+      expect(readUpdateRun(w.state)?.phase).toBe("restarted");
+      expect(w.held(w.restarted)).toBe("clicked");
+    } finally {
+      rememberServed({ id: null, commit: null });
+    }
+  });
+
+  it("restarts the launchd job that runs the page, whatever that job is called", async () => {
+    const w = world();
+    w.merge("second");
+    const calls = path.join(w.root, "launchctl.txt");
+    const bin = path.join(w.root, "bin");
+    write(path.join(bin, "launchctl"), `#!/bin/sh\necho "$@" >> ${calls}\n`);
+    fs.chmodSync(path.join(bin, "launchctl"), 0o755);
+    vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
+    try {
+      expect((await startUpdate({ dir: w.live, state: w.state, job: () => "my-collector" })).ok).toBe(true);
+      expect(w.waitFor(() => readUpdateRun(w.state)?.phase === "restarted")).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(w.held(calls)).toMatch(/^kickstart -k gui\/\d*\/my-collector$/);
+  });
+
+  it("with no job to restart: keeps the running build in place, says to restart by hand, and the next start uses the new one", async () => {
+    const w = world();
+    const next = w.merge("second");
+    expect((await w.clickByHand()).ok).toBe(true);
+    expect(w.waitFor(() => readUpdateRun(w.state)?.phase === "ready")).toBe(true);
+    expect(readUpdateRun(w.state)?.why).toContain("Stop Collector and start it again");
+    expect(w.buildId()).toBe("old");
+    expect(await updateView(w.live, w.state, { fresh: true })).toMatchObject({ available: true, ready: true });
+    execFileSync("bun", [path.join(ROOT, "scripts", "apply-update.ts"), "--dir", w.live, "--swap-only"]);
+    expect(w.buildId()).toBe("new");
+    expect(w.stamp()).toBe(next);
+    expect(await updateView(w.live, w.state, { fresh: true })).toMatchObject({ available: false, ready: false });
+  });
+
+  it("offers Update again when main moves past the version that waits for a restart", async () => {
+    const w = world();
+    w.merge("second");
+    expect((await w.clickByHand()).ok).toBe(true);
+    expect(w.waitFor(() => readUpdateRun(w.state)?.phase === "ready")).toBe(true);
+    w.merge("third");
+    expect(await updateView(w.live, w.state, { fresh: true })).toMatchObject({ available: true, ready: false });
+  });
+
+  it("never starts on a staged build that has not finished", () => {
+    const w = world();
+    write(path.join(w.live, STAGING, "BUILD_ID"), "half\n");
+    execFileSync("bun", [path.join(ROOT, "scripts", "apply-update.ts"), "--dir", w.live, "--swap-only"]);
+    expect(w.buildId()).toBe("old");
   });
 });
 

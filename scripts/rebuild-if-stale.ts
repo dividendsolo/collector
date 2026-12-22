@@ -37,6 +37,8 @@ const containerOnly = argv.includes("--container-only");
 const container = containerOnly || argv.includes("--container");
 const clicked = argv.includes("--now");
 const statusFile = option(argv, "status");
+const byHand = argv.includes("--by-hand");
+const running = option(argv, "running");
 
 function report(phase: RunPhase, why: string): void {
   if (!statusFile) return;
@@ -47,6 +49,10 @@ const head = runGit(dir, "rev-parse", "HEAD");
 if (!head.ok) {
   warn(`${dir} is not a git checkout (${lastLine(head.err)}): nothing to rebuild`);
   process.exit(1);
+}
+if (containerOnly) {
+  const ok = containerStep({ dir, main: head.out, check, say, warn });
+  process.exit(ok ? 0 : 1);
 }
 if (!check) {
   const fetched = fetchOrigin(dir);
@@ -98,12 +104,6 @@ function syncMain(): number {
   return 0;
 }
 
-if (containerOnly) {
-  if (check) finish(0);
-  if (!onMain()) finish(1);
-  finish(head.out === main.out ? 0 : syncMain());
-}
-
 const staging = path.join(dir, STAGING);
 const served = readStamp(dir);
 const staged = readStamp(dir, STAGING);
@@ -115,7 +115,13 @@ if (leftover && !check) {
 const pending = leftover ? (served?.commit ?? null) : pendingCommit(dir);
 const waiting = !leftover && staged !== null && staged.commit === main.out;
 
-function putInService(commit: string): number {
+function putInService(commit: string, restartOnly = false): number {
+  if (byHand) {
+    const why = `${short(commit)} is built. Stop Collector and start it again to use it.`;
+    say(why);
+    report("ready", why);
+    return 0;
+  }
   const wait = clicked ? 0 : restartWait(lastRestart(dir));
   if (wait > 0) {
     say(
@@ -124,6 +130,7 @@ function putInService(commit: string): number {
     return 0;
   }
   const args = [path.join(path.dirname(fileURLToPath(import.meta.url)), "apply-update.ts"), "--dir", dir];
+  if (restartOnly) args.push("--restart-only");
   for (const name of ["label", "restart"]) {
     const value = option(argv, name);
     if (value) args.push(`--${name}`, value);
@@ -143,6 +150,10 @@ function putInService(commit: string): number {
 const plan = rebuildPlan({ built: pending, head: head.out, main: main.out });
 if (!plan) {
   if (waiting && !check) finish(putInService(main.out));
+  if (clicked && !check && running && running !== main.out) {
+    say(`${short(main.out)} is built, but the page still runs ${short(running)}`);
+    finish(putInService(main.out, true));
+  }
   if (check) {
     say(
       waiting

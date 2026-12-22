@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { readCommand } from "@/lib/server/board-source";
+import { timingException } from "./timing-exception";
 
 const failing = [
   "sh",
   "-c",
-  'case "$1" in slow) sleep 0.4 ;; esac; echo "gh: API rate limit already exceeded for user ID 12345678." >&2; exit 1',
+  `case "$1" in slow) sleep ${timingException(0.4, "fake slow program", "the slow lane has to fail after the fast one")} ;; esac; echo "gh: API rate limit already exceeded for user ID 12345678." >&2; exit 1`,
   "sh",
   "{lane}",
 ];

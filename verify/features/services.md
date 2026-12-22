@@ -59,7 +59,7 @@ None. A service that does not answer is a row with a status, not a refusal.
 
 ## Proof
 
-`.claude/skills/verify-collector/features/services.proof.mjs`
+`verify/features/services.proof.mjs`
 
 ## Gotchas
 

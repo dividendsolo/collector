@@ -1,4 +1,4 @@
-features: .claude/skills/verify-collector/features
+features: verify/features
 
 app:
   install: bun install --frozen-lockfile

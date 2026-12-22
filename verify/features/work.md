@@ -63,7 +63,7 @@ None. Every path is the app with no `config.json`, so a run seeds nothing.
 
 ## Proof
 
-`.claude/skills/verify-collector/features/work.proof.mjs`
+`verify/features/work.proof.mjs`
 
 ## Gotchas
 

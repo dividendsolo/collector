@@ -270,7 +270,7 @@ describe("the container job, installed alone (collector#572)", () => {
     expect(text).toContain("<string>--container-only</string>");
     expect(text).not.toContain("<string>--label</string>");
     expect(text).toContain("<key>COLLECTOR_HOST_PORT</key><string>4002</string>");
-    expect(text).toContain("<key>StartInterval</key><integer>300</integer>");
+    expect(text).not.toContain("StartInterval");
     expect(text).toContain("<key>RunAtLoad</key><true/>");
   });
 

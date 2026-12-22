@@ -13,6 +13,7 @@ type View = {
   latest: string | null;
   why: string;
   running: boolean;
+  ready: boolean;
   run: Run | null;
 };
 
@@ -73,20 +74,23 @@ export function UpdateNotice() {
 
   const working = posting || view?.running === true;
   const failed = view?.available && view.run?.phase === "failed" ? view.run : null;
+  const ready = !working && view?.ready === true;
   if (!working && !failed && view?.available !== true) return null;
 
   const line = working
     ? "Updating Collector. This page reloads when the new version is in."
-    : failed
-      ? `The update failed: ${said(failed.why)}`
-      : phone
-        ? `A new version of Collector is out. This page runs ${short(view?.served ?? null)}. Update it on the Mac.`
-        : `A new version of Collector is out. This page runs ${short(view?.served ?? null)}.`;
+    : ready
+      ? "The new version is ready. Stop Collector and start it again to use it."
+      : failed
+        ? `The update failed: ${said(failed.why)}`
+        : phone
+          ? `A new version of Collector is out. This page runs ${short(view?.served ?? null)}. Update it on the Mac.`
+          : `A new version of Collector is out. This page runs ${short(view?.served ?? null)}.`;
 
   return (
     <div className="update-bar" role="status">
       <p className="update-line">{line}</p>
-      {working || phone ? null : (
+      {working || ready || phone ? null : (
         <button className="update-button" type="button" onClick={update} disabled={posting}>
           {failed ? "Try again" : "Update"}
         </button>

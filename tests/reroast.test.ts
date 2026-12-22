@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { Service } from "@/lib/server/config";
 import type { DeployRow } from "@/lib/server/deploys";
 import type { FullRoasts } from "@/lib/server/full-roast";
+import { timingException } from "./timing-exception";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-reroast-"));
 const CONFIG = path.join(dir, "config.json");
@@ -42,7 +43,12 @@ vi.mock("@/lib/server/full-roast", async (original) => {
       run.max = Math.max(run.max, run.active);
       run.calls.push(url);
       calls.push({ url, key, system });
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      await new Promise((resolve) =>
+        setTimeout(
+          resolve,
+          1000 * timingException(0.005, "fake slow program", "runs that overlap show only if each takes time"),
+        ),
+      );
       run.active--;
       if (url === run.failUrl) throw new Error("model refused");
       return { usage: {} };
