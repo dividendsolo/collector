@@ -286,14 +286,18 @@ describe("the crew tooltip names why a run fell back, from the run's own log (co
     ).toBe('the default model (deepseek/deepseek-v4.1-flash) failed with "HTTP 500: the gateway fell over"');
   });
 
-  it("says the log names no cause, and names the log it read", async () => {
+  it("says loudly that the switch is unexplained, and names the log it read", async () => {
     const { modelWhy } = await import("@/lib/crew");
-    expect(modelWhy({ model: "claude-opus-5-5", modelFallback: fallback([]) })).toBe(`the log names no cause (${LOG})`);
+    expect(modelWhy({ model: "claude-opus-5-5", modelFallback: fallback([]) })).toBe(
+      `UNEXPLAINED: this run should be on deepseek/deepseek-v4.1-flash, and nothing recorded why it is not (${LOG})`,
+    );
   });
 
-  it("says the log names no cause when the machine kept no log", async () => {
+  it("says the switch is unexplained when the machine kept no log", async () => {
     const { modelWhy } = await import("@/lib/crew");
-    expect(modelWhy({ model: "claude-opus-5-5", modelFallback: fallback([], null) })).toBe("the log names no cause");
+    expect(modelWhy({ model: "claude-opus-5-5", modelFallback: fallback([], null) })).toBe(
+      "UNEXPLAINED: this run should be on deepseek/deepseek-v4.1-flash, and nothing recorded why it is not",
+    );
   });
 
   it("draws the chain in the Agent cell's hover, with no vague 'failed or ran out'", async () => {
