@@ -158,7 +158,9 @@ export function CardTip() {
       const c = await cache.get(key)?.card;
       if (forKey.current !== key) return;
       if (!c) cache.delete(key);
-      setBody({ key, card: c, loading: false, instant, repo: el.dataset.repo, number });
+      const ask = el.dataset.tipAsk;
+      const card = c && ask ? { ...c, facts: [...(c.facts ?? []), ["Waiting for you", ask] as [string, string]] } : c;
+      setBody({ key, card, loading: false, instant, repo: el.dataset.repo, number });
     };
     const hide = () => {
       forKey.current = null;
