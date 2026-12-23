@@ -343,10 +343,11 @@ describe("the page's Send (collector#634)", () => {
     return renderToStaticMarkup(createElement(SideProvider, { side: "mac" }, createElement(ProposalsPage)));
   };
 
-  it("puts Send proposal on a draft row, and the client's email on the row", async () => {
+  it("puts the send icon on a draft row, with its words on hover, and the client's email on the row", async () => {
     const html = await loaded();
     expect(html).toContain('aria-label="Send proposal for Website rebuild to ada@example.com"');
-    expect(html).toContain("Send proposal");
+    expect(html).toContain('data-tip-title="Send a proposal as email"');
+    expect(html).toContain('href="#i-send"');
     expect(html).toContain("ada@example.com");
   });
 

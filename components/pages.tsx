@@ -1168,12 +1168,14 @@ export function ProposalsPage() {
                           <td className="actions">
                             {p.status === "draft" && p.email ? (
                               <button
-                                className="btn"
+                                className="btn icon-btn"
                                 type="button"
+                                data-tip=""
+                                data-tip-title="Send a proposal as email"
                                 aria-label={`Send proposal for ${p.title} to ${p.email}`}
                                 onClick={() => send(p)}
                               >
-                                Send proposal
+                                <Icon name="send" />
                               </button>
                             ) : null}
                             {p.status === "pending" ? (
