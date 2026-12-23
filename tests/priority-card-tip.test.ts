@@ -45,6 +45,22 @@ describe("every card in a blocked row", () => {
   });
 });
 
+describe("a chain of blockers", () => {
+  it("gives the tooltip to the last card only, the one that blocks the rest", () => {
+    const html = row({
+      card: { repo: "example-org/agent-stack", number: 1003 },
+      lane: "blocked",
+      chained: true,
+      blockers: [
+        { repo: "example-org/agent-stack", number: 1460, lane: "needs-info" },
+        { repo: "example-org/situation", number: 2000, lane: "needs-info" },
+      ],
+    });
+    expect(html.match(/card-tip/g)?.length).toBe(1);
+    expect(html).toMatch(/card-tip"[^>]*data-card="2000"/);
+  });
+});
+
 describe("a card referenced in a row's text", () => {
   it("carries the tooltip as well", () => {
     const html = row({
