@@ -107,6 +107,17 @@ describe("the needs-triage row", () => {
   });
 });
 
+describe("within one priority group", () => {
+  it("puts an error ahead of a warning, so a follow-up never sits between two red rows", () => {
+    const rows = priorityOrder([
+      { group: "money", level: "warn", text: "follow up" },
+      { group: "money", level: "error", text: "credits" },
+      { group: "money", level: "warn", text: "renewal" },
+    ] as any);
+    expect(rows.map((r: any) => r.text)).toEqual(["credits", "follow up", "renewal"]);
+  });
+});
+
 describe("the unread briefs row", () => {
   it("counts the inbox's unread briefs and links to the Briefs page", () => {
     const row = briefsRow([{ read: false }, { read: true }, { read: false }]);

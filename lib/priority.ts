@@ -90,10 +90,10 @@ export type PriorityRow = Omit<PrioritySourceRow, "act"> & {
   view: string;
 };
 
-export function priorityOrder<T extends { group?: PriorityGroup }>(rows: T[]): T[] {
+export function priorityOrder<T extends { group?: PriorityGroup; level?: "error" | "warn" }>(rows: T[]): T[] {
   const rank = (r: T) => {
     const i = r.group ? PRIORITY_GROUPS.indexOf(r.group) : -1;
-    return i < 0 ? PRIORITY_GROUPS.length : i;
+    return (i < 0 ? PRIORITY_GROUPS.length : i) * 2 + (r.level === "error" ? 0 : 1);
   };
   return rows
     .map((r, i) => ({ r, i }))
