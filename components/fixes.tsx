@@ -56,9 +56,11 @@ export function DebugFix({
   const open = data?.fixes?.[key];
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState("");
+  const [note, setNote] = useState("");
   const click = async () => {
     setBusy(true);
     setWhy("");
+    setNote("");
     try {
       const r = await fetch("/api/debug-fix", {
         method: "POST",
@@ -66,8 +68,11 @@ export function DebugFix({
         body: JSON.stringify(debug),
       });
       const body = await r.json().catch(() => ({}));
-      if (r.ok) await mutate();
-      else setWhy(body.why || `failed (${r.status})`);
+      if (r.ok) {
+        await mutate();
+        if (body.pane === "app") setNote("Prompt copied to clipboard — paste it into the app");
+        else if (body.pane === "window") setNote("Opened in a new window");
+      } else setWhy(body.why || `failed (${r.status})`);
     } catch (e) {
       setWhy((e as Error).message);
     }
@@ -130,6 +135,7 @@ export function DebugFix({
     return (
       <>
         {why ? <span className="why">{why}</span> : null}
+        {note ? <span className="open-pane">{note}</span> : null}
         <button
           className="btn icon-btn"
           type="button"
@@ -146,6 +152,7 @@ export function DebugFix({
   return (
     <>
       {why ? <span className="why">{why}</span> : null}
+      {note ? <span className="open-pane">{note}</span> : null}
       <button className="btn" type="button" onClick={click} disabled={busy}>
         {busy ? "Opening…" : label}
       </button>
