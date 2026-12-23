@@ -9,6 +9,7 @@ import { openFixes } from "./debug-fix";
 import { lastDomains } from "./domains";
 import { firstSeen } from "./first-seen";
 import { snapshot } from "./machines";
+import { fileAgentReadyNotices } from "./notice-cards";
 import { online } from "./online";
 import { publicRepos } from "./projects";
 import { lastServices } from "./services";
@@ -50,6 +51,7 @@ export async function state() {
     catalog,
     online: reach,
   });
+  await fileAgentReadyNotices(list as never[]);
   const seen = firstSeen(list.map((w) => w.text));
   return {
     at: snap.at,

@@ -195,6 +195,7 @@ const noticeSchema = z.object({
   href: z.string().nullable(),
   at: z.number().nullable(),
   login: z.object({ machine: z.string(), provider: z.string() }).optional(),
+  fix: z.unknown().optional(),
 });
 
 const inboxSchema = z.object({

@@ -428,6 +428,7 @@ export function warnings(w: WarningInputs): Warning[] {
           level: n.level === "error" ? "error" : "warn",
           text: String(n.text),
           ...(href ? { url: href } : {}),
+          ...(n.fix ? { fix: n.fix } : {}),
           ack: { key: String(n.key || n.text), next: null },
         });
     }
