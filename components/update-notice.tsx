@@ -88,7 +88,7 @@ export function UpdateNotice() {
   });
 
   return (
-    <div className="update-bar" role="status">
+    <div className={working ? "update-bar working" : "update-bar"} role="status">
       <p className="update-line">{copy.line}</p>
       {copy.action ? (
         <button className="update-button" type="button" onClick={update} disabled={posting}>
