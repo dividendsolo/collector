@@ -136,6 +136,8 @@ describe("hover tooltips on the Proposals page", () => {
     expect(page).toContain("What: A website");
     expect(page).toContain("missing — ask:");
     expect(page).toContain("When do you need it live?");
+    expect(page.indexOf("Live by: not stated")).toBeLessThan(page.indexOf("Budget: Not sure yet, so ask"));
+    expect(page.indexOf("Budget: Not sure yet, so ask")).toBeLessThan(page.indexOf("What: A website"));
   });
 
   it("has an Inquiry received column before Notes, and a form field for it", () => {

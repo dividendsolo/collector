@@ -760,6 +760,8 @@ export function WorkPage() {
   );
 }
 
+const CHECK_ORDER: Record<Check["state"], number> = { missing: 0, flagged: 1, passed: 2 };
+
 const STATUS_PILL: Record<ProposalStatus, [string, string]> = {
   draft: ["", "Draft"],
   pending: ["warning", "Pending"],
@@ -1129,11 +1131,13 @@ export function ProposalsPage() {
                               data-tip=""
                               data-tip-title={`The four checks: ${checkBadge(checks)}`}
                               data-tip-items={JSON.stringify(
-                                checks.map((c) => [
-                                  c.reason,
-                                  c.state === "missing" ? `missing — ask: ${CHECK_QUESTIONS[c.name]}` : c.state,
-                                  c.state,
-                                ]),
+                                [...checks]
+                                  .sort((a, b) => CHECK_ORDER[a.state] - CHECK_ORDER[b.state])
+                                  .map((c) => [
+                                    c.reason,
+                                    c.state === "missing" ? `missing — ask: ${CHECK_QUESTIONS[c.name]}` : c.state,
+                                    c.state,
+                                  ]),
                               )}
                               aria-label={`The four checks on ${p.title}: ${checkBadge(checks)}`}
                             >
