@@ -3,6 +3,7 @@ import { ackKey, money } from "../format";
 import { webUrl } from "../links";
 import { type PriorityAction, type PrioritySourceRow, priorityOrder, type RowTip } from "../priority";
 import { providerLimit, providerLimitText } from "../provider-limit";
+import { setupHref } from "../setup";
 import { isRead, type Job, type MachineRecord } from "../snapshot";
 import type { AiRow } from "./ai";
 import { AI_LOW_USD, unknownProviders } from "./ai";
