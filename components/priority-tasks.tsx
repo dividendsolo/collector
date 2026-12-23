@@ -183,7 +183,7 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
                 <span className="chain-arrow" role="img" aria-label="blocked by">
                   →
                 </span>
-                <CardJump repo={r.repo} number={r.number} page tip={i === shown.length - 1} />
+                <CardJump repo={r.repo} number={r.number} page tip={!singleChain && i === shown.length - 1} />
                 {i === shown.length - 1 && r.lane && r.lane !== "blocked" ? (
                   <span className="sub">{r.lane}</span>
                 ) : null}
@@ -225,6 +225,13 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
 }
 
 const WAITING_FILTER = "lane";
+
+function chainTip(x: PriorityRow): { repo: string; number: number } | null {
+  const blockers = x.blockers ?? [];
+  if (!blockers.length || (blockers.length > 1 && !x.chained)) return null;
+  const end = blockers[blockers.length - 1];
+  return { repo: end.repo, number: end.number };
+}
 
 export function rowLabel(x: PriorityRow): string {
   const end = x.blockers?.at(-1);
@@ -289,39 +296,44 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
             <span className="skel w2" />
           </div>
         ) : rows.length ? (
-          rows.map((x, i) => (
-            <div
-              className={`alert ${x.level}${x.kind ? ` kind-${x.kind}` : ""}`}
-              key={x.view}
-              style={{ viewTransitionName: x.view }}
-            >
-              <span className="n">{i + 1}</span>
-              {x.group === "stale" ? null : <Icon name="alert" />}
-              <span
-                className={x.tip ? "row-copy row-tip" : "row-copy"}
-                {...(x.tip
-                  ? {
-                      "data-tip": x.tip.text,
-                      "data-tip-title": x.tip.title,
-                      "data-tip-facts": JSON.stringify(x.tip.facts),
-                      tabIndex: 0,
-                    }
-                  : {})}
+          rows.map((x, i) => {
+            const tipCard = chainTip(x);
+            return (
+              <div
+                className={`alert ${x.level}${x.kind ? ` kind-${x.kind}` : ""}`}
+                key={x.view}
+                style={{ viewTransitionName: x.view }}
               >
-                <Marquee label={rowLabel(x)}>
-                  <PriorityRowText x={x} />
-                </Marquee>
-              </span>
-              <span className="kind-col" aria-hidden="true" />
-              {x.aside ? (
-                <span className="aside">
-                  <BlurText text={x.aside} />
+                <span className="n">{i + 1}</span>
+                {x.group === "stale" ? null : <Icon name="alert" />}
+                <span
+                  className={x.tip ? "row-copy row-tip" : tipCard ? "row-copy card-tip" : "row-copy"}
+                  {...(x.tip
+                    ? {
+                        "data-tip": x.tip.text,
+                        "data-tip-title": x.tip.title,
+                        "data-tip-facts": JSON.stringify(x.tip.facts),
+                        tabIndex: 0,
+                      }
+                    : tipCard
+                      ? { "data-repo": tipCard.repo.split("/").pop(), "data-card": tipCard.number }
+                      : {})}
+                >
+                  <Marquee label={rowLabel(x)} nativeTitle={!tipCard}>
+                    <PriorityRowText x={x} />
+                  </Marquee>
                 </span>
-              ) : null}
-              {x.action ? <RowAction action={x.action} done={onDone} /> : null}
-              <Since at={x.since} tone={x.tone} />
-            </div>
-          ))
+                <span className="kind-col" aria-hidden="true" />
+                {x.aside ? (
+                  <span className="aside">
+                    <BlurText text={x.aside} />
+                  </span>
+                ) : null}
+                {x.action ? <RowAction action={x.action} done={onDone} /> : null}
+                <Since at={x.since} tone={x.tone} />
+              </div>
+            );
+          })
         ) : (
           <div className="empty" style={{ viewTransitionName: TRANSITION_EMPTY }}>
             <Icon name="check" />

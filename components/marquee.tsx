@@ -5,7 +5,15 @@ import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState }
 const MARQUEE_GAP = 24;
 const MARQUEE_SPEED = 30;
 
-export function Marquee({ label, children }: { label: string; children: ReactNode }) {
+export function Marquee({
+  label,
+  children,
+  nativeTitle = true,
+}: {
+  label: string;
+  children: ReactNode;
+  nativeTitle?: boolean;
+}) {
   const box = useRef<HTMLSpanElement>(null);
   const one = useRef<HTMLSpanElement>(null);
   const [loop, setLoop] = useState(0);
@@ -34,7 +42,7 @@ export function Marquee({ label, children }: { label: string; children: ReactNod
     <span
       ref={box}
       className={loop ? "marquee overflow" : "marquee"}
-      title={loop ? label : undefined}
+      title={loop && nativeTitle ? label : undefined}
       style={
         loop
           ? ({

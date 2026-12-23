@@ -46,18 +46,26 @@ describe("every card in a blocked row", () => {
 });
 
 describe("a chain of blockers", () => {
-  it("gives the tooltip to the last card only, the one that blocks the rest", () => {
-    const html = row({
-      card: { repo: "example-org/agent-stack", number: 1003 },
-      lane: "blocked",
-      chained: true,
-      blockers: [
-        { repo: "example-org/agent-stack", number: 1460, lane: "needs-info" },
-        { repo: "example-org/situation", number: 2000, lane: "needs-info" },
-      ],
-    });
-    expect(html.match(/card-tip/g)?.length).toBe(1);
-    expect(html).toMatch(/card-tip"[^>]*data-card="2000"/);
+  const chained = {
+    view: "row-chain",
+    level: "warn",
+    text: "agent-stack#1003 blocked by agent-stack#1460 → situation#2000",
+    card: { repo: "example-org/agent-stack", number: 1003 },
+    lane: "blocked",
+    chained: true,
+    blockers: [
+      { repo: "example-org/agent-stack", number: 1460, lane: "needs-info" },
+      { repo: "example-org/situation", number: 2000, lane: "needs-info" },
+    ],
+  };
+
+  it("gives the tooltip to the last card only, the one that blocks the rest", async () => {
+    const { PriorityTasksPanel } = await import("@/components/priority-tasks");
+    const html = renderToStaticMarkup(
+      createElement(PriorityTasksPanel, { rows: [chained] as never, acknowledged: [], ready: true }),
+    );
+    expect(html).toMatch(/class="row-copy card-tip"[^>]*data-repo="situation"[^>]*data-card="2000"/);
+    expect(html.match(/card-jump card-tip/g)).toBeNull();
   });
 });
 

@@ -60,6 +60,10 @@
     cursor: pointer;
     border-bottom: 0;
   }
+  .row-copy.card-tip {
+    cursor: default;
+    border-bottom: 0;
+  }
 
   .alert:has(.row-link) .act {
     position: relative;
