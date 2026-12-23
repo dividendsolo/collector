@@ -33,7 +33,12 @@ export const POST = write(
           "UTC",
         )
       : file;
-    const r = await openFixPane(key, walkPrompt(skill, machine, file), `${body.brief} · ${day}`);
+    const r = await openFixPane(
+      key,
+      walkPrompt(skill, machine, file),
+      `${body.brief} · ${day}`,
+      `${body.brief}: walk brief, ${day}`,
+    );
     return json(r, r.ok ? 200 : 409);
   },
   { body: walkWrite, phone: true },

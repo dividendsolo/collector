@@ -104,7 +104,7 @@ function suiteOf(step: string): string {
   return step.replace(RUNNER, "");
 }
 
-function whatFails(b: BrokenMain): string {
+export function whatFails(b: BrokenMain): string {
   const { step } = brokenStep(b.line);
   const n = b.failed?.length ?? 0;
   if (CI_STEP.test(step) || /\b(test|tests|pytest|vitest|bin\/ci|ci)\b/.test(step))
