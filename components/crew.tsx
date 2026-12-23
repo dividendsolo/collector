@@ -4,6 +4,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "r
 import {
   type CrewRow,
   crewRows,
+  crewTone,
   type GateProgress,
   gateGroups,
   gateItems,
@@ -463,14 +464,7 @@ export function CrewPanel() {
                           <span className="crew-card">
                             <RepoCard repo={r.card.repo} number={r.card.number} />
                           </span>
-                          <span
-                            className="crew-time"
-                            data-tone={
-                              r.icon === "gate" && r.seconds != null
-                                ? gateTone(r.seconds, since) || undefined
-                                : undefined
-                            }
-                          >
+                          <span className="crew-time" data-tone={crewTone(r, since) || undefined}>
                             {r.seconds != null ? tickingShort(r.seconds, since) : r.elapsed}
                           </span>
                           {r.stepSeconds != null ? (

@@ -614,7 +614,7 @@ describe("the time a position has worked on its card", () => {
     const { CrewPanel } = await import("@/components/crew");
     live.machines = [WORKMAC];
     const html = renderToStaticMarkup(createElement(CrewPanel));
-    expect(html).toMatch(/<span class="crew-time">34:\d\d<\/span>/);
+    expect(html).toMatch(/<span class="crew-time" data-tone="amber">34:\d\d<\/span>/);
     expect(html).not.toMatch(/, 34[: ]/);
   });
 });

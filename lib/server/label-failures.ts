@@ -15,6 +15,12 @@ export const RETRY_LABELS: PriorityAction = {
   post: "/api/label-retry",
 };
 
+const RETRY_STEPS: Record<LabelFailure["action"], string[]> = {
+  add: ["--add", "--remove"],
+  remove: ["--remove"],
+  check: [],
+};
+
 const NOT_ANSWERING = /card store at https?:\/\/([^\s:/]+)\S* is not answering/;
 const REPO = /^[\w.-]+(\/[\w.-]+)?$/;
 const LABEL = /^[\w][\w:. -]*$/;
@@ -35,7 +41,7 @@ function reasonOf(f: LabelFailure, down: ReadonlySet<string>): string {
 }
 
 function causeOf(f: LabelFailure): string {
-  return f.error.match(NOT_ANSWERING)?.[1] ?? f.error;
+  return `${f.action === "check"} ${f.error.match(NOT_ANSWERING)?.[1] ?? f.error}`;
 }
 
 export function labelFailureRows(machines: MachineRecord[]): PrioritySourceRow[] {
@@ -51,7 +57,7 @@ export function labelFailureRows(machines: MachineRecord[]): PrioritySourceRow[]
       return {
         group: "cant-work",
         level: "error",
-        text: `Couldn't label ${what}: ${reasonOf(fails[0], down)}`,
+        text: `Couldn't ${fails[0].action === "check" ? "check" : "label"} ${what}: ${reasonOf(fails[0], down)}`,
         since: fails[0].at,
         ...(m.local ? { act: RETRY_LABELS, more: debug } : { act: debug }),
       };
@@ -61,10 +67,11 @@ export function labelFailureRows(machines: MachineRecord[]): PrioritySourceRow[]
 
 export function labelFailurePrompt(where: string, failures: LabelFailure[]): string {
   const lines = failures.map(
-    (f) => `${labelRef(f)}: ${f.action} "${f.label}" at ${new Date(f.at * 1000).toISOString()}: ${f.error}`,
+    (f) =>
+      `${labelRef(f)}: ${f.action === "check" ? "the waiting crew's check failed" : `${f.action} "${f.label}"`} at ${new Date(f.at * 1000).toISOString()}: ${f.error}`,
   );
   return [
-    `A card label did not save on ${where}. Find out why and say it plainly; do not retry the label yourself.`,
+    `A card label did not save, or a card's check failed, on ${where}. Find out why and say it plainly; do not retry it yourself.`,
     ...lines,
     `Each failure is a file in ${LABEL_FAILURES_DIR} there. Check whether the card store's machine was reachable at that time.`,
   ].join("\n");
@@ -78,7 +85,7 @@ export async function retryLabels(
   const status = expandHome("~/.local/bin/status");
   for (const f of failures) {
     if (!REPO.test(f.repo) || !LABEL.test(f.label)) return { ok: false, why: `not a card label: ${labelRef(f)}` };
-    for (const step of f.action === "add" ? ["--add", "--remove"] : ["--remove"]) {
+    for (const step of RETRY_STEPS[f.action]) {
       const r = await run([status, "label", labelRef(f), step, f.label], { timeout: 30, attempts: 1 });
       if (r.error) return { ok: false, why: `${labelRef(f)}: ${r.error}` };
     }

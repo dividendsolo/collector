@@ -1,4 +1,4 @@
-import { GATE_RED_SECONDS } from "../crew";
+import { GATE_RED_SECONDS, RUN_RED_SECONDS } from "../crew";
 import { ackKey, money } from "../format";
 import { webUrl } from "../links";
 import { type PriorityAction, type PrioritySourceRow, priorityOrder, type RowTip } from "../priority";
@@ -402,6 +402,33 @@ export function warnings(w: WarningInputs): Warning[] {
         text: queued ? `waiting on gate | ${m.name}` : `running gate | ${m.name}`,
         cardRef: { repo: g.repo, number: g.card },
         since: Date.now() / 1000 - seconds,
+      });
+    }
+    const now = Date.now() / 1000;
+    const waiting = m.crew?.waiting;
+    const waitingSince = waiting?.stepSince ?? waiting?.since;
+    const runs = [
+      ...(m.crew?.slots || []).map((s) => ({
+        repo: s.state === "held" ? s.repo : undefined,
+        card: s.card,
+        seconds: s.seconds ?? 0,
+        doing: s.role === "review" ? "still reviewing" : "still building",
+      })),
+      {
+        repo: waiting?.repo,
+        card: waiting?.card,
+        seconds: waitingSince === undefined ? 0 : now - waitingSince,
+        doing: "waiting crew still checking",
+      },
+    ];
+    for (const r of runs) {
+      if (!r.repo || r.card === undefined || r.seconds < RUN_RED_SECONDS) continue;
+      out.push({
+        group: "jobs",
+        level: "error",
+        text: `${r.doing} | ${m.name}`,
+        cardRef: { repo: r.repo, number: r.card },
+        since: now - r.seconds,
       });
     }
     for (const n of m.notices || []) {

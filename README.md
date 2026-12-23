@@ -300,9 +300,11 @@ The Dashboard answers these questions at a glance:
    foreman verifies or merges its card, paused
    (`~/.hermes/runs-paused`), or unreachable when the machine does not answer. The foreman and waiting crew rows
    read `last 2:01 PM | next 2:02 PM`, in the clock the EST/UTC toggle picks; while the waiting crew works a batch,
-   its row names the card it checks now and draws a bar for the batch.
+   its row names the card it checks now and draws a bar for the batch. The time on a builder, reviewer or waiting
+   crew row turns amber after 30 minutes on one card and red after 2 hours, and at red the card is a Priority tasks
+   row too.
 3. **Running now:** which agent or script works on which card, in which repo, on which machine, and for how long. Hover a card number to read what the card is for.
-   A build turns amber after 30 minutes and red after an hour.
+   A build turns amber after 30 minutes and red after 2 hours.
    A process left in a card's worktree — a test server nothing stopped — is its own row: `leftover`, the program it
    runs with the port it listens on (`bun start :4123`), and how long it has been there. It is never named after the
    work script, and the work script's own rows say the step it is on (preparing, verifying, merging), never `building`.
@@ -534,7 +536,9 @@ never read, so a typo cannot hide.
   `~/.hermes/label-failures/<repo>-<n>.json` — `{"repo", "number", "label", "action", "error", "at"}`, `action` being
   `add` or `remove` — and goes on. Priority tasks then says which card and why, one row per cause, however many cards
   it stopped. Nothing retries by itself: Retry, on the machine that holds the file, saves the label once and removes
-  the file, and the wrench opens a session on the errors. The row goes when the file does.
+  the file, and the wrench opens a session on the errors. The row goes when the file does. A job
+  whose check of a card failed writes the same file with `action` `check`: the row reads "Couldn't check", and Retry
+  only removes the file, so the job's next run takes the card again.
 - **Open ports (card #65):** every listening TCP and UDP socket each machine reports — `ss -tulnp` on Linux,
   `lsof -nP -iTCP -sTCP:LISTEN` and `lsof -nP -iUDP` on a Mac — with the process and pid that own it, where this
   user may read one (no `sudo`, so a root socket shows its address and port and no name). Each port says who it

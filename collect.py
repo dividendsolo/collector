@@ -941,15 +941,15 @@ def stuck_reviews(scratch=FOREMAN):
 
 
 def label_failures(folder=LABEL_FAILURES):
-    """The card labels a job on this machine could not save, one file each: the card, the label, `add` or
-    `remove`, the error and its time. A file that does not parse, or lacks one of those, is no row."""
+    """The card labels a job on this machine could not save, and the cards whose check failed, one file each: the
+    card, the label, `add`, `remove` or `check`, the error and its time. A file that does not parse, or lacks one of those, is no row."""
     out = []
     for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
         try:
             row = json.loads(read_text(path, 20_000) or "null")
         except ValueError:
             continue
-        if not isinstance(row, dict) or row.get("action") not in ("add", "remove"):
+        if not isinstance(row, dict) or row.get("action") not in ("add", "remove", "check"):
             continue
         if not all(isinstance(row.get(k), str) and row[k] for k in ("repo", "label", "error")):
             continue

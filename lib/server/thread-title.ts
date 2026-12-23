@@ -25,7 +25,9 @@ export function jobTitle(job: { name: string; last_status?: string | null; last_
 
 export const leftoverTitle = (card: Ref) => fixTitle(cardOf(card), "leftover process");
 
-export const labelsTitle = (failures: Pick<LabelFailure, "repo" | "number">[]) =>
-  failures.length === 1
-    ? fixTitle(cardOf(failures[0]), "label didn't save")
-    : fixTitle(`${failures.length} cards`, "labels didn't save");
+export const labelsTitle = (failures: Pick<LabelFailure, "repo" | "number" | "action">[]) => {
+  const checks = failures.every((f) => f.action === "check");
+  return failures.length === 1
+    ? fixTitle(cardOf(failures[0]), checks ? "check failed" : "label didn't save")
+    : fixTitle(`${failures.length} cards`, checks ? "checks failed" : "labels didn't save");
+};

@@ -350,7 +350,7 @@ const labelFailureSchema = z.object({
   repo: z.string(),
   number: z.number(),
   label: z.string(),
-  action: z.enum(["add", "remove"]),
+  action: z.enum(["add", "remove", "check"]),
   error: z.string(),
   at: z.number(),
   file: z.string(),
