@@ -362,6 +362,18 @@ describe("the page's Send (collector#634)", () => {
     );
   });
 
+  it("keeps the send icon on a draft with no email, disabled, and says why on hover", async () => {
+    const { ProposalsPage } = await import("@/components/pages");
+    const { SideProvider } = await import("@/components/side");
+    api.data = {
+      "/api/proposals": { proposals: [at({ id: "p3", email: null })], pipeline: [], kept: "proposals.json" },
+    };
+    const html = renderToStaticMarkup(createElement(SideProvider, { side: "mac" }, createElement(ProposalsPage)));
+    expect(html).toContain('href="#i-send"');
+    expect(html).toContain('data-tip-title="No email address for this client"');
+    expect(html).toContain('aria-disabled="true"');
+  });
+
   it("shows no Send on a row already sent", async () => {
     const { ProposalsPage } = await import("@/components/pages");
     const { SideProvider } = await import("@/components/side");

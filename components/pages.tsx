@@ -1180,14 +1180,23 @@ export function ProposalsPage() {
                         </td>
                         {mac ? (
                           <td className="actions">
-                            {p.status === "draft" && p.email ? (
+                            {p.status === "draft" ? (
                               <button
                                 className="btn icon-btn"
                                 type="button"
                                 data-tip=""
-                                data-tip-title="Send a proposal as email"
-                                aria-label={`Send proposal for ${p.title} to ${p.email}`}
-                                onClick={() => send(p)}
+                                data-tip-title={
+                                  p.email ? "Send a proposal as email" : "No email address for this client"
+                                }
+                                aria-label={
+                                  p.email
+                                    ? `Send proposal for ${p.title} to ${p.email}`
+                                    : `No email address to send ${p.title} to`
+                                }
+                                aria-disabled={p.email ? undefined : true}
+                                onClick={() => {
+                                  if (p.email) send(p);
+                                }}
                               >
                                 <Icon name="send" />
                               </button>
