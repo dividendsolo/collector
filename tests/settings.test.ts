@@ -119,7 +119,6 @@ describe("the install's answers on the Settings page (collector#23)", () => {
       "money",
       "name",
       "agent",
-      "agent-where",
     ]);
     for (const answer of view) {
       expect(answer.question).toBeTruthy();

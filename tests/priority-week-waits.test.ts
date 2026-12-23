@@ -25,7 +25,7 @@ describe("a card that has been on the board more than seven days", () => {
       [card(1, "blocked", 10), card(2, "needs-info", 17), card(3, "ready-for-human", 8), card(4, "blocked", 6)],
       now,
     );
-    expect(rows.map((r) => r.card.number)).toEqual([2, 1, 3]);
+    expect(rows.map((r) => r.card.number)).toEqual([2, 1, 3, 4]);
     expect(rows[0]).toMatchObject({
       level: "error",
       group: "stale",

@@ -126,24 +126,24 @@ const agentAnswers = (): SettingAnswer[] => {
   const setting = readAgentSetting();
   const agents = installedAgents();
   const where = whereChoices();
+  const choices = agents.flatMap((a) =>
+    where.map((w) => ({
+      value: `${a.id}|${w.value}`,
+      label: `${a.label} in ${w.label.split(" — ").pop() || w.label}`,
+    })),
+  );
+  const current = setting.agent && setting.where ? `${setting.agent}|${setting.where}` : "";
   return [
     {
       id: "agent",
-      question: "Which agent should the buttons run?",
-      shows: "Debug and fix and Start open this agent with the card or job prompt",
+      question: "What should Debug and fix and Start open?",
+      shows: "The agent and the window it opens on this Mac when those buttons are clicked",
       kind: "pick",
-      value: setting.agent || agents[0]?.id || "",
-      choices: agents.map((a) => ({ value: a.id, label: a.label })),
-      note: agents.length ? undefined : "No agent CLI is on PATH on this Mac.",
-    },
-    {
-      id: "agent-where",
-      question: "Where should the agent open?",
-      shows: "A new window on this Mac, in the terminal or desktop app you pick",
-      kind: "pick",
-      value: setting.where || where[0]?.value || "",
-      choices: where,
-      note: "Desktop apps open with the prompt copied to the clipboard; terminal windows run the agent with the prompt already filled in.",
+      value: choices.some((c) => c.value === current) ? current : (choices[0]?.value ?? ""),
+      choices,
+      note: choices.length
+        ? "Terminal choices run the agent right away; desktop apps open and copy the prompt to your clipboard."
+        : "No agent CLI is on PATH on this Mac.",
     },
   ];
 };
@@ -440,16 +440,13 @@ const applyAnswer = (cfg: Config, env: Record<string, string>, changes: Changes,
   switch (true) {
     case id === "agent": {
       const pick = text(value, id);
-      if (!installedAgents().some((a) => a.id === pick))
-        throw new SettingsError(`agent: ${pick} is not an agent CLI installed on this Mac`);
-      writeAgentSetting({ agent: pick });
-      break;
-    }
-    case id === "agent-where": {
-      const pick = text(value, id);
-      if (!whereChoices().some((c) => c.value === pick))
-        throw new SettingsError(`agent-where: ${pick} is not installed on this Mac`);
-      writeAgentSetting({ where: pick });
+      const [agentId, ...rest] = pick.split("|");
+      const where = rest.join("|");
+      if (!installedAgents().some((a) => a.id === agentId))
+        throw new SettingsError(`agent: ${agentId} is not an agent CLI installed on this Mac`);
+      if (!whereChoices().some((c) => c.value === where))
+        throw new SettingsError(`agent: ${where} is not installed on this Mac`);
+      writeAgentSetting({ agent: agentId, where });
       break;
     }
     case id === "container":

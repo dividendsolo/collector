@@ -232,7 +232,7 @@ export const proposalsForYou = (proposals: FollowUpProposal[], acks: string[], t
   proposals.filter((p) => p.status === "draft").length +
   followUpRows(proposals, today).filter((row) => !acked(row, acks)).length;
 
-export const WEEK_WAIT_S = 7 * 86_400;
+export const WEEK_WAIT_S = 3 * 86_400;
 export const RUN_FRESH_S = 86_400;
 export const AGE_LONG_S = 2 * 86_400;
 export const AGE_STUCK_S = 7 * 86_400;

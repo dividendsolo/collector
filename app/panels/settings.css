@@ -16,8 +16,16 @@
     box-shadow: inset 2px 0 0 var(--blue);
   }
   .settings-row-head {
+    position: relative;
     display: grid;
     gap: 3px;
+  }
+  .settings-saved {
+    position: absolute;
+    top: 0;
+    right: 0;
+    font-size: 12px;
+    color: var(--blue);
   }
   .settings-question {
     font: 500 13px var(--sans);

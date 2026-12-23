@@ -952,7 +952,7 @@ def parts_count(parts):
     return {"done": done, "total": total}
 
 
-FALLBACK_SWITCH = re.compile(r"^(?:\u26a0\ufe0f?\s*)?Primary\b[^—–]*?\s[—–-]\s*switching to fallback"
+FALLBACK_SWITCH = re.compile(r"^(?:\u26a0\ufe0f?\s*)?(?:Primary|Model fallback)\b[^—–]*?\s[—–-]\s*switching to fallback"
                              r"(?:\s*:\s*(?:[^\s/:]+\s*/\s*)?([^\s,;]+))?", re.I)
 SWITCH_CAUSES = (
     (re.compile(r"auth failed|login refused", re.I), "login"),
@@ -960,6 +960,9 @@ SWITCH_CAUSES = (
     (re.compile(r"rate[- ]limit", re.I), "rate"),
     (re.compile(r"quota exhausted", re.I), "limit"),
 )
+SWITCH_SAID = re.compile(r"^Model fallback: .*? failed \(([^)]+)\)")
+SAID_CAUSES = {"auth": "login", "auth permanent": "login", "billing": "credits", "rate limit": "rate",
+               "upstream rate limit": "rate"}
 PROVIDER_SAID = re.compile(r"^(?:Provider said:\s*)?(HTTP \d{3}:\s*\S.+)$")
 FALLBACK_ATTEMPTS = re.compile(r"rate[- ]limited every one of \d+ attempts", re.I)
 CREDIT_WORDS = re.compile(r"purchase credits|requires available credits|balance is too low|"
@@ -1016,9 +1019,17 @@ def fallback_steps(lines, default, model, start=None):
             continue
         switch = FALLBACK_SWITCH.match(line)
         if switch:
-            cause = switch_cause(line) or (pending[0] if pending else "limit")
+            said = SWITCH_SAID.match(line)
+            if said and not pending:
+                cause = SAID_CAUSES.get(said.group(1), "error")
+                detail = said.group(1) if cause == "error" else None
+            elif said:
+                cause, detail = pending
+            else:
+                cause, detail = switch_cause(line) or (pending[0] if pending else "limit"), None
             steps.append({"from": steps[-1]["to"] if steps else default,
-                          "to": (switch.group(1) or "").strip() or model, "cause": cause})
+                          "to": (switch.group(1) or "").strip() or model, "cause": cause,
+                          **({"detail": detail} if detail else {})})
             if len(steps) == 1 and start and index < 5:
                 steps[0]["at"] = start
             pending, open_cause = None, cause == "limit"
@@ -1101,6 +1112,10 @@ def model_fallback(directory, repo, card, role, default, model):
     return {"default": default, "log": path, "steps": steps}
 
 
+def same_model(a, b):
+    return a.split("/")[-1] == b.split("/")[-1]
+
+
 def slot_run(step, running, now, directory=FOREMAN, role="build"):
     """The slot's card from the foreman step its holder writes, and the profile and time of that card's run."""
     rows = [r for r in running if (r.get("repo"), r.get("card")) == (step["repo"], step["card"])
@@ -1115,11 +1130,14 @@ def slot_run(step, running, now, directory=FOREMAN, role="build"):
             out[field] = agent[field]
     if r and isinstance(r.get("wait"), dict):
         out["wait"] = r["wait"]
-    if isinstance(step.get("modelReason"), str) and step["modelReason"]:
+    chosen = step["model"] if isinstance(step.get("model"), str) else None
+    left = bool(chosen and out.get("model") and not same_model(chosen, out["model"]))
+    if isinstance(step.get("modelReason"), str) and step["modelReason"] and not left:
         out["modelReason"] = step["modelReason"]
     elif agent and out.get("model"):
-        default, _ = profile_model(os.path.join(HERMES, "profiles", agent.get("name") or "", "config.yaml"))
-        if default and default.split("/")[-1] == out["model"].split("/")[-1]:
+        default = chosen or profile_model(
+            os.path.join(HERMES, "profiles", agent.get("name") or "", "config.yaml"))[0]
+        if default and same_model(default, out["model"]):
             out["modelReason"] = "profile default"
         elif default:
             out["modelFallback"] = model_fallback(directory, step["repo"], step["card"], role, default, out["model"])

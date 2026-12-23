@@ -17,6 +17,7 @@ export function SettingsPage() {
   const { data, error, mutate } = useApi<Answers>("/api/settings");
   const asked = useAskedQuestion();
   const [saving, setSaving] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
   const [why, setWhy] = useState<string | null>(null);
   const save: Save = async (id, value) => {
     setSaving(id);
@@ -33,6 +34,8 @@ export function SettingsPage() {
         return;
       }
       await mutate(body, { revalidate: false });
+      setSaved(id);
+      setTimeout(() => setSaved((one) => (one === id ? null : one)), 2500);
     } catch (e) {
       setWhy(e instanceof Error ? e.message : String(e));
     } finally {
@@ -68,6 +71,7 @@ export function SettingsPage() {
                 answer={answer}
                 save={save}
                 busy={saving === answer.id}
+                saved={saved === answer.id}
                 asked={asked === answer.id}
               />
             ))}
@@ -80,7 +84,19 @@ export function SettingsPage() {
   );
 }
 
-function Row({ answer, save, busy, asked }: { answer: SettingAnswer; save: Save; busy: boolean; asked: boolean }) {
+function Row({
+  answer,
+  save,
+  busy,
+  saved,
+  asked,
+}: {
+  answer: SettingAnswer;
+  save: Save;
+  busy: boolean;
+  saved: boolean;
+  asked: boolean;
+}) {
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (asked) row.current?.scrollIntoView({ block: "center" });
@@ -89,6 +105,12 @@ function Row({ answer, save, busy, asked }: { answer: SettingAnswer; save: Save;
     <div className="settings-row" ref={row} data-hit={asked ? "true" : undefined}>
       <div className="settings-row-head">
         <span className="settings-question">{answer.question}</span>
+        {busy ? <span className="settings-saved">Saving…</span> : null}
+        {saved ? (
+          <span className="settings-saved" role="status">
+            Saved
+          </span>
+        ) : null}
         <span className="settings-shows">{answer.shows}</span>
       </div>
       <Control answer={answer} save={save} busy={busy} />

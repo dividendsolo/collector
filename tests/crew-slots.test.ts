@@ -646,6 +646,38 @@ describe("why a run left its profile's default model, from the run's own log (co
     ]);
   });
 
+  it.each([
+    ["timeout", { cause: "error", detail: "timeout" }],
+    ["rate limit", { cause: "rate" }],
+    ["billing", { cause: "credits" }],
+    ["auth", { cause: "login" }],
+  ])("reads the cause of a mid-run switch the run log records: %s (the owner, 2026-12-23)", (said, words) => {
+    const line = `Model fallback: deepseek/deepseek-v4.1-flash failed (${said}) — switching to fallback: kimi-coding / kimi-k3`;
+    const output = Array.from({ length: 6 }, () => "builder output");
+    expect(slot("kimi-k3", [...output, line])?.steps).toEqual([
+      { from: "deepseek/deepseek-v4.1-flash", to: "kimi-k3", ...words },
+    ]);
+  });
+
+  it("drops the foreman's reason once the run left the model the foreman chose (the owner, 2026-12-23)", () => {
+    const step = { ...stepOf(built, "building", "build-1.lock"), model: "claude-opus-5-6", modelReason: "sent back" };
+    const on = (model: string) =>
+      read({
+        hold: ["build-1.lock"],
+        running: [{ ...built, model, provider: "x" }],
+        steps: [step],
+        hermes,
+        logs: {
+          [LOG]: `${HEAD}Model fallback: claude-opus-5-6 failed (timeout) — switching to fallback: kimi / kimi-k3`,
+        },
+      }).slots[0];
+    expect(on("claude-opus-5-6").modelReason).toBe("sent back");
+    expect(on("kimi-k3").modelReason).toBeUndefined();
+    expect(on("kimi-k3").modelFallback?.steps).toEqual([
+      { from: "claude-opus-5-6", to: "kimi-k3", cause: "error", detail: "timeout", at: AT },
+    ]);
+  });
+
   it("counts no switch quoted inside other text, only the line Hermes writes itself", () => {
     const quoted = "- `vitest related` passes (`Primary auth failed — switching to fallback: kimi-coding / kimi-k3`)";
     expect(slot("claude-opus-5-5", [quoted, "RESULT: ready"])?.steps).toEqual([]);

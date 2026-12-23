@@ -76,7 +76,7 @@ const switchWords = (step: ModelSwitch): string =>
 
 export const fallbackWords = (fallback: ModelFallback): string => {
   if (!fallback.steps.length) {
-    return fallback.log ? `the log names no cause (${fallback.log})` : "the log names no cause";
+    return `UNEXPLAINED: this run should be on ${fallback.default}, and nothing recorded why it is not${fallback.log ? ` (${fallback.log})` : ""}`;
   }
   return fallback.steps
     .map((step, i) => {

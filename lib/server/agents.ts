@@ -142,6 +142,21 @@ export const writeAgentSetting = (change: Partial<AgentSetting>) => {
   return next;
 };
 
+const readT3Manifest = (): Record<string, { chat?: string }> => {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(os.homedir(), ".t3", "userdata", "model-manifest.json"), "utf8"));
+    const providers = raw?.manifest?.providers ?? {};
+    const out: Record<string, { chat?: string }> = {};
+    for (const [id, one] of Object.entries(providers)) {
+      const defaults = (one as { defaults?: { chat?: string } })?.defaults;
+      if (defaults?.chat) out[id] = { chat: defaults.chat };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+};
+
 const safe = (value: string) => value.replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 40) || "agent";
 
 export async function launchAgent(
@@ -154,6 +169,44 @@ export async function launchAgent(
   if (!agent) return { ok: false, why: "No agent CLI is installed on this Mac: install Claude Code, Codex or Hermes." };
   const bin = binOnPath(agent.bin);
   if (!bin) return { ok: false, why: `${agent.label} is not on PATH on this Mac.` };
+
+  if (setting.where === "app:t3") {
+    const app = installedApps().find((a) => a.id === "t3");
+    const t3 = binOnPath("t3") || `${os.homedir()}/.local/bin/t3`;
+    const project = path.join(os.homedir(), "code");
+    const tried: [string, string][] = [];
+    const manifest = readT3Manifest();
+    try {
+      const settings = JSON.parse(fs.readFileSync(path.join(os.homedir(), ".t3", "userdata", "settings.json"), "utf8"));
+      for (const [id, one] of Object.entries(settings.providerInstances ?? {})) {
+        if (one && typeof one === "object" && (one as { enabled?: boolean }).enabled !== false) {
+          const model = manifest[id]?.chat;
+          if (model) tried.push([id, model]);
+        }
+      }
+    } catch {}
+    for (const [provider, model] of [...tried, ["claudeAgent", "claude-opus-5-6"] as [string, string]]) {
+      const res = spawnSync(
+        t3,
+        ["thread", "start", project, "-", "--title", "Collector fix", "--provider", provider, "--model", model],
+        {
+          input: prompt,
+          encoding: "utf8",
+          timeout: 30000,
+          env: { ...process.env, PATH: `${process.env.PATH || ""}:${path.join(os.homedir(), ".local", "bin")}` },
+        },
+      );
+      if (res.status === 0 && (res.stdout || "").trim()) {
+        if (app && onMac) spawnSync("open", ["-a", app.app || "T3 Code"]);
+        return { ok: true, pane: "thread" };
+      }
+    }
+    try {
+      if (app && onMac) spawnSync("open", ["-a", app.app || "T3 Code"]);
+      spawnSync("pbcopy", [], { input: prompt });
+    } catch {}
+    return { ok: true, pane: "app" };
+  }
 
   if (setting.where.startsWith("app:")) {
     const id = setting.where.slice(4);
