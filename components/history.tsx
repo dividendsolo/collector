@@ -215,7 +215,14 @@ function ClosedToday() {
                 <tr key={c.url}>
                   <td>{c.repo.split("/").pop()}</td>
                   <td className="mono">
-                    <a className="plain card-tip" href={c.url} target="_blank" rel="noopener">
+                    <a
+                      className="plain card-tip"
+                      href={c.url}
+                      target="_blank"
+                      rel="noopener"
+                      data-repo={c.repo.split("/").pop()}
+                      data-card={c.number}
+                    >
                       #{c.number}
                     </a>
                   </td>

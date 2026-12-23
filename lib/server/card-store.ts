@@ -228,8 +228,13 @@ export function storeBlockers(card: StoreCard): Blocker[] {
   return open.length ? open : all;
 }
 
-export function storeTip(card: StoreCard): { title: string; text: string; url: string } {
-  return { title: card.title, text: cardText(card.body || ""), url: cardUrl(card.repo, card.number) };
+export function storeTip(card: StoreCard): { title: string; text: string; url: string; status?: string } {
+  return {
+    title: card.title,
+    text: cardText(card.body || ""),
+    url: cardUrl(card.repo, card.number),
+    ...(card.status ? { status: card.status } : {}),
+  };
 }
 
 export function storeReason(history: CardHistory, lane: string): Reason | null {

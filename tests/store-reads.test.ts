@@ -73,6 +73,7 @@ describe("the card hover reads a store card", () => {
       title: "SEO: the /work-with-me and /lab titles carry no brand or no query",
       text: expect.any(String),
       url: cardUrl("example-org/dividend-solo", 317),
+      status: "agent-in-progress",
     });
   });
 });

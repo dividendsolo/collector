@@ -890,7 +890,7 @@
     font-weight: 500;
     color: var(--text);
   }
-  #card-tip span {
+  #card-tip span:where(:not(.pill)) {
     color: var(--muted);
   }
   #card-tip.tone-red,

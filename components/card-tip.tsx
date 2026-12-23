@@ -3,11 +3,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { tipWarm } from "@/lib/flow";
 import { shortRepo } from "@/lib/repo-icon";
+import { statusPill } from "@/lib/status-colors";
+import { type LiveBoard, useLive } from "./data";
 import { RepoMark } from "./repo-mark";
+import { Pill } from "./ui";
 
 const TIP = ".card-tip, [data-tip], [data-tip-items], [data-tip-title]";
 type Fact = [label: string, value: string];
-type Card = { title: string; text: string; url: string; facts?: Fact[]; items?: Fact[]; tone?: string } | null;
+type Card = {
+  title: string;
+  text: string;
+  url: string;
+  status?: string;
+  facts?: Fact[];
+  items?: Fact[];
+  tone?: string;
+} | null;
 
 function pairsOf(json: string | undefined): Fact[] | undefined {
   if (!json) return undefined;
@@ -22,7 +33,18 @@ const TIP_CACHE_MS = 60_000;
 export const tipFresh = (at: number, now = Date.now()) => now - at < TIP_CACHE_MS;
 const cache = new Map<string, { at: number; card: Promise<Card> }>();
 
-export function TipTitle({ title, repo }: { title: string; repo?: string }) {
+const short = (repo: string) => repo.split("/").pop() || repo;
+
+export function cardStatus(board: LiveBoard | null | undefined, repo?: string, number?: number): string | undefined {
+  if (!board || !repo || number == null || Number.isNaN(number)) return undefined;
+  const name = short(repo);
+  if (board.work?.closed?.some((c) => short(c.repo) === name && c.number === number)) return "closed";
+  const open = board.work?.cards?.find((c) => short(c.repo) === name && c.number === number);
+  if (open) return open.lane;
+  return board.tickets?.tickets?.find((t) => short(t.repo) === name && t.number === number)?.lane;
+}
+
+export function TipTitle({ title, repo, status }: { title: string; repo?: string; status?: string | null }) {
   if (!repo)
     return (
       <strong className="tip-title">
@@ -34,6 +56,11 @@ export function TipTitle({ title, repo }: { title: string; repo?: string }) {
       <span className="tip-repo">
         <RepoMark repo={repo} />
         <span className="tip-repo-name">{shortRepo(repo)}</span>
+        {status ? (
+          <Pill cls={statusPill(status)} dot={false}>
+            {status}
+          </Pill>
+        ) : null}
       </span>
       <span className="tip-title-text">{title}</span>
     </strong>
@@ -42,12 +69,14 @@ export function TipTitle({ title, repo }: { title: string; repo?: string }) {
 
 export function CardTip() {
   const tip = useRef<HTMLDivElement>(null);
+  const live = useLive();
   const [body, setBody] = useState<{
     key: string;
     card?: Card;
     loading: boolean;
     instant: boolean;
     repo?: string;
+    number?: number;
   } | null>(null);
   const forKey = useRef<string | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
@@ -104,11 +133,12 @@ export function CardTip() {
             .catch(() => null),
         });
       const repo = el.dataset.repo;
-      setBody({ key, loading: true, instant, repo });
+      const number = el.dataset.card ? Number(el.dataset.card) : undefined;
+      setBody({ key, loading: true, instant, repo, number });
       const c = await cache.get(key)?.card;
       if (forKey.current !== key) return;
       if (!c) cache.delete(key);
-      setBody({ key, card: c, loading: false, instant, repo: el.dataset.repo });
+      setBody({ key, card: c, loading: false, instant, repo: el.dataset.repo, number });
     };
     const hide = () => {
       forKey.current = null;
@@ -144,6 +174,8 @@ export function CardTip() {
     };
   }, []);
 
+  const status = body?.card ? (cardStatus(live?.board, body.repo, body.number) ?? body.card.status) : undefined;
+
   return (
     <div
       id="card-tip"
@@ -157,7 +189,7 @@ export function CardTip() {
         <span>Loading the card…</span>
       ) : body?.card ? (
         <>
-          <TipTitle title={body.card.title} repo={body.repo} />
+          <TipTitle title={body.card.title} repo={body.repo} status={status} />
           {body.card.text ? <span>{body.card.text}</span> : null}
           {body.card.items?.length ? (
             <ol className="tip-items">

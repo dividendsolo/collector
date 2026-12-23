@@ -1,18 +1,29 @@
 @layer components {
   #card-tip .tip-title {
     display: block;
+    min-width: 0;
   }
   #card-tip .tip-repo {
     display: flex;
     gap: 8px;
     align-items: center;
+    min-width: 0;
     padding-bottom: 8px;
     border-bottom: 1px solid var(--line);
     color: var(--text);
   }
   #card-tip .tip-repo-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--text);
     font-weight: 500;
+  }
+  #card-tip .tip-repo .pill {
+    flex: none;
+    margin-left: auto;
+    white-space: nowrap;
   }
   #card-tip .tip-title-text {
     display: block;
