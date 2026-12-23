@@ -73,6 +73,7 @@ const run = async () => {
       status: row.status,
       sent_at: row.sent_at,
       decided_at: row.decided_at,
+      inquiry_at: null,
       notes: notes ?? row.notes,
       what: row.what,
       budget: row.budget,

@@ -55,6 +55,7 @@ const valid = {
   status: "pending",
   sent_at: "2026-11-01",
   decided_at: null,
+  inquiry_at: null,
   notes: "",
 };
 
@@ -194,6 +195,7 @@ describe("the one-time import (collector#631)", () => {
         status: "approved",
         sent_at: "2026-12-01",
         decided_at: null,
+        inquiry_at: null,
         notes: "short notes",
         what: "web-app",
         budget: "5k-15k",

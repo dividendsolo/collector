@@ -25,6 +25,9 @@ export const mailOf = (p: Pick<Proposal, "client" | "title" | "letter">): MailTe
   };
 };
 
+export const mailtoHref = (email: string, mail: MailText): string =>
+  `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.text)}`;
+
 export const sentEdit = (p: Proposal, at: Date = new Date()): ProposalEdit => ({
   client: p.client,
   title: p.title,
@@ -34,6 +37,7 @@ export const sentEdit = (p: Proposal, at: Date = new Date()): ProposalEdit => ({
   status: "pending",
   sent_at: localDay(at),
   decided_at: p.decided_at,
+  inquiry_at: p.inquiry_at,
   notes: p.notes,
   what: p.what,
   budget: p.budget,

@@ -44,6 +44,7 @@ api.data = {
         status: "pending",
         sent_at: null,
         decided_at: null,
+        inquiry_at: null,
         notes: "",
       },
       {
@@ -55,6 +56,7 @@ api.data = {
         status: "draft",
         sent_at: null,
         decided_at: null,
+        inquiry_at: null,
         notes: "",
       },
     ],
@@ -116,8 +118,8 @@ describe("the Proposals page", () => {
   it("wears the checks badge on the row, and asks why in its own label", () => {
     const html = draw(ProposalsPage, "phone");
     expect(html).toContain("1 flag, 2 missing");
-    expect(html).toContain("The four checks on Site rebuild");
-    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain("The four checks on Site rebuild: 1 flag, 2 missing");
+    expect(html).not.toContain("aria-expanded");
   });
 
   it("shows no verdict on a row the read sent no checks for, rather than calling it Qualified", () => {

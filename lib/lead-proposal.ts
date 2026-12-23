@@ -88,6 +88,7 @@ export function leadProposal(lead: Lead, prices: TierPrices | undefined): Propos
     status: "draft",
     sent_at: dayOf(lead.at),
     decided_at: null,
+    inquiry_at: dayOf(lead.at),
     notes: notes.slice(0, 20_000),
     letter: null,
     what: workKindOf(clean(lead.project, 100)) ?? null,

@@ -95,6 +95,7 @@ describe("a Work with me request becomes a proposal (collector#630)", () => {
       status: "draft",
       sent_at: "2026-12-15",
       decided_at: null,
+      inquiry_at: "2026-12-15",
       lead_id: lead().id,
       email: "ada@example.com",
       what: "web-app",
@@ -143,6 +144,7 @@ describe("a Work with me request becomes a proposal (collector#630)", () => {
       status: "pending",
       sent_at: one.sent_at,
       decided_at: null,
+      inquiry_at: null,
       notes: one.notes,
     });
     const { id, ...input } = parsed;

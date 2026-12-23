@@ -65,6 +65,7 @@ const fields = {
   status: z.enum(PROPOSAL_STATUSES),
   sent_at: day.nullable().default(null),
   decided_at: day.nullable().default(null),
+  inquiry_at: day.nullable().default(null),
   notes: z
     .string()
     .trim()

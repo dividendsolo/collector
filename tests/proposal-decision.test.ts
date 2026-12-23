@@ -49,6 +49,7 @@ const valid = {
   status: "pending",
   sent_at: "2026-11-01",
   decided_at: null,
+  inquiry_at: null,
   notes: "",
 };
 
@@ -71,6 +72,7 @@ describe("a decision's edit body (collector#635)", () => {
     status: "pending",
     sent_at: "2026-11-01",
     decided_at: null,
+    inquiry_at: null,
     notes: "",
     what: null,
     budget: null,
@@ -94,6 +96,7 @@ describe("a decision's edit body (collector#635)", () => {
       status: "approved",
       sent_at: "2026-11-01",
       decided_at: "2026-12-15",
+      inquiry_at: null,
       notes: "",
       what: null,
       budget: null,

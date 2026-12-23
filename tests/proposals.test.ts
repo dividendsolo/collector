@@ -67,6 +67,7 @@ const valid = {
   status: "pending",
   sent_at: "2026-11-01",
   decided_at: null,
+  inquiry_at: null,
   notes: "",
 };
 
@@ -423,6 +424,7 @@ describe("the open pipeline (collector#77)", () => {
     status: "draft",
     sent_at: null,
     decided_at: null,
+    inquiry_at: null,
     notes: "",
     what: null,
     budget: null,

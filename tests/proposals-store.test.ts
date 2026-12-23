@@ -67,6 +67,7 @@ const valid = {
   status: "pending",
   sent_at: "2026-11-01",
   decided_at: null,
+  inquiry_at: null,
   notes: "",
 };
 

@@ -19,6 +19,7 @@ export const decisionEdit = (p: Proposal, decision: Decision, reason: string, at
   currency: p.currency,
   email: p.email,
   sent_at: p.sent_at,
+  inquiry_at: p.inquiry_at,
   what: p.what,
   budget: p.budget,
   decides: p.decides,

@@ -12,6 +12,7 @@ const draft = {
   status: "draft",
   sent_at: "",
   decided_at: "",
+  inquiry_at: "",
   notes: "",
   what: "",
   budget: "",

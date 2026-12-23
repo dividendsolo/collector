@@ -84,6 +84,7 @@ const valid = {
   status: "draft",
   sent_at: null,
   decided_at: null,
+  inquiry_at: null,
   notes: "",
   email: "ada@example.com",
   letter,
@@ -122,6 +123,7 @@ const at = (over: Partial<Proposal> = {}): Proposal => ({
   status: "draft",
   sent_at: null,
   decided_at: null,
+  inquiry_at: null,
   notes: "",
   what: null,
   budget: null,
@@ -192,6 +194,7 @@ describe("what a send writes (collector#634)", () => {
       status: "pending",
       sent_at: "2026-12-15",
       decided_at: null,
+      inquiry_at: null,
       notes: "",
       what: null,
       budget: null,
@@ -340,11 +343,22 @@ describe("the page's Send (collector#634)", () => {
     return renderToStaticMarkup(createElement(SideProvider, { side: "mac" }, createElement(ProposalsPage)));
   };
 
-  it("puts Send on a draft row, and the client's email on the row", async () => {
+  it("puts Send proposal on a draft row, and the client's email on the row", async () => {
     const html = await loaded();
-    expect(html).toContain('aria-label="Send Website rebuild to ada@example.com"');
-    expect(html).toContain("Send");
+    expect(html).toContain('aria-label="Send proposal for Website rebuild to ada@example.com"');
+    expect(html).toContain("Send proposal");
     expect(html).toContain("ada@example.com");
+  });
+
+  it("builds a mailto link with the subject and the email text filled in", async () => {
+    const { mailtoHref } = await import("@/lib/proposal-email");
+    const href = mailtoHref("ada@example.com", {
+      subject: "Proposal for Acme Corp: Website rebuild",
+      text: "Line one\nLine two",
+    });
+    expect(href).toBe(
+      "mailto:ada%40example.com?subject=Proposal%20for%20Acme%20Corp%3A%20Website%20rebuild&body=Line%20one%0ALine%20two",
+    );
   });
 
   it("shows no Send on a row already sent", async () => {
@@ -355,6 +369,6 @@ describe("the page's Send (collector#634)", () => {
     };
     const html = renderToStaticMarkup(createElement(SideProvider, { side: "mac" }, createElement(ProposalsPage)));
     expect(html).not.toContain("ada@example.com</button>");
-    expect(html).not.toContain('aria-label="Send Website rebuild to ada@example.com"');
+    expect(html).not.toContain('aria-label="Send proposal for Website rebuild to ada@example.com"');
   });
 });

@@ -9,6 +9,7 @@ import { byKind, kindClass } from "@/lib/kinds";
 import {
   BUDGET_LABELS,
   BUDGET_RANGES,
+  CHECK_QUESTIONS,
   type Check,
   checkBadge,
   checkTone,
@@ -18,6 +19,7 @@ import {
   WORK_LABELS,
 } from "@/lib/proposal-checks";
 import { type Decision, decisionEdit } from "@/lib/proposal-decision";
+import { mailOf, mailtoHref } from "@/lib/proposal-email";
 import { LETTER_MAX, letterFor, senderName } from "@/lib/proposal-letter";
 import { PROPOSAL_STATUSES, type Proposal, type ProposalStatus, proposalRowId } from "@/lib/proposals";
 import type { Domains } from "@/lib/server/domains";
@@ -32,7 +34,6 @@ import { FindCard } from "./card-search";
 import { useApi, useLive } from "./data";
 import { FocusControl } from "./focus";
 import { KindFilter, useKindFilter } from "./kind-filter";
-import { ProposalChecks } from "./proposal-checks";
 import { SetUpNote } from "./setup";
 import { useSide } from "./side";
 import { BlurToggle, Count, Icon, Money, PanelHead, PriorityPill, SkelItems, SkelRows } from "./ui";
@@ -777,6 +778,7 @@ interface Draft {
   status: ProposalStatus;
   sent_at: string;
   decided_at: string;
+  inquiry_at: string;
   notes: string;
   what: string;
   budget: string;
@@ -794,6 +796,7 @@ const BLANK: Draft = {
   status: "draft",
   sent_at: "",
   decided_at: "",
+  inquiry_at: "",
   notes: "",
   what: "",
   budget: "",
@@ -812,6 +815,7 @@ const asDraft = (p: Proposal): Draft => ({
   status: p.status,
   sent_at: p.sent_at || "",
   decided_at: p.decided_at || "",
+  inquiry_at: p.inquiry_at || "",
   notes: p.notes,
   what: p.what || "",
   budget: p.budget || "",
@@ -819,8 +823,6 @@ const asDraft = (p: Proposal): Draft => ({
   live_by: p.live_by || "",
   letter: p.letter ?? "",
 });
-
-const drafted = (p: Proposal): Draft => ({ ...asDraft(p), letter: letterFor(p, senderName()) });
 
 export function ProposalForm({
   draft,
@@ -854,6 +856,7 @@ export function ProposalForm({
       status: f.status,
       sent_at: f.sent_at || null,
       decided_at: f.decided_at || null,
+      inquiry_at: f.inquiry_at || null,
       notes: f.notes,
       what: answer(f.what, WORK_KINDS),
       budget: answer(f.budget, BUDGET_RANGES),
@@ -965,6 +968,10 @@ export function ProposalForm({
           <input type="date" value={f.live_by} onChange={set("live_by")} />
         </label>
         <label>
+          Inquiry received
+          <input type="date" value={f.inquiry_at} onChange={set("inquiry_at")} />
+        </label>
+        <label>
           Sent
           <input type="date" value={f.sent_at} onChange={set("sent_at")} />
         </label>
@@ -1008,10 +1015,8 @@ export function ProposalForm({
 export function ProposalsPage() {
   const { data, mutate } = useApi<ProposalsRead>("/api/proposals");
   const [form, setForm] = useState<Draft | null>(null);
-  const [opened, setOpened] = useState<string | null>(null);
-  const [sendError, setSendError] = useState<string | null>(null);
   const mac = useSide() === "mac";
-  const cols = mac ? 9 : 8;
+  const cols = mac ? 10 : 9;
   const list: Proposal[] = data?.proposals || [];
   const open: { currency: string; total: number }[] = data?.pipeline || [];
   const checksFor = (p: Proposal): Check[] => data?.checks?.[p.id] || [];
@@ -1026,17 +1031,10 @@ export function ProposalsPage() {
     if (r.ok) mutate(d, { revalidate: false });
     else alert(d.why || `HTTP ${r.status}`);
   };
-  const send = async (p: Proposal) => {
-    if (!confirm(`Send to ${p.email}?`)) return;
-    setSendError(null);
-    const r = await fetch("/api/proposals/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: p.id }),
-    });
-    const d = await r.json();
-    if (r.ok) mutate(d, { revalidate: false });
-    else setSendError(d.why || `HTTP ${r.status}`);
+  const send = (p: Proposal) => {
+    const letter = p.letter?.trim() ? p.letter : letterFor(p, senderName());
+    const mail = mailOf({ client: p.client, title: p.title, letter });
+    window.location.href = mailtoHref(p.email || "", mail);
   };
   const decide = async (p: Proposal, decision: Decision) => {
     const said =
@@ -1072,11 +1070,6 @@ export function ProposalsPage() {
             {data.why}
           </p>
         ) : null}
-        {sendError ? (
-          <p className="err wide" role="alert">
-            {sendError}
-          </p>
-        ) : null}
         <div className="spend-total">
           {!data ? null : open.length ? (
             open.map((c) => (
@@ -1100,6 +1093,7 @@ export function ProposalsPage() {
                 <th>Checks</th>
                 <th>Sent</th>
                 <th>Decided</th>
+                <th>Inquiry received</th>
                 <th>Notes</th>
                 {mac ? <th /> : null}
               </tr>
@@ -1129,25 +1123,31 @@ export function ProposalsPage() {
                         </td>
                         <td className="checks">
                           {checks.length ? (
-                            <button
-                              type="button"
+                            <span
                               className="check-badge"
                               data-tone={checkTone(checks)}
-                              aria-expanded={opened === p.id}
-                              aria-label={`The four checks on ${p.title}`}
-                              onClick={() => setOpened(opened === p.id ? null : p.id)}
+                              data-tip=""
+                              data-tip-title={`The four checks: ${checkBadge(checks)}`}
+                              data-tip-items={JSON.stringify(
+                                checks.map((c) => [
+                                  c.reason,
+                                  c.state === "missing" ? `missing — ask: ${CHECK_QUESTIONS[c.name]}` : c.state,
+                                ]),
+                              )}
+                              aria-label={`The four checks on ${p.title}: ${checkBadge(checks)}`}
                             >
                               {checkBadge(checks)}
-                            </button>
+                            </span>
                           ) : (
                             <span className="sub">—</span>
                           )}
                         </td>
                         <td className="mono">{p.sent_at || "—"}</td>
                         <td className="mono">{p.decided_at || "—"}</td>
+                        <td className="mono">{p.inquiry_at || "—"}</td>
                         <td className="notes">
                           {p.notes ? (
-                            <span className="clamp" title={p.notes}>
+                            <span className="clamp" data-tip={p.notes} data-tip-title="Notes">
                               {p.notes}
                             </span>
                           ) : (
@@ -1170,10 +1170,10 @@ export function ProposalsPage() {
                               <button
                                 className="btn"
                                 type="button"
-                                aria-label={`Send ${p.title} to ${p.email}`}
+                                aria-label={`Send proposal for ${p.title} to ${p.email}`}
                                 onClick={() => send(p)}
                               >
-                                Send
+                                Send proposal
                               </button>
                             ) : null}
                             {p.status === "pending" ? (
@@ -1197,39 +1197,28 @@ export function ProposalsPage() {
                               </>
                             ) : null}
                             <button
-                              className="btn ghost"
+                              className="btn icon-btn"
                               type="button"
-                              aria-label={`Draft proposal for ${p.title}`}
-                              onClick={() => setForm(drafted(p))}
-                            >
-                              Draft proposal
-                            </button>
-                            <button
-                              className="btn ghost"
-                              type="button"
+                              data-tip=""
+                              data-tip-title="Edit"
                               aria-label={`Edit ${p.title}`}
                               onClick={() => setForm(asDraft(p))}
                             >
-                              Edit
+                              <Icon name="pencil" />
                             </button>
                             <button
-                              className="btn ghost"
+                              className="btn icon-btn"
                               type="button"
+                              data-tip=""
+                              data-tip-title="Delete"
                               aria-label={`Delete ${p.title}`}
                               onClick={() => remove(p)}
                             >
-                              Delete
+                              <Icon name="trash" />
                             </button>
                           </td>
                         ) : null}
                       </tr>
-                      {opened === p.id ? (
-                        <tr className="checks-row">
-                          <td colSpan={cols}>
-                            <ProposalChecks checks={checks} />
-                          </td>
-                        </tr>
-                      ) : null}
                     </Fragment>
                   );
                 })

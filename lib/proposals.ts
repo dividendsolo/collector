@@ -15,6 +15,7 @@ export interface Proposal {
   status: ProposalStatus;
   sent_at: string | null;
   decided_at: string | null;
+  inquiry_at: string | null;
   notes: string;
   what: WorkKind | null;
   budget: BudgetRange | null;

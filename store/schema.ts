@@ -121,6 +121,7 @@ export const proposals = sqliteTable(
     status: text("status").notNull(),
     sentAt: text("sent_at"),
     decidedAt: text("decided_at"),
+    inquiryAt: text("inquiry_at"),
     notes: text("notes").notNull().default(""),
     letter: text("letter"),
     source: text("source"),
