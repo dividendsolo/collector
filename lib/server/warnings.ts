@@ -593,8 +593,7 @@ export function warnings(w: WarningInputs): Warning[] {
       group: "jobs",
       level: "error",
       text: `Jog minutes cannot be read: ${w.jog.error}`,
-      href: setupHref("service-jog"),
-      ack: { key: `jog|${w.jog.error}`, next: null },
+      act: { kind: "go", href: setupHref("service-jog"), label: "Open Jog settings" },
     });
   for (const a of w.ai) {
     const note = a.note ?? "";
@@ -603,8 +602,7 @@ export function warnings(w: WarningInputs): Warning[] {
         group: "jobs",
         level: "warn",
         text: `${a.provider} usage cannot be read: ${note}`,
-        href: setupHref("ai"),
-        ack: { key: `ai|${a.provider}|${note}`, next: null },
+        act: { kind: "go", href: setupHref("ai"), label: "Open AI settings" },
       });
   }
   return priorityOrder(out);
