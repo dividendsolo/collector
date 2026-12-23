@@ -23,6 +23,7 @@ import {
 import { commentsQuery, feedQuery } from "./comments";
 import { openSqlite } from "./db";
 import { eventsQuery } from "./events";
+import { oldNameQuery } from "./names";
 import * as schema from "./schema";
 import { searchSql } from "./search";
 
@@ -32,6 +33,7 @@ export const fullScan = (detail: string) =>
 const QUERIES: { name: string; filter: CardFilter }[] = [
   { name: "list every card", filter: { limit: 200, offset: 0 } },
   { name: "list one repo", filter: { repo: "scratch/one", limit: 200, offset: 0 } },
+  { name: "find one number", filter: { number: 3, limit: 200, offset: 0 } },
   { name: "list one status", filter: { status: "ready-for-agent", limit: 200, offset: 0 } },
   {
     name: "list one status and priority",
@@ -56,6 +58,7 @@ const buildQueries = (sqlite: Database): CheckedQuery[] => {
     return { name: query.name, sql: built.sql, params: built.params as unknown[] };
   });
   const one = cardQuery(db, "scratch/one", 3).toSQL();
+  const oldName = oldNameQuery(db, "scratch/one", 3).toSQL();
   const history = eventsQuery(db, "scratch/one", 3).toSQL();
   const comments = commentsQuery(db, 3).toSQL();
   const feed = feedQuery(db, "**Message from", 50).toSQL();
@@ -78,6 +81,7 @@ const buildQueries = (sqlite: Database): CheckedQuery[] => {
   return [
     ...checked,
     { name: "view one card", sql: one.sql, params: one.params as unknown[] },
+    { name: "read one card by its old name", sql: oldName.sql, params: oldName.params as unknown[] },
     { name: "claim one card", sql: claim.sql, params: claim.params as unknown[] },
     { name: "renew one card", sql: renew.sql, params: renew.params as unknown[] },
     { name: "read one card's history", sql: history.sql, params: history.params as unknown[] },
@@ -127,7 +131,7 @@ const fill = (sqlite: Database) => {
 const dropIndexes = (sqlite: Database): number => {
   const indexes = sqlite
     .query(
-      "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name IN ('cards', 'events', 'links', 'attachments', 'labels') AND name NOT LIKE 'sqlite_autoindex%'",
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name IN ('cards', 'events', 'links', 'attachments', 'labels', 'card_old_names') AND name NOT LIKE 'sqlite_autoindex%'",
     )
     .all() as { name: string }[];
   for (const index of indexes) sqlite.exec(`DROP INDEX "${index.name}"`);

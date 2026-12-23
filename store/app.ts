@@ -35,6 +35,7 @@ import {
 import { raiseFloor, readFloor } from "./floors";
 import { importCard } from "./import";
 import { authenticate, bearer, type Keys } from "./keys";
+import { resolveOldName } from "./names";
 import { addProposal, editProposal, hasProposal, listProposals, removeProposal } from "./proposals";
 import { SEARCH_LIMIT_DEFAULT, SEARCH_LIMIT_MAX, searchCards } from "./search";
 
@@ -43,6 +44,7 @@ export const LIMIT_DEFAULT = 200;
 
 const listSchema = z.strictObject({
   repo: repoSchema.optional(),
+  number: z.coerce.number().int().positive().optional(),
   status: statusSchema.optional(),
   priority: prioritySchema.optional(),
   limit: z.coerce.number().int().min(1).max(LIMIT_MAX).default(LIMIT_DEFAULT),
@@ -389,6 +391,15 @@ export const createHandler =
       return notThisMethod(request.method);
     }
 
+    const numbers = /^\/v1\/cards\/by-number\/(\d+)$/.exec(url.pathname);
+    if (numbers) {
+      const number = Number(numbers[1]);
+      if (!Number.isSafeInteger(number) || number < 1) return json({ error: "number must be a whole number" }, 400);
+      return request.method === "GET"
+        ? json({ cards: listCards(db, { number, limit: LIMIT_MAX, offset: 0 }) })
+        : notThisMethod(request.method);
+    }
+
     const attachment = /^\/v1\/cards\/(.+)\/(\d+)\/attachments\/(\d+)$/.exec(url.pathname);
     if (attachment) {
       const repo = safeDecode(attachment[1]);
@@ -397,7 +408,8 @@ export const createHandler =
       if (!repo || !repoSchema.safeParse(repo).success) return json({ error: "repo must be owner/name" }, 400);
       if (!Number.isSafeInteger(number) || !Number.isSafeInteger(id))
         return json({ error: "number must be a whole number" }, 400);
-      return request.method === "GET" ? sendFile(db, filesRoot, repo, number, id) : notThisMethod(request.method);
+      const at = resolveOldName(db, repo, number);
+      return request.method === "GET" ? sendFile(db, filesRoot, at.repo, at.number, id) : notThisMethod(request.method);
     }
 
     const commentFiles = /^\/v1\/cards\/(.+)\/(\d+)\/comments\/(\d+)\/attachments$/.exec(url.pathname);
@@ -408,8 +420,9 @@ export const createHandler =
       if (!repo || !repoSchema.safeParse(repo).success) return json({ error: "repo must be owner/name" }, 400);
       if (!Number.isSafeInteger(number) || !Number.isSafeInteger(commentId))
         return json({ error: "number must be a whole number" }, 400);
+      const at = resolveOldName(db, repo, number);
       return request.method === "POST"
-        ? attachFiles(db, filesRoot, repo, number, commentId, request)
+        ? attachFiles(db, filesRoot, at.repo, at.number, commentId, request)
         : notThisMethod(request.method);
     }
 
@@ -419,8 +432,9 @@ export const createHandler =
       const number = Number(parent[2]);
       if (!repo || !repoSchema.safeParse(repo).success) return json({ error: "repo must be owner/name" }, 400);
       if (!Number.isSafeInteger(number)) return json({ error: "number must be a whole number" }, 400);
-      if (request.method === "GET") return readParent(db, repo, number);
-      if (request.method === "PUT") return writeParent(db, repo, number, request);
+      const at = resolveOldName(db, repo, number);
+      if (request.method === "GET") return readParent(db, at.repo, at.number);
+      if (request.method === "PUT") return writeParent(db, at.repo, at.number, request);
       return notThisMethod(request.method);
     }
 
@@ -430,7 +444,8 @@ export const createHandler =
       const number = Number(subIssues[2]);
       if (!repo || !repoSchema.safeParse(repo).success) return json({ error: "repo must be owner/name" }, 400);
       if (!Number.isSafeInteger(number)) return json({ error: "number must be a whole number" }, 400);
-      return request.method === "GET" ? readSubIssues(db, repo, number) : notThisMethod(request.method);
+      const at = resolveOldName(db, repo, number);
+      return request.method === "GET" ? readSubIssues(db, at.repo, at.number) : notThisMethod(request.method);
     }
 
     const one = /^\/v1\/cards\/(.+)\/(\d+)(?:\/(events|claim|renew|release|comments))?$/.exec(url.pathname);
@@ -440,19 +455,20 @@ export const createHandler =
     const number = Number(one[2]);
     if (!repo || !repoSchema.safeParse(repo).success) return json({ error: "repo must be owner/name" }, 400);
     if (!Number.isSafeInteger(number)) return json({ error: "number must be a whole number" }, 400);
+    const at = resolveOldName(db, repo, number);
     if (!one[3]) {
-      if (request.method === "GET") return view(db, repo, number);
-      if (request.method === "PATCH") return patch(db, repo, number, request);
+      if (request.method === "GET") return view(db, at.repo, at.number);
+      if (request.method === "PATCH") return patch(db, at.repo, at.number, request);
       return notThisMethod(request.method);
     }
     if (one[3] === "events") {
-      return request.method === "GET" ? history(db, repo, number) : notThisMethod(request.method);
+      return request.method === "GET" ? history(db, at.repo, at.number) : notThisMethod(request.method);
     }
     if (one[3] === "comments") {
-      if (request.method === "GET") return readComments(db, repo, number);
-      if (request.method === "POST") return writeComment(db, filesRoot, repo, number, request);
+      if (request.method === "GET") return readComments(db, at.repo, at.number);
+      if (request.method === "POST") return writeComment(db, filesRoot, at.repo, at.number, request);
       return notThisMethod(request.method);
     }
     if (request.method !== "POST") return notThisMethod(request.method);
-    return write(db, one[3], machine, repo, number, request);
+    return write(db, one[3], machine, at.repo, at.number, request);
   };

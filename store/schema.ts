@@ -26,6 +26,7 @@ export const cards = sqliteTable(
   },
   (card) => [
     uniqueIndex("cards_repo_number").on(card.repo, card.number),
+    index("cards_number").on(card.number),
     index("cards_repo_status").on(card.repo, card.status),
     index("cards_status_priority").on(card.status, card.priority),
     index("cards_claim_holder_expires").on(card.claimHolder, card.claimExpires),
@@ -85,6 +86,28 @@ export const repoFloors = sqliteTable("repo_floors", {
   repo: text("repo").primaryKey(),
   floor: integer("floor").notNull(),
 });
+
+export const storeSettings = sqliteTable("store_settings", {
+  id: integer("id").primaryKey(),
+  numbering: text("numbering").notNull(),
+  nextNumber: integer("next_number").notNull(),
+});
+
+export const cardOldNames = sqliteTable(
+  "card_old_names",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    repo: text("repo").notNull(),
+    number: integer("number").notNull(),
+    cardId: integer("card_id")
+      .notNull()
+      .references(() => cards.id),
+  },
+  (old) => [
+    uniqueIndex("card_old_names_repo_number").on(old.repo, old.number),
+    index("card_old_names_card").on(old.cardId),
+  ],
+);
 
 export const proposals = sqliteTable(
   "proposals",

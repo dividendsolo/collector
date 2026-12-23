@@ -7,10 +7,12 @@ const CHECK = join(process.cwd(), "store", "check-indexes.ts");
 const QUERIES = [
   "list every card",
   "list one repo",
+  "find one number",
   "list one status",
   "list one status and priority",
   "list one repo and status",
   "view one card",
+  "read one card by its old name",
   "read one card's history",
   "read one card's comments",
   "read the comment feed",

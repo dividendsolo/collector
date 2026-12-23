@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
@@ -133,6 +134,9 @@ beforeAll(async () => {
     output += String(chunk);
   });
   await ready();
+  const sqlite = new DatabaseSync(db);
+  sqlite.exec("UPDATE store_settings SET numbering = 'per-repo' WHERE id = 1");
+  sqlite.close();
   const seeded = seed(118);
   if (seeded.status !== 0) throw new Error(`the seed failed: ${seeded.stderr}`);
 }, 40_000);

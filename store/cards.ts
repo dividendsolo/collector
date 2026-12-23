@@ -4,12 +4,14 @@ import { CARD_FIELDS, type CardLink, type CardValues, type NotBefore, type SubIs
 import { type Attachment, descriptionAttachmentsOf } from "./attachments";
 import type { Store } from "./db";
 import type { CardFields } from "./fields";
-import { cards, events, labels, links, repoFloors } from "./schema";
+import { MODE_ONE_SEQUENCE, readNumberMode } from "./mode";
+import { cards, events, labels, links, repoFloors, storeSettings } from "./schema";
 
 export const LEASE_MS = 15 * 60 * 1000;
 
 export interface CardFilter {
   repo?: string;
+  number?: number;
   status?: string;
   priority?: string;
   limit: number;
@@ -235,6 +237,7 @@ export const cardJson = (row: typeof cards.$inferSelect, now = Date.now(), parts
 const whereOf = (filter: CardFilter): SQL | undefined => {
   const clauses = [
     filter.repo ? eq(cards.repo, filter.repo) : undefined,
+    filter.number === undefined ? undefined : eq(cards.number, filter.number),
     filter.status ? eq(cards.status, filter.status) : undefined,
     filter.priority ? eq(cards.priority, filter.priority) : undefined,
   ].filter((clause) => clause !== undefined);
@@ -329,14 +332,28 @@ export const insertCard = (db: Store, input: CardFields & { who: string }): Card
 const nextNumber = (repo: string) =>
   sql`(SELECT COALESCE(MAX(n), 0) + 1 FROM (SELECT MAX(${cards.number}) AS n FROM ${cards} WHERE ${cards.repo} = ${repo} UNION ALL SELECT ${repoFloors.floor} AS n FROM ${repoFloors} WHERE ${repoFloors.repo} = ${repo}))`;
 
+const nextSequenceNumber = (tx: Pick<Store, "update">): number => {
+  const chosen = tx
+    .update(storeSettings)
+    .set({
+      nextNumber: sql`MAX(${storeSettings.nextNumber}, COALESCE((SELECT MAX(${cards.number}) + 1 FROM ${cards}), 1), COALESCE((SELECT MAX(${repoFloors.floor}) + 1 FROM ${repoFloors}), 1)) + 1`,
+    })
+    .where(eq(storeSettings.id, 1))
+    .returning({ nextNumber: storeSettings.nextNumber })
+    .get();
+  if (!chosen) throw new Error("the store has no saved number mode");
+  return chosen.nextNumber - 1;
+};
+
 export const createCard = (db: Store, input: Omit<CardFields, "number"> & { who: string }): Card => {
   const now = Date.now();
   return db.transaction((tx) => {
+    const number = readNumberMode(tx) === MODE_ONE_SEQUENCE ? nextSequenceNumber(tx) : nextNumber(input.repo);
     const row = tx
       .insert(cards)
       .values({
         repo: input.repo,
-        number: nextNumber(input.repo),
+        number,
         title: input.title,
         body: input.body,
         status: input.status,
