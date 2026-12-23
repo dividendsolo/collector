@@ -1132,6 +1132,7 @@ export function ProposalsPage() {
                                 checks.map((c) => [
                                   c.reason,
                                   c.state === "missing" ? `missing — ask: ${CHECK_QUESTIONS[c.name]}` : c.state,
+                                  c.state,
                                 ]),
                               )}
                               aria-label={`The four checks on ${p.title}: ${checkBadge(checks)}`}

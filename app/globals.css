@@ -915,6 +915,20 @@
   #card-tip span:where(:not(.pill)) {
     color: var(--muted);
   }
+  #card-tip .tip-items li[data-tone="missing"] {
+    margin: 0 -8px;
+    padding: 4px 8px;
+    border-radius: var(--radius);
+    background: var(--red-bg);
+  }
+  #card-tip .tip-items li[data-tone="missing"] .tip-item-title,
+  #card-tip .tip-items li[data-tone="missing"] .tip-item-detail {
+    color: var(--red);
+  }
+  #card-tip .tip-items li[data-tone="flagged"] .tip-item-title,
+  #card-tip .tip-items li[data-tone="flagged"] .tip-item-detail {
+    color: var(--amber);
+  }
   #card-tip.tone-red,
   #card-tip.tone-bad {
     --tip-bg: var(--red-bg);

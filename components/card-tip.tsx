@@ -9,7 +9,7 @@ import { RepoMark } from "./repo-mark";
 import { Pill } from "./ui";
 
 const TIP = ".card-tip, [data-tip], [data-tip-items], [data-tip-title]";
-type Fact = [label: string, value: string];
+type Fact = [label: string, value: string, tone?: string];
 type Card = {
   title: string;
   text: string;
@@ -24,7 +24,9 @@ function pairsOf(json: string | undefined): Fact[] | undefined {
   if (!json) return undefined;
   try {
     const f = JSON.parse(json);
-    return Array.isArray(f) ? f.filter((x) => Array.isArray(x) && x.length === 2) : undefined;
+    return Array.isArray(f)
+      ? f.filter((x) => Array.isArray(x) && x.length >= 2 && typeof x[2] !== "object")
+      : undefined;
   } catch {
     return undefined;
   }
@@ -193,8 +195,8 @@ export function CardTip() {
           {body.card.text ? <span>{body.card.text}</span> : null}
           {body.card.items?.length ? (
             <ol className="tip-items">
-              {body.card.items.map(([title, detail], i) => (
-                <li key={`${i}-${title}`}>
+              {body.card.items.map(([title, detail, tone], i) => (
+                <li key={`${i}-${title}`} data-tone={tone || undefined}>
                   <span className="tip-item-title">{title}</span>
                   <span className="tip-item-detail">{detail}</span>
                 </li>
