@@ -70,7 +70,8 @@ export function DebugFix({
       const body = await r.json().catch(() => ({}));
       if (r.ok) {
         await mutate();
-        if (body.pane === "app") setNote("Prompt copied to clipboard — paste it into the app");
+        if (body.pane === "thread") setNote("Started a new thread in T3 Code");
+        else if (body.pane === "app") setNote("Prompt copied to clipboard — paste it into the app");
         else if (body.pane === "window") setNote("Opened in a new window");
       } else setWhy(body.why || `failed (${r.status})`);
     } catch (e) {
