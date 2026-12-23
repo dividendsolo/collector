@@ -1,9 +1,9 @@
 import type { BudgetRange, Decider, WorkKind } from "./proposal-checks";
 
-export const PROPOSAL_STATUSES = ["draft", "pending", "approved", "rejected", "signed"] as const;
+export const PROPOSAL_STATUSES = ["draft", "waiting", "pending", "approved", "rejected", "signed"] as const;
 export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
 
-export const OPEN_STATUSES: readonly ProposalStatus[] = ["draft", "pending", "approved"];
+export const OPEN_STATUSES: readonly ProposalStatus[] = ["draft", "waiting", "pending", "approved"];
 
 export interface Proposal {
   id: string;

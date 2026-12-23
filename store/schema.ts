@@ -54,6 +54,20 @@ export const links = sqliteTable(
   ],
 );
 
+export const proposalBlocks = sqliteTable(
+  "proposal_blocks",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    cardId: integer("card_id")
+      .notNull()
+      .references(() => cards.id),
+    proposalId: text("proposal_id").notNull(),
+    who: text("who").notNull(),
+    at: integer("at").notNull(),
+  },
+  (block) => [uniqueIndex("proposal_blocks_card_proposal").on(block.cardId, block.proposalId)],
+);
+
 export const labels = sqliteTable(
   "labels",
   {

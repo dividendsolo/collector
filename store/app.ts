@@ -36,6 +36,7 @@ import { raiseFloor, readFloor } from "./floors";
 import { importCard } from "./import";
 import { authenticate, bearer, type Keys } from "./keys";
 import { resolveOldName } from "./names";
+import { addProposalBlocker, listProposalBlockers, removeProposalBlocker } from "./proposal-blocks";
 import { addProposal, editProposal, hasProposal, listProposals, removeProposal } from "./proposals";
 import { SEARCH_LIMIT_DEFAULT, SEARCH_LIMIT_MAX, searchCards } from "./search";
 
@@ -424,6 +425,37 @@ export const createHandler =
       return request.method === "POST"
         ? attachFiles(db, filesRoot, at.repo, at.number, commentId, request)
         : notThisMethod(request.method);
+    }
+
+    const proposalBlockers = /^\/v1\/cards\/(.+)\/(\d+)\/proposal-blockers(?:\/(.+))?$/.exec(url.pathname);
+    if (proposalBlockers) {
+      const repo = safeDecode(proposalBlockers[1]);
+      const number = Number(proposalBlockers[2]);
+      const ref = proposalBlockers[3] ? safeDecode(proposalBlockers[3]) : null;
+      if (!repo || !repoSchema.safeParse(repo).success) return json({ error: "repo must be owner/name" }, 400);
+      if (!Number.isSafeInteger(number)) return json({ error: "number must be a whole number" }, 400);
+      const at = resolveOldName(db, repo, number);
+      if (request.method === "GET") {
+        const list = listProposalBlockers(db, at.repo, at.number);
+        return list ? json({ blockers: list }) : json({ error: `no card ${at.repo}#${at.number}` }, 404);
+      }
+      if (request.method === "POST") {
+        return (async () => {
+          const given = await bodyOf(request);
+          if (!given || typeof given.proposal !== "string" || !given.proposal.trim())
+            return json({ error: "the body needs the proposal's id or client name" }, 400);
+          const who = typeof given.who === "string" ? given.who : "unknown";
+          const result = addProposalBlocker(db, at.repo, at.number, given.proposal.trim(), who);
+          return typeof result === "string" ? json({ error: result }, 404) : json({ blocker: result });
+        })();
+      }
+      if (request.method === "DELETE") {
+        const refToDrop = ref ?? "";
+        return removeProposalBlocker(db, at.repo, at.number, refToDrop)
+          ? json({ removed: true })
+          : json({ error: `no proposal blocker ${refToDrop}` }, 404);
+      }
+      return notThisMethod(request.method);
     }
 
     const parent = /^\/v1\/cards\/(.+)\/(\d+)\/parent$/.exec(url.pathname);

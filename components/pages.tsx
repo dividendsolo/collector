@@ -762,6 +762,7 @@ export function WorkPage() {
 
 const STATUS_PILL: Record<ProposalStatus, [string, string]> = {
   draft: ["", "Draft"],
+  waiting: ["warning", "Waiting"],
   pending: ["warning", "Pending"],
   approved: ["ok", "Approved"],
   rejected: ["failed", "Rejected"],
@@ -1116,7 +1117,12 @@ export function ProposalsPage() {
                           <Money>{money(p.amount, p.currency)}</Money>
                         </td>
                         <td>
-                          <span className={`pill ${STATUS_PILL[p.status][0]}`.trim()}>
+                          <span
+                            className={`pill ${STATUS_PILL[p.status][0]}`.trim()}
+                            {...(p.status === "waiting"
+                              ? { "data-tip": "", "data-tip-title": "Waiting for customer response" }
+                              : {})}
+                          >
                             <span className="dot" />
                             {STATUS_PILL[p.status][1]}
                           </span>
