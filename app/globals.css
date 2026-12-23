@@ -57,6 +57,14 @@
       transform: translateX(var(--marquee-shift, 0px));
     }
   }
+  @keyframes marquee-slide {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(var(--marquee-shift, 0px));
+    }
+  }
   @keyframes crew-seg-now {
     50% {
       opacity: 0.3;
