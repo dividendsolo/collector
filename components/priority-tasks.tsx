@@ -225,7 +225,11 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
 
 const WAITING_FILTER = "lane";
 
-function rowLabel(x: PriorityRow): string {
+export function rowLabel(x: PriorityRow): string {
+  const end = x.blockers?.at(-1);
+  if (end && (x.chained || x.blockers?.length === 1)) {
+    return `${end.repo}#${end.number}${end.lane && end.lane !== "blocked" ? ` ${end.lane}` : ""}`;
+  }
   const ref = x.cardRef ?? x.card;
   const card = ref ? `${ref.repo}#${ref.number}` : "";
   return [x.text, card, x.lane].filter(Boolean).join(" ");
