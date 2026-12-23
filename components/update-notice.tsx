@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { READ_INTERVALS } from "@/lib/intervals";
+import { updateBar } from "@/lib/update-bar";
 import { softReload } from "./data";
 import { useSide } from "./side";
 
@@ -14,12 +15,11 @@ type View = {
   why: string;
   running: boolean;
   ready: boolean;
+  restartable: boolean;
   run: Run | null;
 };
 
 const WHY_MAX = 240;
-
-const short = (commit: string | null) => (commit ? commit.slice(0, 7) : "an older version");
 
 const said = (why: string) => (why.length > WHY_MAX ? `${why.slice(0, WHY_MAX).trimEnd()}…` : why);
 
@@ -77,24 +77,24 @@ export function UpdateNotice() {
   const ready = !working && view?.ready === true;
   if (!working && !failed && view?.available !== true) return null;
 
-  const line = working
-    ? "Updating Collector. This page reloads when the new version is in."
-    : ready
-      ? "The new version is ready. Stop Collector and start it again to use it."
-      : failed
-        ? `The update failed: ${said(failed.why)}`
-        : phone
-          ? `A new version of Collector is out. This page runs ${short(view?.served ?? null)}. Update it on the Mac.`
-          : `A new version of Collector is out. This page runs ${short(view?.served ?? null)}.`;
+  const copy = updateBar({
+    available: view?.available === true,
+    served: view?.served ?? null,
+    working,
+    ready,
+    restartable: view?.restartable === true,
+    phone,
+    failedWhy: failed ? failed.why : null,
+  });
 
   return (
     <div className="update-bar" role="status">
-      <p className="update-line">{line}</p>
-      {working || ready || phone ? null : (
+      <p className="update-line">{copy.line}</p>
+      {copy.action ? (
         <button className="update-button" type="button" onClick={update} disabled={posting}>
-          {failed ? "Try again" : "Update"}
+          {copy.action}
         </button>
-      )}
+      ) : null}
       {refused ? <p className="update-refused">{said(refused)}</p> : null}
     </div>
   );

@@ -10,6 +10,7 @@ import {
   readStamp,
   rebuildPlan,
   restartWait,
+  restorePrevious,
   SERVED,
   STAGING,
   short,
@@ -205,6 +206,17 @@ describe("swapIn", () => {
     write(path.join(dir, STAGING, "BUILD_ID"), "new\n");
     swapIn(dir);
     expect(fs.readFileSync(path.join(dir, ".next", "BUILD_ID"), "utf8")).toBe("new\n");
+  });
+  it("can keep the old build beside the new one and put it back", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-swap-"));
+    write(path.join(dir, ".next", "BUILD_ID"), "old\n");
+    write(path.join(dir, STAGING, "BUILD_ID"), "new\n");
+    swapIn(dir, STAGING, SERVED, true);
+    expect(fs.readFileSync(path.join(dir, ".next", "BUILD_ID"), "utf8")).toBe("new\n");
+    expect(fs.readFileSync(path.join(dir, ".next-previous", "BUILD_ID"), "utf8")).toBe("old\n");
+    expect(restorePrevious(dir)).toBe(true);
+    expect(fs.readFileSync(path.join(dir, ".next", "BUILD_ID"), "utf8")).toBe("old\n");
+    expect(fs.existsSync(path.join(dir, ".next-previous"))).toBe(false);
   });
 });
 
