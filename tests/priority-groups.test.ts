@@ -11,9 +11,9 @@ describe("Priority tasks groups", () => {
       "security",
       "p0",
       "triage",
-      "stale",
       "jobs",
       "money",
+      "stale",
       "briefs",
       "good-news",
     ]);
