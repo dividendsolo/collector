@@ -36,7 +36,7 @@ describe("a row's copy column", () => {
   it("has a fixed reading width", async () => {
     const css = PAGE_CSS;
     expect(css).toMatch(
-      /\.alert > span:not\(\.n\):not\(\.aside\):not\(\.act\):not\(\.since\),\s*\.alert > a \{\s*flex: 0 1 72ch;\s*max-width: 72ch;/,
+      /\.alert > span:not\(\.n\):not\(\.aside\):not\(\.act\):not\(\.since\):not\(\.chain\):not\(\.kind-col\),\s*\.alert > a \{\s*flex: 0 1 72ch;\s*max-width: 72ch;/,
     );
   });
 });
