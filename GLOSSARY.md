@@ -239,7 +239,8 @@ One repeating payment the page reads a renewal day for.
 _Avoid_: plan, bill, contract
 
 **Proposal**:
-One offer to a client and where it stands: draft, pending, approved, rejected or signed.
+One offer to a client and where it stands: draft, waiting, pending, approved, rejected or signed.
+The sidebar counts the ones that wait on you: every draft, and every one sent long enough ago to follow up.
 _Avoid_: quote, estimate, contract, bid
 
 **Pipeline**:

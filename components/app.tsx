@@ -5,7 +5,9 @@ import type { NetworkIn } from "@/lib/checks";
 import { clockTime } from "@/lib/clock";
 import { failingJobs } from "@/lib/format";
 import type { Side } from "@/lib/phone";
-import { acked, briefsRow, p0Rows, triageRow } from "@/lib/priority";
+import { acked, briefsRow, p0Rows, proposalsForYou, triageRow } from "@/lib/priority";
+import { localDay } from "@/lib/proposal-checks";
+import type { ProposalsRead } from "@/lib/server/proposals";
 import { isRead } from "@/lib/snapshot";
 import { internetPortCount, securityFix } from "@/lib/toasts";
 import { vendorHit } from "@/lib/vendors";
@@ -19,7 +21,7 @@ import { CreditBar } from "./credit-bar";
 import { CrewPage } from "./crew-page";
 import { CronPage, JobPage } from "./cron";
 import { Dashboard, useWaiting } from "./dashboard";
-import { LiveProvider, useLive } from "./data";
+import { LiveProvider, useApi, useLive } from "./data";
 import { Edition } from "./edition";
 import { FlowPage } from "./flow";
 import { HistoryPage, historyPage, historyTitle } from "./history";
@@ -99,7 +101,7 @@ export const PAGES: PageEntry[] = [
     name: "proposals",
     hash: "#/proposals",
     lit: "proposals",
-    rail: { icon: "brief", label: "Proposals" },
+    rail: { icon: "brief", label: "Proposals", tag: "proposals" },
     render: () => <ProposalsPage />,
   },
   {
@@ -395,6 +397,7 @@ function useTags(): Record<string, Tag> {
   const acks = useAcks();
   const { data: briefs } = useBriefs();
   const { data: inbox } = useInbox();
+  const { data: proposals } = useApi<ProposalsRead>("/api/proposals");
   const failing = state
     ? failingJobs(
         state.machines.flatMap((m: any) => m.jobs || []),
@@ -406,6 +409,7 @@ function useTags(): Record<string, Tag> {
     attention: attentionTag(state?.warnings || [], waiting?.list || [], acks),
     briefs: briefsTag(briefs?.inbox?.length ?? 0),
     inbox: briefsTag(inbox?.unhandled ?? 0),
+    proposals: briefsTag(proposalsForYou(proposals?.proposals ?? [], acks, localDay(new Date()))),
     running: { ...runningTag(running), tip: runningTipProps(running) },
     work: { text: waiting?.p0 ? String(waiting.p0) : "", hot: Boolean(waiting?.p0) },
     cron: { text: failing ? String(failing) : "", hot: failing > 0 },

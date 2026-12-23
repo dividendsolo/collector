@@ -228,6 +228,10 @@ export function followUpRows(proposals: FollowUpProposal[], today: string): Prio
     }));
 }
 
+export const proposalsForYou = (proposals: FollowUpProposal[], acks: string[], today: string): number =>
+  proposals.filter((p) => p.status === "draft").length +
+  followUpRows(proposals, today).filter((row) => !acked(row, acks)).length;
+
 export const WEEK_WAIT_S = 7 * 86_400;
 export const RUN_FRESH_S = 86_400;
 export const AGE_LONG_S = 2 * 86_400;
