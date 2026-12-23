@@ -279,6 +279,7 @@ export function weekWaitRows(
     url: string;
     kind?: string | null;
     run?: CardRun | null;
+    reason?: { text?: string } | null;
     blockers?: { ref: string; url: string; open: boolean }[];
   }[],
   now = Date.now() / 1000,
@@ -354,6 +355,9 @@ export function weekWaitRows(
         text: why
           ? `${c.repo}#${c.number} ${c.lane}, ${why}`
           : `${c.repo}#${c.number} ${state}, ${days(open)} days on the board`,
+        ...(c.reason?.text
+          ? { tip: { title: `${c.repo}#${c.number} ${c.lane}`, text: c.reason.text, facts: [] } }
+          : {}),
         card: { repo: c.repo, number: c.number },
         lane: c.lane,
         blockers,
