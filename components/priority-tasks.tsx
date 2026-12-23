@@ -272,7 +272,8 @@ export function RowAction({ action, done }: { action: PriorityAction; done: (pos
       <button
         className="btn icon-btn"
         type="button"
-        title="Acknowledge"
+        data-tip=""
+        data-tip-title="Acknowledge"
         aria-label="Acknowledge"
         onClick={() => withViewTransition(() => setAck(action.key, true))}
       >

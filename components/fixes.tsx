@@ -130,7 +130,15 @@ export function DebugFix({
     return (
       <>
         {why ? <span className="why">{why}</span> : null}
-        <button className="btn icon-btn" type="button" onClick={click} disabled={busy} title={label} aria-label={label}>
+        <button
+          className="btn icon-btn"
+          type="button"
+          onClick={click}
+          disabled={busy}
+          data-tip=""
+          data-tip-title={label}
+          aria-label={label}
+        >
           <Icon name="wrench" />
         </button>
       </>
