@@ -141,8 +141,8 @@
   #attention .alert > .row-tip,
   #attention .alert > .chain,
   #attention .alert > .row-copy {
-    flex: 0 1 72ch;
-    max-width: 72ch;
+    flex: 0 1 30ch;
+    max-width: 30ch;
     min-width: 0;
     overflow: hidden;
   }
@@ -184,8 +184,8 @@
 
   .alert > span:not(.n):not(.aside):not(.act):not(.since):not(.chain):not(.kind-col),
   .alert > a {
-    flex: 0 1 72ch;
-    max-width: 72ch;
+    flex: 0 1 30ch;
+    max-width: 30ch;
   }
 
   @media (max-width: 600px) {

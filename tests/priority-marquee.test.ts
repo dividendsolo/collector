@@ -12,14 +12,14 @@ const marquee = read("components", "marquee.tsx");
 const globals = read("app", "globals.css");
 
 describe("a Priority tasks row's copy column keeps its fixed width and marquees what does not fit", () => {
-  it("caps the copy column of every row, chain and tip rows included, at 72ch", () => {
+  it("caps the copy column of every row, chain and tip rows included, at 30ch", () => {
     const at = PAGE_CSS.indexOf("  #attention .alert > .row-tip,");
     expect(at).toBeGreaterThan(-1);
     const rule = PAGE_CSS.slice(at, PAGE_CSS.indexOf("}", at));
     expect(rule).toContain("#attention .alert > .chain");
     expect(rule).toContain("#attention .alert > .row-copy");
-    expect(rule).toMatch(/flex: 0 1 72ch/);
-    expect(rule).toMatch(/max-width: 72ch/);
+    expect(rule).toMatch(/flex: 0 1 30ch/);
+    expect(rule).toMatch(/max-width: 30ch/);
   });
 
   it("draws every row's copy inside the marquee", () => {
