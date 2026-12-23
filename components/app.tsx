@@ -89,6 +89,20 @@ export const PAGES: PageEntry[] = [
     render: () => <Dashboard />,
   },
   {
+    name: "analytics",
+    hash: "#/analytics",
+    lit: "analytics",
+    rail: { icon: "eye", label: "Analytics" },
+    render: () => <AnalyticsPage />,
+  },
+  {
+    name: "proposals",
+    hash: "#/proposals",
+    lit: "proposals",
+    rail: { icon: "brief", label: "Proposals" },
+    render: () => <ProposalsPage />,
+  },
+  {
     name: "briefs",
     hash: "#/briefs",
     lit: "briefs",
@@ -152,13 +166,6 @@ export const PAGES: PageEntry[] = [
     render: () => <KeysPage />,
   },
   {
-    name: "analytics",
-    hash: "#/analytics",
-    lit: "analytics",
-    rail: { icon: "eye", label: "Analytics" },
-    render: () => <AnalyticsPage />,
-  },
-  {
     name: "domains",
     hash: "#/domains",
     lit: "domains",
@@ -192,13 +199,6 @@ export const PAGES: PageEntry[] = [
     lit: "subscriptions",
     rail: { icon: "receipt", label: "Subscriptions" },
     render: () => <SubscriptionsPage />,
-  },
-  {
-    name: "proposals",
-    hash: "#/proposals",
-    lit: "proposals",
-    rail: { icon: "brief", label: "Proposals" },
-    render: () => <ProposalsPage />,
   },
   {
     name: "flow",
