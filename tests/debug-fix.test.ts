@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { type PrioritySourceRow, p0Rows, triageRow } from "@/lib/priority";
+import { readAgentSetting } from "@/lib/server/agents";
 import {
   closeFixPane,
   debugPrompt,
@@ -69,6 +70,27 @@ describe("tmuxArgs", () => {
     expect(a).not.toContain("-t");
     expect(a[a.indexOf("-c") + 1]).toBe("/Users/me");
     expect(a.at(-1)).toBe("fix it");
+  });
+});
+
+describe("the saved agent setting", () => {
+  const isolated = process.env.COLLECTOR_AGENT_SETTING;
+  afterEach(() => {
+    process.env.COLLECTOR_AGENT_SETTING = isolated;
+  });
+
+  it("is never the owner's real one in a test, so no test opens a real agent", () => {
+    expect(isolated?.startsWith(os.tmpdir())).toBe(true);
+    expect(readAgentSetting()).toEqual({ agent: "", where: "" });
+  });
+
+  it("is read from the path the environment names", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-agent-"));
+    const file = path.join(dir, "agents.json");
+    fs.writeFileSync(file, JSON.stringify({ agent: "claude", where: "app:t3" }));
+    process.env.COLLECTOR_AGENT_SETTING = file;
+    expect(readAgentSetting()).toEqual({ agent: "claude", where: "app:t3" });
+    fs.rmSync(dir, { recursive: true });
   });
 });
 
