@@ -29,7 +29,8 @@ describe("what a thread Collector opens is called", () => {
   });
 
   it("names the one card whose label failed, or counts them", () => {
-    const card = { repo: "beacon", number: 55 };
+    const card = { repo: "beacon", number: 55, action: "add" as const };
+    expect(labelsTitle([{ ...card, action: "check" }])).toBe("beacon #55: debug and fix, check failed");
     expect(labelsTitle([card])).toBe("beacon #55: debug and fix, label didn't save");
     expect(labelsTitle([card, card, card])).toBe("3 cards: debug and fix, labels didn't save");
   });

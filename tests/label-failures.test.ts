@@ -21,7 +21,7 @@ const fail = (number: number, over = {}) => ({
   ...over,
 });
 const mac = (label_failures: object[]) => ({ name: "workmac", local: true, read_at: 1, label_failures });
-const rowsOf = (machines: object[]) => warnings({ ...base, machines }).filter((r) => r.text.includes("Couldn't label"));
+const rowsOf = (machines: object[]) => warnings({ ...base, machines }).filter((r) => r.text.startsWith("Couldn't"));
 
 describe("a card label that did not save", () => {
   it("names the card, the machine it could not reach and when", () => {
@@ -40,6 +40,12 @@ describe("a card label that did not save", () => {
   it("shows the real error when the store refused the label", () => {
     const [row] = rowsOf([mac([fail(55, { error: "status: card store answered 400: too long" })])]);
     expect(row.text).toContain("card store answered 400: too long");
+  });
+
+  it("says a check failed, apart from the labels, when the job could not check the card", () => {
+    const rows = rowsOf([mac([fail(55, { action: "check", error: "no credits left" }), fail(56)])]);
+    expect(rows.map((r) => r.text.split(":")[0])).toEqual(["Couldn't check beacon#55", "Couldn't label beacon#56"]);
+    expect(rows[0].text).toContain("no credits left");
   });
 
   it("offers Retry only on the machine that holds the failure, and neither button on a phone", () => {
@@ -84,6 +90,15 @@ describe("Retry", () => {
     expect(fs.readdirSync(dir)).toEqual([]);
   });
 
+  it("only drops the failure of a check, so the job's next run takes the card", async () => {
+    const dir = folder();
+    const run = async () => {
+      throw new Error("no command runs");
+    };
+    expect(await retryLabels([fail(55, { action: "check" as const }) as any], run as any, dir)).toEqual({ ok: true });
+    expect(fs.readdirSync(dir)).toEqual([]);
+  });
+
   it("tries once, keeps the failure and says why when the label still does not save", async () => {
     const dir = folder();
     let calls = 0;
@@ -103,7 +118,11 @@ describe("collect.py", () => {
     const { file, ...row } = fail(55);
     fs.writeFileSync(path.join(dir, file), JSON.stringify({ ...row, by: "crew" }));
     fs.writeFileSync(path.join(dir, "broken.json"), "{");
+    fs.writeFileSync(path.join(dir, "beacon-56.json"), JSON.stringify({ ...fail(56), action: "check" }));
     const code = `import json,sys; sys.path.insert(0, ${JSON.stringify(process.cwd())}); import collect; print(json.dumps(collect.label_failures(${JSON.stringify(dir)})))`;
-    expect(JSON.parse(execFileSync("python3", ["-c", code], { encoding: "utf8" }))).toEqual([fail(55)]);
+    expect(JSON.parse(execFileSync("python3", ["-c", code], { encoding: "utf8" }))).toEqual([
+      fail(55),
+      fail(56, { action: "check" }),
+    ]);
   });
 });

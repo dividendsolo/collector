@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { type CardStartConfig, cardStartLabel } from "@/lib/card-start";
 import { dateTime } from "@/lib/clock";
+import { runTone } from "@/lib/crew";
 import { duration, runDoing } from "@/lib/format";
 import { cardRowId } from "@/lib/jump";
 import { cardKey, kindClass } from "@/lib/kinds";
@@ -152,7 +153,7 @@ export function RunningNow() {
 const SCHEDULED_SHOWN = 10;
 const RunTime = ({ r }: { r: Run }) => (
   <td
-    className={`num mono ${r.kind === "build" && r.seconds > 3600 ? "stuck" : r.kind === "build" && r.seconds > 1800 ? "long" : ""}`}
+    className={`num mono ${r.kind === "build" && runTone(r.seconds) === "red" ? "stuck" : r.kind === "build" && runTone(r.seconds) === "amber" ? "long" : ""}`}
   >
     {runTime(r)}
   </td>

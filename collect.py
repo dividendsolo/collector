@@ -194,14 +194,18 @@ LAUNCHD_START = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})Z \S.* starte
 LAUNCHD_TAIL = 1_048_576
 
 
-def launchd_times(logs, interval):
+def launchd_times(logs, interval, running=False):
+    """When a launchd job last started, from its log, and when it starts next. launchd counts `StartInterval` from
+    the end of a run, so the next start is one interval after the log's last write, and a run that is going has no
+    next start yet."""
     for path in logs:
         starts = LAUNCHD_START.findall(tools.tail_text(path, size=LAUNCHD_TAIL))
         if starts:
             last = datetime.strptime(starts[-1], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
             out = {"last_run_at": last.isoformat(), "failure_streak": None}
-            if interval:
-                out["next_run_at"] = (last + timedelta(seconds=interval)).isoformat()
+            if interval and not running:
+                ended = max(last, datetime.fromtimestamp(int(os.path.getmtime(path)), timezone.utc))
+                out["next_run_at"] = (ended + timedelta(seconds=interval)).isoformat()
             return out
     return {}
 
@@ -255,7 +259,8 @@ def launchd_jobs():
             "logs": list(dict.fromkeys(x for x in (p.get("StandardOutPath"), p.get("StandardErrorPath")) if x)),
             "script_path": next((a for a in args if a.startswith("/") and a.endswith((".sh", ".py", ".rb", ".js"))), None),
         })
-        jobs[-1].update(launchd_times(jobs[-1]["logs"], p.get("StartInterval")))
+        jobs[-1].update(launchd_times(jobs[-1]["logs"], p.get("StartInterval"),
+                                      running=jobs[-1]["state"] == "running"))
         jobs[-1]["script_body"] = read_text(jobs[-1]["script_path"]) if jobs[-1]["script_path"] else None
         jobs[-1].update(script_size(jobs[-1]["script_path"]))
     return jobs
@@ -941,15 +946,15 @@ def stuck_reviews(scratch=FOREMAN):
 
 
 def label_failures(folder=LABEL_FAILURES):
-    """The card labels a job on this machine could not save, one file each: the card, the label, `add` or
-    `remove`, the error and its time. A file that does not parse, or lacks one of those, is no row."""
+    """The card labels a job on this machine could not save, and the cards whose check failed, one file each: the
+    card, the label, `add`, `remove` or `check`, the error and its time. A file that does not parse, or lacks one of those, is no row."""
     out = []
     for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
         try:
             row = json.loads(read_text(path, 20_000) or "null")
         except ValueError:
             continue
-        if not isinstance(row, dict) or row.get("action") not in ("add", "remove"):
+        if not isinstance(row, dict) or row.get("action") not in ("add", "remove", "check"):
             continue
         if not all(isinstance(row.get(k), str) and row[k] for k in ("repo", "label", "error")):
             continue
