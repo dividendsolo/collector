@@ -328,7 +328,9 @@ export function CurrentWork() {
   ]);
   const rows =
     runs && work?.loaded && state
-      ? currentWork(work.cards, work.closed || [], runs, board?.tickets?.each || [], undefined, onCrew)
+      ? currentWork(work.cards, work.closed || [], runs, board?.tickets?.each || [], undefined, onCrew).filter(
+          (r) => r.run || r.local || (r.state !== "agent-in-progress" && r.state !== "verify-in-progress"),
+        )
       : null;
   const scheduled = rows ? rows.filter((r) => r.state === "scheduled" && !r.run) : [];
   const waitingRuns = runs?.filter((r) => r.wait).length ?? 0;
