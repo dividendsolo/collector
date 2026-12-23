@@ -130,7 +130,7 @@ const agentAnswers = (): SettingAnswer[] => {
     {
       id: "agent",
       question: "Which agent should the buttons run?",
-      shows: "Debug and fix, Acknowledge and Start open this agent with the card or job prompt",
+      shows: "Debug and fix and Start open this agent with the card or job prompt",
       kind: "pick",
       value: setting.agent || agents[0]?.id || "",
       choices: agents.map((a) => ({ value: a.id, label: a.label })),
