@@ -355,9 +355,6 @@ export function weekWaitRows(
         text: why
           ? `${c.repo}#${c.number} ${c.lane}, ${why}`
           : `${c.repo}#${c.number} ${state}, ${days(open)} days on the board`,
-        ...(c.reason?.text
-          ? { tip: { title: `${c.repo}#${c.number} ${c.lane}`, text: c.reason.text, facts: [] } }
-          : {}),
         card: { repo: c.repo, number: c.number },
         ...(c.reason ? { reason: c.reason } : {}),
         lane: c.lane,

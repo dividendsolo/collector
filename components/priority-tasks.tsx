@@ -156,7 +156,7 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
     const singleChain = blockers.length > 0 && !grouped;
     return (
       <span className="chain">
-        <CardJump repo={x.card.repo} number={x.card.number} tip={!singleChain} ask={x.reason?.text} />
+        <CardJump repo={x.card.repo} number={x.card.number} tip={!singleChain} ask={x.reason?.text || x.tip?.text} />
         {blockers.length ? null : (
           <span className="sub">
             {x.lane}
