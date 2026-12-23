@@ -359,6 +359,7 @@ export function weekWaitRows(
           ? { tip: { title: `${c.repo}#${c.number} ${c.lane}`, text: c.reason.text, facts: [] } }
           : {}),
         card: { repo: c.repo, number: c.number },
+        ...(c.reason ? { reason: c.reason } : {}),
         lane: c.lane,
         blockers,
         chained,
