@@ -10,6 +10,7 @@ import { commentKindsError } from "./comment-kinds";
 import { badConfigValues, type Config, isDay, repoNames, unknownConfigKeys } from "./config";
 import type { Domain } from "./domains";
 import { GATEWAY_SETTLE_S, GATEWAY_START_S, TICKER_STALE_S } from "./hermes";
+import { labelFailureRows } from "./label-failures";
 import type { GithubLimit } from "./machines";
 import { exposedSockets } from "./network";
 import type { Checked } from "./services";
@@ -261,6 +262,7 @@ export function warnings(w: WarningInputs): Warning[] {
   const here = w.machines.find((m) => m.local);
   const hereTail = here && isRead(here) ? here.tailscale : null;
   const hereDown = !!hereTail && hereTail !== "Running";
+  out.push(...labelFailureRows(w.machines));
   for (const m of w.machines) {
     if (!isRead(m)) continue;
     for (const b of m.host_broken || []) {

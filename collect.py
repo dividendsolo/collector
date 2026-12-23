@@ -52,6 +52,7 @@ if not isinstance(WAITING_PROFILE, str) or not re.match(r"^[a-z0-9_.-]+$", WAITI
     WAITING_PROFILE = None
 WAITING_STEP = os.path.join(HERMES, WAITING_PROFILE, "step.json") if WAITING_PROFILE else None
 GH_BACKOFF = os.path.join(HERMES, "state", "gh-backoff.json")
+LABEL_FAILURES = os.path.join(HERMES, "label-failures")
 HOST_BROKEN = "host-broken-"
 PULL_DEPLOY_STATE = os.path.join(HERMES, "cron", "output", "pull-deploy", "state.json")
 CARD_RUN_CARDS = 400
@@ -939,6 +940,26 @@ def stuck_reviews(scratch=FOREMAN):
     return [{k: r.get(k) for k in keep} for r in rows if isinstance(r, dict) and r.get("repo") and r.get("number")]
 
 
+def label_failures(folder=LABEL_FAILURES):
+    """The card labels a job on this machine could not save, one file each: the card, the label, `add` or
+    `remove`, the error and its time. A file that does not parse, or lacks one of those, is no row."""
+    out = []
+    for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
+        try:
+            row = json.loads(read_text(path, 20_000) or "null")
+        except ValueError:
+            continue
+        if not isinstance(row, dict) or row.get("action") not in ("add", "remove"):
+            continue
+        if not all(isinstance(row.get(k), str) and row[k] for k in ("repo", "label", "error")):
+            continue
+        if not all(isinstance(row.get(k), int) for k in ("number", "at")):
+            continue
+        keep = ("repo", "number", "label", "action", "error", "at")
+        out.append({**{k: row[k] for k in keep}, "file": os.path.basename(path)})
+    return out
+
+
 def parts_count(parts):
     """How far the gate check running now is: its parts `done` of `total` from the step file (collector#567), or
     None when the file carries no count or a count that cannot be drawn (not whole numbers, out of range)."""
@@ -1650,6 +1671,7 @@ def snapshot(now):
         "crew": crew_read(running, work_steps()) if CREW_ON else None,
         "host_broken": host_broken(),
         "stuck_reviews": stuck_reviews(),
+        "label_failures": label_failures(),
         "pull_deploys": pull_deploys(),
         "profiles": profiles,
         "disk": disk_read(),

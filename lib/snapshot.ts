@@ -345,6 +345,17 @@ const profileSchema = z.object({
   fallbacks: z.array(z.string()),
 });
 
+const labelFailureSchema = z.object({
+  repo: z.string(),
+  number: z.number(),
+  label: z.string(),
+  action: z.enum(["add", "remove"]),
+  error: z.string(),
+  at: z.number(),
+  file: z.string(),
+});
+
+export type LabelFailure = z.infer<typeof labelFailureSchema>;
 export type HostBroken = z.infer<typeof hostBrokenSchema>;
 export type StuckReview = z.infer<typeof stuckReviewSchema>;
 export type PullDeploy = z.infer<typeof pullDeploySchema>;
@@ -366,6 +377,7 @@ export const machineSnapshotSchema = z.object({
   crew: crewSchema.nullable(),
   host_broken: z.array(hostBrokenSchema),
   stuck_reviews: z.array(stuckReviewSchema),
+  label_failures: z.array(labelFailureSchema),
   pull_deploys: z.array(pullDeploySchema),
   profiles: z.array(profileSchema),
   disk: z

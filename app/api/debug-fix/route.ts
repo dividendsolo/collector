@@ -19,6 +19,7 @@ import {
   unblockPrompt,
 } from "@/lib/server/debug-fix";
 import { withSteps } from "@/lib/server/fix-step";
+import { labelFailureKey, labelFailurePrompt } from "@/lib/server/label-failures";
 import { snapshot } from "@/lib/server/machines";
 import { json } from "@/lib/server/respond";
 import { route, write } from "@/lib/server/route";
@@ -41,6 +42,7 @@ const fixWrite = z.object({
     })
     .optional(),
   fixMain: z.object({ machine: z.string().optional(), repo: z.string().optional() }).optional(),
+  labels: z.object({ machine: z.string().optional() }).optional(),
   machine: z.string().optional(),
   id: z.string().optional(),
 });
@@ -108,6 +110,18 @@ export const POST = write(
         { repo: r0.repo, card: r0.card, name: r0.name, port: r0.port, seconds: r0.seconds },
       );
       const r = await openFixPane(key, prompt, `leftover ${r0.repo}#${r0.card} · ${m.name}`);
+      return json(r, r.ok ? 200 : 500);
+    }
+    const labelsRef = body.labels;
+    if (labelsRef) {
+      const snap = await snapshot.get();
+      const m = snap.machines.filter(isRead).find((x) => x.name === labelsRef.machine);
+      if (!m?.label_failures.length) return json({ ok: false, why: "every label is saved now: nothing to fix" }, 409);
+      const r = await openFixPane(
+        labelFailureKey(m.name),
+        labelFailurePrompt(m.name, m.label_failures),
+        `labels · ${m.name}`,
+      );
       return json(r, r.ok ? 200 : 500);
     }
     const fixMainRef = body.fixMain;

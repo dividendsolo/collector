@@ -22,6 +22,7 @@ const SNAPSHOT_KEYS = [
   "crew",
   "host_broken",
   "stuck_reviews",
+  "label_failures",
   "pull_deploys",
   "profiles",
   "disk",

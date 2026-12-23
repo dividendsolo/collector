@@ -530,6 +530,11 @@ never read, so a typo cannot hide.
   `~/.hermes/notices/<job>.jsonl` — `{"at", "key", "level", "text", "href"}` — and each line shows once: one toast
   and one Priority tasks row, linking to the thing it names, until you acknowledge it. A line older than three
   weeks, and one that is not JSON or carries no text, is left out; so is a link that is not a web address.
+- **Card labels that did not save:** a job of yours that cannot save a label on a card writes
+  `~/.hermes/label-failures/<repo>-<n>.json` — `{"repo", "number", "label", "action", "error", "at"}`, `action` being
+  `add` or `remove` — and goes on. Priority tasks then says which card and why, one row per cause, however many cards
+  it stopped. Nothing retries by itself: Retry, on the machine that holds the file, saves the label once and removes
+  the file, and the wrench opens a session on the errors. The row goes when the file does.
 - **Open ports (card #65):** every listening TCP and UDP socket each machine reports — `ss -tulnp` on Linux,
   `lsof -nP -iTCP -sTCP:LISTEN` and `lsof -nP -iUDP` on a Mac — with the process and pid that own it, where this
   user may read one (no `sudo`, so a root socket shows its address and port and no name). Each port says who it
