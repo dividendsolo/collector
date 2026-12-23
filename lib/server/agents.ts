@@ -83,8 +83,25 @@ export const installedTerminals = (): TerminalOption[] => {
   return LINUX_TERMINALS.filter((t) => (t.bin ? binOnPath(t.bin) : false));
 };
 
+const macAppsNamed = (pattern: RegExp): string[] => {
+  const found: string[] = [];
+  for (const dir of ["/Applications", path.join(os.homedir(), "Applications")]) {
+    try {
+      for (const name of fs.readdirSync(dir)) {
+        if (pattern.test(name)) found.push(path.join(dir, name));
+      }
+    } catch {}
+  }
+  return found;
+};
+
 export const installedApps = (): { id: string; label: string; app?: string; bin?: string }[] => {
-  if (onMac) return MAC_APPS.flatMap((a) => (macApp(a.app) ? [{ ...a, app: macApp(a.app) || a.app }] : []));
+  if (onMac) {
+    const listed = MAC_APPS.flatMap((a) => (macApp(a.app) ? [{ ...a, app: macApp(a.app) || a.app }] : []));
+    const t3 = macAppsNamed(/^T3 Code[^/]*\.app$/)[0];
+    const extra = t3 ? [{ id: "t3", label: "T3 Code", app: t3 }] : [];
+    return [...listed, ...extra];
+  }
   return LINUX_APPS.flatMap((a) => (binOnPath(a.bin) ? [{ ...a }] : []));
 };
 
@@ -140,10 +157,10 @@ export async function launchAgent(
 
   if (setting.where.startsWith("app:")) {
     const id = setting.where.slice(4);
-    const app = (onMac ? MAC_APPS.find((a) => a.id === id) : LINUX_APPS.find((a) => a.id === id)) ?? null;
+    const app = installedApps().find((a) => a.id === id) ?? null;
     try {
-      if (onMac && app) spawnSync("open", ["-a", macApp((app as { app: string }).app) || app.label]);
-      else if (!onMac && app) spawnSync((app as { bin: string }).bin, [cwd], { stdio: "ignore" });
+      if (onMac && app) spawnSync("open", ["-a", app.app || app.label]);
+      else if (!onMac && app && app.bin) spawnSync(app.bin, [cwd], { stdio: "ignore" });
       spawnSync("pbcopy", [], { input: prompt });
     } catch {}
     return { ok: true, pane: "app" };
