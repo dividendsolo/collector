@@ -124,7 +124,7 @@ function CardJump({ repo, number, page, tip = true }: { repo: string; number: nu
 
 type RowPaint = { text?: string } & Pick<
   PrioritySourceRow,
-  "card" | "blockers" | "chained" | "cardRef" | "lane" | "queue" | "jump" | "filter" | "href" | "url"
+  "card" | "blockers" | "chained" | "cardRef" | "lane" | "queue" | "jump" | "filter" | "href" | "url" | "tip"
 >;
 
 export function PriorityRowText({ x }: { x: RowPaint }) {
@@ -143,7 +143,7 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
     const singleChain = blockers.length > 0 && !grouped;
     return (
       <span className="chain">
-        <CardJump repo={x.card.repo} number={x.card.number} tip={!singleChain} />
+        <CardJump repo={x.card.repo} number={x.card.number} tip={!singleChain && !x.tip} />
         {blockers.length ? null : (
           <span className="sub">
             {x.lane}
