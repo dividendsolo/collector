@@ -69,9 +69,12 @@ export interface PriorityRowBase {
   act?: PriorityAction;
 }
 
+export const BLOCKERS_SHOWN = 2;
+
 export interface CardFields {
   card?: Ref;
   blockers?: (Ref & { lane: string })[];
+  chained?: boolean;
   lane?: string;
   queue?: number;
   days?: number;
@@ -326,7 +329,17 @@ export function weekWaitRows(
       const chained = blockers.length > 1 && blocks(c).length === 1;
       const named = blockers.length === 1 || chained;
       const tail = !named || !end.lane || end.lane === "blocked" ? "" : ` (${end.lane})`;
-      const state = blockers.length ? `blocked by ${blockers.map(keyOf).join(chained ? " → " : ", ")}${tail}` : c.lane;
+      const listed = chained
+        ? blockers.map(keyOf).join(" → ")
+        : blockers.length > 1
+          ? `(${[
+              ...blockers.slice(0, BLOCKERS_SHOWN).map(keyOf),
+              ...(blockers.length > BLOCKERS_SHOWN ? [`+${blockers.length - BLOCKERS_SHOWN}`] : []),
+            ].join(", ")})`
+          : blockers.length
+            ? keyOf(blockers[0])
+            : "";
+      const state = blockers.length ? `blocked by ${listed}${tail}` : c.lane;
       const tone = ageTone(now - open, now);
       const queue = queueOf.get(queueKey(c.repo, c.number));
       return {
@@ -338,6 +351,7 @@ export function weekWaitRows(
         card: { repo: c.repo, number: c.number },
         lane: c.lane,
         blockers,
+        chained,
         ...(queue ? { queue } : {}),
         days: days(open),
         title: c.title,

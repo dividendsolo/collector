@@ -18,6 +18,19 @@
     gap: 6px;
     align-items: center;
   }
+  .chain-members {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .chain-member {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .chain-comma {
+    margin-left: -4px;
+  }
   .chain-link.chain-faded {
     flex: none;
     max-width: 72px;

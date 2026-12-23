@@ -42,11 +42,56 @@ describe("a blocked card's Priority tasks row (the owner, 2026-12-15)", () => {
     expect(html(row)).toContain('href="#/card/beacon/1002"');
   });
 
-  it("names both of two open blockers", () => {
+  it("names both of two open blockers as one bracketed group with commas", () => {
     const row = rowFor([card(1001, "blocked", [blocker("beacon#1002"), blocker("beacon#1003")])], 1001);
-    expect(row.text).toBe("beacon#1001 blocked by beacon#1002, beacon#1003, 8 days on the board");
-    expect(html(row)).toContain('data-card="1002"');
-    expect(html(row)).toContain('data-card="1003"');
+    expect(row.text).toBe("beacon#1001 blocked by (beacon#1002, beacon#1003), 8 days on the board");
+    const marked = html(row);
+    expect(marked).toContain('data-card="1002"');
+    expect(marked).toContain('data-card="1003"');
+    expect(marked).toContain("chain-group");
+    expect(marked).toContain("(");
+    expect(marked).toContain(")");
+    expect(marked.match(/aria-label="blocked by"/g)).toEqual(['aria-label="blocked by"']);
+    expect(marked.match(/→/g)).toEqual(["→"]);
+  });
+
+  it("caps a group of four at the first two and counts the rest instead of fading one", () => {
+    const row = rowFor(
+      [
+        card(1001, "blocked", [
+          blocker("beacon#1002"),
+          blocker("beacon#1003"),
+          blocker("beacon#1004"),
+          blocker("beacon#1005"),
+        ]),
+      ],
+      1001,
+    );
+    expect(row.text).toBe("beacon#1001 blocked by (beacon#1002, beacon#1003, +2), 8 days on the board");
+    const marked = html(row);
+    expect(marked).toContain('data-card="1002"');
+    expect(marked).toContain('data-card="1003"');
+    expect(marked).toContain("+2");
+    expect(marked).not.toContain('data-card="1004"');
+    expect(marked).not.toContain('data-card="1005"');
+    expect(marked).not.toContain("chain-faded");
+    expect(marked.match(/aria-label="blocked by"/g)).toEqual(['aria-label="blocked by"']);
+  });
+
+  it("puts each group member's status beside the card it belongs to", () => {
+    const row = rowFor(
+      [
+        card(1001, "blocked", [blocker("beacon#1002"), blocker("beacon#1003")]),
+        card(1002, "ready-for-human"),
+        card(1003, "needs-info"),
+      ],
+      1001,
+    );
+    const marked = html(row);
+    expect(marked).toMatch(
+      /data-card="1002"[\s\S]*?<span class="sub">ready-for-human<\/span>[\s\S]*?data-card="1003"[\s\S]*?<span class="sub">needs-info<\/span>/,
+    );
+    expect(marked.match(/aria-label="blocked by"/g)).toEqual(['aria-label="blocked by"']);
   });
 
   it("leaves a blocker that is already closed out", () => {
@@ -56,7 +101,7 @@ describe("a blocked card's Priority tasks row (the owner, 2026-12-15)", () => {
     expect(html(row)).not.toContain('data-card="1000"');
   });
 
-  it("names every card in the chain, and the lane of the one that really holds it", () => {
+  it("names every card in a chain of three, with arrows, and the lane of the one that really holds it", () => {
     const row = rowFor(
       [
         card(1001, "blocked", [blocker("beacon#1002")]),
@@ -66,7 +111,12 @@ describe("a blocked card's Priority tasks row (the owner, 2026-12-15)", () => {
       1001,
     );
     expect(row.text).toBe("beacon#1001 blocked by beacon#1002 → beacon#1003 (needs-info), 8 days on the board");
-    expect(html(row)).toContain('data-card="1003"');
+    const marked = html(row);
+    expect(marked).toContain('data-card="1002"');
+    expect(marked).toContain('data-card="1003"');
+    expect(marked).not.toContain("chain-group");
+    expect(marked.match(/→/g)).toEqual(["→", "→"]);
+    expect(marked.match(/aria-label="blocked by"/g)).toEqual(['aria-label="blocked by"', 'aria-label="blocked by"']);
   });
 
   it("caps a long chain at two links and fades the one before them into the start", () => {
