@@ -7,6 +7,7 @@ import { cardRowId, jumpHref } from "@/lib/jump";
 import { TRANSITION_EMPTY } from "@/lib/motion";
 import {
   type AcknowledgedRow,
+  BLOCKERS_SHOWN,
   type PriorityAction,
   type PriorityRow,
   type PrioritySourceRow,
@@ -22,8 +23,6 @@ import { useSide } from "./side";
 import { BlurText, Icon, PanelHead } from "./ui";
 import { withViewTransition } from "./view-transition";
 import { useWaiting } from "./waiting";
-
-const BLOCKERS_SHOWN = 2;
 
 function AlertAction({ action, done }: { action: { label: string; post: string }; done: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -124,15 +123,22 @@ function CardJump({ repo, number, page }: { repo: string; number: number; page?:
 
 type RowPaint = { text?: string } & Pick<
   PrioritySourceRow,
-  "card" | "blockers" | "cardRef" | "lane" | "queue" | "jump" | "filter" | "href" | "url"
+  "card" | "blockers" | "chained" | "cardRef" | "lane" | "queue" | "jump" | "filter" | "href" | "url"
 >;
 
 export function PriorityRowText({ x }: { x: RowPaint }) {
   const text = x.text ?? "";
   if (x.card) {
     const blockers: { repo: string; number: number; lane: string }[] = x.blockers ?? [];
-    const shown = blockers.length > BLOCKERS_SHOWN ? blockers.slice(-BLOCKERS_SHOWN) : blockers;
-    const earlier = blockers.length > BLOCKERS_SHOWN ? blockers[blockers.length - BLOCKERS_SHOWN - 1] : null;
+    const grouped = blockers.length > 1 && !x.chained;
+    const shown = grouped
+      ? blockers.slice(0, BLOCKERS_SHOWN)
+      : blockers.length > BLOCKERS_SHOWN
+        ? blockers.slice(-BLOCKERS_SHOWN)
+        : blockers;
+    const earlier =
+      !grouped && blockers.length > BLOCKERS_SHOWN ? blockers[blockers.length - BLOCKERS_SHOWN - 1] : null;
+    const more = grouped && blockers.length > BLOCKERS_SHOWN ? blockers.length - BLOCKERS_SHOWN : 0;
     return (
       <span className="chain">
         <CardJump repo={x.card.repo} number={x.card.number} />
@@ -142,23 +148,47 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
             {x.queue ? ` · #${x.queue} in the queue` : ""}
           </span>
         )}
-        {earlier ? (
-          <span className="chain-link chain-faded" key={`${earlier.repo}#${earlier.number}`}>
+        {grouped ? (
+          <span className="chain-link chain-group">
             <span className="chain-arrow" role="img" aria-label="blocked by">
               →
             </span>
-            <CardJump repo={earlier.repo} number={earlier.number} page />
-          </span>
-        ) : null}
-        {shown.map((r, i) => (
-          <span key={`${r.repo}#${r.number}`} className="chain-link">
-            <span className="chain-arrow" role="img" aria-label="blocked by">
-              →
+            <span>(</span>
+            <span className="chain-members">
+              {shown.map((r, i) => (
+                <span key={`${r.repo}#${r.number}`} className="chain-member">
+                  <CardJump repo={r.repo} number={r.number} page />
+                  {r.lane && r.lane !== "blocked" ? <span className="sub">{r.lane}</span> : null}
+                  {i < shown.length - 1 || more ? <span className="chain-comma">,</span> : null}
+                </span>
+              ))}
+              {more ? <span className="chain-more">+{more}</span> : null}
             </span>
-            <CardJump repo={r.repo} number={r.number} page />
-            {i === shown.length - 1 && r.lane && r.lane !== "blocked" ? <span className="sub">{r.lane}</span> : null}
+            <span>)</span>
           </span>
-        ))}
+        ) : (
+          <>
+            {earlier ? (
+              <span className="chain-link chain-faded" key={`${earlier.repo}#${earlier.number}`}>
+                <span className="chain-arrow" role="img" aria-label="blocked by">
+                  →
+                </span>
+                <CardJump repo={earlier.repo} number={earlier.number} page />
+              </span>
+            ) : null}
+            {shown.map((r, i) => (
+              <span key={`${r.repo}#${r.number}`} className="chain-link">
+                <span className="chain-arrow" role="img" aria-label="blocked by">
+                  →
+                </span>
+                <CardJump repo={r.repo} number={r.number} page />
+                {i === shown.length - 1 && r.lane && r.lane !== "blocked" ? (
+                  <span className="sub">{r.lane}</span>
+                ) : null}
+              </span>
+            ))}
+          </>
+        )}
       </span>
     );
   }
