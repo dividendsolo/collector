@@ -30,6 +30,7 @@ describe("a Priority tasks row's copy column keeps its fixed width and marquees 
   it("runs the marquee and offers the whole text as a tooltip only when it overflows", () => {
     expect(marquee).toContain('className={loop ? "marquee overflow" : "marquee"}');
     expect(marquee).toContain("title={loop ? label : undefined}");
+    expect(marquee).toContain("watch.observe(text)");
     expect(PAGE_CSS).toMatch(/\.marquee\.overflow \.marquee-track \{[^}]*animation: marquee-slide/);
     expect(globals).toMatch(/@keyframes marquee-slide \{/);
   });
