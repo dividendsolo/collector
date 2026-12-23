@@ -167,7 +167,7 @@ describe("the step file the session writes", () => {
     );
     expect(calls[0].join(" ")).toContain(`export COLLECTOR_DEBUG_STEPS='${path.join(dir, `${KEY}.json`)}'`);
     calls.length = 0;
-    await openFixPane("triage/example-org/agent-stack#1", "prompt", "triage", run as any);
+    await openFixPane("triage/example-org/agent-stack#1", "prompt", "triage", "agent-stack #1: triage", run as any);
     expect(calls[0].join(" ")).not.toContain("COLLECTOR_DEBUG_STEPS");
   });
 });
