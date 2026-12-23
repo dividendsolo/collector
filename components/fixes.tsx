@@ -6,6 +6,7 @@ import { READ_INTERVALS } from "@/lib/intervals";
 import { PHASE_TEXT, type Phase, RESTING } from "@/lib/phase";
 import { GateStep } from "./crew";
 import { useApi } from "./data";
+import { Icon } from "./ui";
 
 export interface OpenFix {
   pane: string;
@@ -30,6 +31,7 @@ export const useFixes = () => useApi<{ fixes: Record<string, OpenFix> }>("/api/d
 export function DebugFix({
   debug,
   label = "Debug and fix",
+  compact = false,
 }: {
   debug:
     | { machine: string; id: string }
@@ -38,6 +40,7 @@ export function DebugFix({
     | { fixMain: { machine: string; repo: string } }
     | { leftover: { machine: string; repo: string; card: number } };
   label?: string;
+  compact?: boolean;
 }) {
   const { data, mutate } = useFixes();
   const key =
@@ -123,6 +126,15 @@ export function DebugFix({
       </>
     );
   }
+  if (compact)
+    return (
+      <>
+        {why ? <span className="why">{why}</span> : null}
+        <button className="btn icon-btn" type="button" onClick={click} disabled={busy} title={label} aria-label={label}>
+          <Icon name="wrench" />
+        </button>
+      </>
+    );
   return (
     <>
       {why ? <span className="why">{why}</span> : null}

@@ -264,13 +264,19 @@ export function RowAction({ action, done }: { action: PriorityAction; done: (pos
   if (action.kind === "debug")
     return (
       <span className="act">
-        <DebugFix debug={action.debug} label={action.label} />
+        <DebugFix debug={action.debug} label={action.label} compact />
       </span>
     );
   return (
     <span className="act">
-      <button className="btn" type="button" onClick={() => withViewTransition(() => setAck(action.key, true))}>
-        Acknowledge
+      <button
+        className="btn icon-btn"
+        type="button"
+        title="Acknowledge"
+        aria-label="Acknowledge"
+        onClick={() => withViewTransition(() => setAck(action.key, true))}
+      >
+        <Icon name="check" />
       </button>
     </span>
   );
@@ -329,8 +335,8 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
                     <BlurText text={x.aside} />
                   </span>
                 ) : null}
-                {x.action ? <RowAction action={x.action} done={onDone} /> : null}
                 <Since at={x.since} tone={x.tone} />
+                {x.action ? <RowAction action={x.action} done={onDone} /> : <span className="act" />}
               </div>
             );
           })
@@ -355,6 +361,7 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
                     Acknowledged{x.ack.next ? `. Waiting for the next run, ${nextRun(x.ack.next)}` : ""}.
                   </span>
                 </span>
+                <Since at={x.since} />
                 <span className="act">
                   <button
                     className="btn"
@@ -364,7 +371,6 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
                     Undo
                   </button>
                 </span>
-                <Since at={x.since} />
               </div>
             ))
           : null}

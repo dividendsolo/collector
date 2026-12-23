@@ -307,6 +307,18 @@
     align-items: center;
     text-decoration: none;
   }
+  .btn.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+  }
+  .btn.icon-btn .i {
+    width: 14px;
+    height: 14px;
+  }
   .btn.danger {
     background: var(--red-bg);
     border-color: var(--red-line);
@@ -675,6 +687,8 @@
   }
   .alert .since {
     margin-left: auto;
+    flex: none;
+    width: 72px;
     min-width: 72px;
     text-align: right;
     font: 500 12px / 20px var(--mono);

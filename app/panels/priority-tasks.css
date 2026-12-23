@@ -78,11 +78,18 @@
   }
 
   .alert .act {
-    margin-left: auto;
     display: flex;
-    gap: 12px;
+    gap: 6px;
     align-items: center;
-    margin-top: -4px;
+    justify-content: center;
+    flex: none;
+    width: 24px;
+    margin-top: -2px;
+  }
+  .alert .act:has(.btn:not(.icon-btn)),
+  .alert .act:has(.open-pane) {
+    width: auto;
+    justify-content: flex-start;
   }
 
   .alert .act .why {
