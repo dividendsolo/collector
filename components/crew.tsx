@@ -145,7 +145,7 @@ function MarqueeStep({ label }: { label: string }) {
     <span
       ref={box}
       className={loop ? "crew-step overflow" : "crew-step"}
-      title={loop ? label : undefined}
+      {...(loop ? { "data-tip": "", "data-tip-title": label } : {})}
       style={
         loop
           ? ({

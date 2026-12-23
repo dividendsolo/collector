@@ -26,12 +26,12 @@ describe("a Priority tasks row's copy column keeps its fixed width and marquees 
     expect(priorityTasks).toContain(
       'className={x.tip ? "row-copy row-tip" : tipCard ? "row-copy card-tip" : "row-copy"}',
     );
-    expect(priorityTasks).toContain("<Marquee label={rowLabel(x)} nativeTitle={!tipCard}>");
+    expect(priorityTasks).toContain("<Marquee label={rowLabel(x)} tip={!tipCard}>");
   });
 
   it("runs the marquee and offers the whole text as a tooltip only when it overflows", () => {
     expect(marquee).toContain('className={loop ? "marquee overflow" : "marquee"}');
-    expect(marquee).toContain("title={loop && nativeTitle ? label : undefined}");
+    expect(marquee).toContain('"data-tip-title": label');
     expect(marquee).toContain("watch.observe(text)");
     expect(PAGE_CSS).toMatch(/\.marquee\.overflow \.marquee-track \{[^}]*animation: marquee-slide/);
     expect(globals).toMatch(/@keyframes marquee-slide \{/);

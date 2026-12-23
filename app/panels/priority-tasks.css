@@ -86,6 +86,13 @@
     width: 24px;
     margin-top: -2px;
   }
+  .alert .act .btn.icon-btn {
+    border-color: var(--blue-line);
+    color: var(--blue-2);
+  }
+  .alert .act .btn.icon-btn .i {
+    color: inherit;
+  }
   .alert .act:has(.btn:not(.icon-btn)),
   .alert .act:has(.open-pane) {
     width: auto;

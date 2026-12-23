@@ -326,7 +326,7 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
                       ? { "data-repo": tipCard.repo.split("/").pop(), "data-card": tipCard.number }
                       : {})}
                 >
-                  <Marquee label={rowLabel(x)} nativeTitle={!tipCard}>
+                  <Marquee label={rowLabel(x)} tip={!tipCard}>
                     <PriorityRowText x={x} />
                   </Marquee>
                 </span>
