@@ -108,16 +108,33 @@ function LoginAction({ login }: { login: { machine: string; provider: string; la
   );
 }
 
-function CardJump({ repo, number, page, tip = true }: { repo: string; number: number; page?: boolean; tip?: boolean }) {
+function CardJump({
+  repo,
+  number,
+  page,
+  tip = true,
+  pr,
+  href,
+}: {
+  repo: string;
+  number: number;
+  page?: boolean;
+  tip?: boolean;
+  pr?: boolean;
+  href?: string;
+}) {
   const short = repo.split("/").pop();
   return (
     <a
-      className={tip ? "plain card-jump card-tip" : "plain card-jump"}
-      href={page ? `#/card/${short}/${number}` : jumpHref("dashboard", cardRowId(repo, number))}
+      className={tip && !pr ? "plain card-jump card-tip" : "plain card-jump"}
+      href={pr ? href : page ? `#/card/${short}/${number}` : jumpHref("dashboard", cardRowId(repo, number))}
+      aria-label={`${pr ? "PR " : ""}${repo}#${number}`}
       data-repo={short}
       data-card={number}
+      {...(pr ? { target: "_blank", rel: "noopener noreferrer" } : {})}
     >
-      <RepoMark repo={repo} />#{number}
+      <RepoMark repo={repo} />
+      {pr ? `PR #${number}` : `#${number}`}
     </a>
   );
 }
@@ -130,7 +147,7 @@ type RowPaint = { text?: string } & Pick<
 export function PriorityRowText({ x }: { x: RowPaint }) {
   const text = x.text ?? "";
   if (x.card) {
-    const blockers: { repo: string; number: number; lane: string }[] = x.blockers ?? [];
+    const blockers: { repo: string; number: number; lane: string; pr?: boolean; url?: string }[] = x.blockers ?? [];
     const grouped = blockers.length > 1 && !x.chained;
     const shown = grouped
       ? blockers.slice(0, BLOCKERS_SHOWN)
@@ -159,7 +176,7 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
             <span className="chain-members">
               {shown.map((r, i) => (
                 <span key={`${r.repo}#${r.number}`} className="chain-member">
-                  <CardJump repo={r.repo} number={r.number} page />
+                  <CardJump repo={r.repo} number={r.number} page pr={r.pr} href={r.url} />
                   {r.lane && r.lane !== "blocked" ? <span className="sub">{r.lane}</span> : null}
                   {i < shown.length - 1 || more ? <span className="chain-comma">,</span> : null}
                 </span>
@@ -175,7 +192,14 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
                 <span className="chain-arrow" role="img" aria-label="blocked by">
                   →
                 </span>
-                <CardJump repo={earlier.repo} number={earlier.number} page tip={false} />
+                <CardJump
+                  repo={earlier.repo}
+                  number={earlier.number}
+                  page
+                  tip={false}
+                  pr={earlier.pr}
+                  href={earlier.url}
+                />
               </span>
             ) : null}
             {shown.map((r, i) => (
@@ -183,7 +207,14 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
                 <span className="chain-arrow" role="img" aria-label="blocked by">
                   →
                 </span>
-                <CardJump repo={r.repo} number={r.number} page tip={!singleChain && i === shown.length - 1} />
+                <CardJump
+                  repo={r.repo}
+                  number={r.number}
+                  page
+                  tip={!singleChain && i === shown.length - 1}
+                  pr={r.pr}
+                  href={r.url}
+                />
                 {i === shown.length - 1 && r.lane && r.lane !== "blocked" ? (
                   <span className="sub">{r.lane}</span>
                 ) : null}
@@ -236,7 +267,7 @@ function chainTip(x: PriorityRow): { repo: string; number: number } | null {
 export function rowLabel(x: PriorityRow): string {
   const end = x.blockers?.at(-1);
   if (end && (x.chained || x.blockers?.length === 1)) {
-    return `${end.repo}#${end.number}${end.lane && end.lane !== "blocked" ? ` ${end.lane}` : ""}`;
+    return `${end.pr ? "PR " : ""}${end.repo}#${end.number}${end.lane && end.lane !== "blocked" ? ` ${end.lane}` : ""}`;
   }
   const ref = x.cardRef ?? x.card;
   const card = ref ? `${ref.repo}#${ref.number}` : "";

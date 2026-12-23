@@ -5,6 +5,7 @@ import { clockTime } from "@/lib/clock";
 import { bucketLabel, bucketTick, changeText, PERIOD_TITLE, PERIOD_WINDOW, PERIODS, type Period } from "@/lib/history";
 import type { ClosedRow } from "@/lib/work";
 import { useApi } from "./data";
+import { RepoCard } from "./repo-mark";
 import { Count, type IconName, PanelHead, SkelRows } from "./ui";
 
 interface HistoryBucket {
@@ -201,7 +202,6 @@ function ClosedToday() {
         <table>
           <thead>
             <tr>
-              <th>Repo</th>
               <th>Card</th>
               <th>Title</th>
               <th className="num">Closed</th>
@@ -209,22 +209,12 @@ function ClosedToday() {
           </thead>
           <tbody>
             {!data ? (
-              <SkelRows n={8} cols={4} />
+              <SkelRows n={8} cols={3} />
             ) : cards.length ? (
               cards.map((c) => (
                 <tr key={c.url}>
-                  <td>{c.repo.split("/").pop()}</td>
                   <td className="mono">
-                    <a
-                      className="plain card-tip"
-                      href={c.url}
-                      target="_blank"
-                      rel="noopener"
-                      data-repo={c.repo.split("/").pop()}
-                      data-card={c.number}
-                    >
-                      #{c.number}
-                    </a>
+                    <RepoCard repo={c.repo} number={c.number} href={c.url} />
                   </td>
                   <td className="wide">{c.title}</td>
                   <td className="num mono">{time(c.closed_at)}</td>
@@ -232,7 +222,7 @@ function ClosedToday() {
               ))
             ) : (
               <tr>
-                <td colSpan={4} className="sub">
+                <td colSpan={3} className="sub">
                   No card closed today yet.
                 </td>
               </tr>

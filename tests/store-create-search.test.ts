@@ -214,6 +214,13 @@ describe("search reads titles, descriptions and comments (collector#424)", () =>
     expect(await numbers("/v1/search?q=loading")).toEqual([1]);
   });
 
+  it("puts the card with an exact number first when the search is a plain number", async () => {
+    const answer = await create(cardOf({ title: "A card about the 4th thing", body: "mentions 4" }));
+    expect(answer.status).toBe(201);
+    expect((await answer.json()).card.number).toBe(7);
+    expect(await numbers("/v1/search?q=4")).toEqual([4, 7]);
+  });
+
   it("takes the words as words: punctuation never reaches the query parser", async () => {
     for (const q of ["(", '"', "*", "100%", "a AND (", "sign-in", "—"]) {
       expect((await store(`/v1/search?q=${encodeURIComponent(q)}`)).status).toBe(200);

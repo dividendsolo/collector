@@ -183,7 +183,11 @@ function WaitedTime({ card }: { card: WorkRow["card"] }) {
 
 function WaitsOn({ refName, url, moving }: { refName: string; url: string; moving: boolean }) {
   const { board } = useLive();
-  const other = (board?.work?.cards ?? []).find((c: WorkRow["card"]) => c?.url === url) as WorkRow["card"];
+  const pull = /\/pull\/\d+/.test(url);
+  const [repo, number] = pull ? refName.split("#") : ["", ""];
+  const other = pull
+    ? undefined
+    : ((board?.work?.cards ?? []).find((c: WorkRow["card"]) => c?.url === url) as WorkRow["card"]);
   const facts = other
     ? [
         ["Status", other.lane],
@@ -200,10 +204,25 @@ function WaitsOn({ refName, url, moving }: { refName: string; url: string; movin
           : []),
       ]
     : [["Status", "closed or not on the board"]];
+  if (pull)
+    return (
+      <a
+        className={`plain${moving ? " moving" : ""}`}
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`PR ${refName}`}
+      >
+        <RepoMark repo={repo} />
+        {`PR #${number}`}
+      </a>
+    );
   return (
     <span
       className={`plain card-tip${moving ? " moving" : ""}`}
       tabIndex={0}
+      role="button"
+      aria-label={refName}
       data-tip-title={other ? `${refName}: ${other.title}` : refName}
       data-tip-facts={JSON.stringify(facts)}
     >

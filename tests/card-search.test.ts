@@ -48,8 +48,10 @@ describe("the results the search box draws (collector#424)", () => {
   it("draws one row per card: the repo, the number, the title, the status and the priority", () => {
     const html = render([card()]);
     expect(html).toContain("collector");
-    expect(html).toContain('href="#/card/example-org/collector/424"');
+    expect(html).toContain('href="#/card/collector/424"');
+    expect(html).toContain('aria-label="example-org/collector#424"');
     expect(html).toContain("#424");
+    expect(html).not.toContain("<td>collector</td>");
     expect(html).toContain(card().title);
     expect(html).toContain(">ready-for-agent<");
     expect(html).toContain(">P1<");

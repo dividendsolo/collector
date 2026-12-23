@@ -237,4 +237,21 @@ describe("the card a blocked card waits on", () => {
       `data-tip-facts="${JSON.stringify([["Status", "closed or not on the board"]]).replace(/"/g, "&quot;")}"`,
     );
   });
+
+  it("shows a pull request blocker with PR before its number", () => {
+    const pr = card(144, "blocked", 22, {
+      blockers: [
+        {
+          ref: "analytics#4",
+          url: "https://github.com/example-org/analytics/pull/4",
+          open: true,
+        },
+      ],
+    });
+    const html = draw([pr]);
+    const by = html.slice(html.indexOf(" by "), html.indexOf("</a>", html.indexOf(" by ")) + 4);
+    expect(by).toContain('href="https://github.com/example-org/analytics/pull/4"');
+    expect(by).toContain("PR #4");
+    expect(by).toContain('aria-label="PR analytics#4"');
+  });
 });

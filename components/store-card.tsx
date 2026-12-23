@@ -1,6 +1,6 @@
 "use client";
 
-import { type ChangeEvent, useState } from "react";
+import { type ChangeEvent, useEffect, useState } from "react";
 import {
   AREA,
   attachmentUrl,
@@ -16,10 +16,12 @@ import {
 } from "@/lib/card-store";
 import { READ_INTERVALS } from "@/lib/intervals";
 import { moveTime } from "@/lib/journey";
+import { shortRepo } from "@/lib/repo-icon";
 import { AGENT_STACK_STATUSES } from "@/lib/statuses";
 import { useApi } from "./data";
 import { JourneyPage } from "./journey";
 import { Markdown } from "./markdown";
+import { RepoCard } from "./repo-mark";
 import { useSide } from "./side";
 import { PanelHead } from "./ui";
 
@@ -268,7 +270,7 @@ function StoreCardPage({
       <section className="panel">
         <PanelHead icon="list" title="The card">
           <span className="sub">
-            {card.repo}#{card.number} · {card.title}
+            <RepoCard repo={card.repo} number={card.number} /> · {card.title}
           </span>
         </PanelHead>
         <dl className="kv">
@@ -295,11 +297,9 @@ function StoreCardPage({
             <dd>
               {card.blockedBy?.length ? (
                 card.blockedBy.map((link, i) => (
-                  <span key={`${link.repo}#${link.number}`}>
+                  <span key={`${link.repo}#${link.number}`} title={link.title}>
                     {i ? ", " : null}
-                    <a href={`#/card/${link.repo.split("/")[1]}/${link.number}`} title={link.title}>
-                      {link.repo.split("/")[1]}#{link.number}
-                    </a>
+                    <RepoCard repo={link.repo} number={link.number} />
                   </span>
                 ))
               ) : (
@@ -401,6 +401,14 @@ export function CardPage({ repo, number }: { repo: string; number: number }) {
     `/api/card-store?repo=${encodeURIComponent(repo)}&n=${number}`,
     READ_INTERVALS.apiDefault,
   );
+  useEffect(() => {
+    const card = data?.card;
+    if (!card || typeof window === "undefined") return;
+    const next = `#/card/${shortRepo(card.repo)}/${card.number}`;
+    if (window.location.hash === next) return;
+    window.history.replaceState(null, "", next);
+    window.dispatchEvent(new Event("hashchange"));
+  }, [data]);
   if (!data && error)
     return (
       <div className="page journey-page">

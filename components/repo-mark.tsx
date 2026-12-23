@@ -32,9 +32,9 @@ export function RepoName({ repo }: { repo: string }) {
   return <span className="repo-name">{shortRepo(repo)}</span>;
 }
 
-export function RepoMark({ repo }: { repo: string }) {
+export function RepoMark({ repo, missing: failed = false }: { repo: string; missing?: boolean }) {
   const name = shortRepo(repo);
-  const [missing, setMissing] = useState(false);
+  const [missing, setMissing] = useState(failed);
   const live = useLive();
   if (!hasRealMark(repo)) return <RepoName repo={repo} />;
   if (isPublicRepo(repo, live?.state?.public_repos)) return <GitHubMark name={name} />;
@@ -52,12 +52,24 @@ export function RepoMark({ repo }: { repo: string }) {
   );
 }
 
-export function RepoCard({ repo, number, label }: { repo?: string | null; number?: number | null; label?: string }) {
+export function RepoCard({
+  repo,
+  number,
+  label,
+  href,
+  missing,
+}: {
+  repo?: string | null;
+  number?: number | null;
+  label?: string;
+  href?: string;
+  missing?: boolean;
+}) {
   if (number == null && !repo) return <Dash />;
   return (
     <span className="repo-card">
-      {repo ? <RepoMark repo={repo} /> : null}
-      {number == null ? null : <CardRef repo={repo ? shortRepo(repo) : repo} number={number} label={label} />}
+      {repo ? <RepoMark repo={repo} missing={missing} /> : null}
+      {number == null ? null : <CardRef repo={repo} number={number} label={label} href={href} />}
     </span>
   );
 }

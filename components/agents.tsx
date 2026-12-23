@@ -4,9 +4,9 @@ import { ago, duration, runLabel, STATUS_RANK, schedule, shortRole, status } fro
 import { READ_INTERVALS } from "@/lib/intervals";
 import { moveTime } from "@/lib/journey";
 import { RUNS_SHOWN, type RunRow } from "@/lib/runs";
-import { CardRef } from "./card-link";
 import { jobHref, useZones } from "./cron";
 import { useApi, useLive } from "./data";
+import { RepoCard } from "./repo-mark";
 import { ModelCell, RunningNow, useRunning } from "./running";
 import { SetUpNote } from "./setup";
 import { Dash, PanelHead, SkelRows } from "./ui";
@@ -148,9 +148,6 @@ const Fact = ({ label, children }: { label: string; children: React.ReactNode })
 
 const runStart = (r: RunRow) => moveTime(new Date(r.at * 1000).toISOString());
 
-const runCard = (r: RunRow) =>
-  r.card == null ? undefined : `${r.repo ? `${r.repo}#${r.card}` : `#${r.card}`}${r.title ? ` ${r.title}` : ""}`;
-
 const runFacts = (r: RunRow) =>
   JSON.stringify([
     ["Started", new Date(r.at * 1000).toLocaleString()],
@@ -195,7 +192,19 @@ export function RecentRuns({ name }: { name: string }) {
                 <tr key={r.file} data-tip={r.file} data-tip-title={r.machine} data-tip-facts={runFacts(r)}>
                   <td className="mono">{runStart(r)}</td>
                   <td className="card">
-                    {r.card == null ? <Dash /> : <CardRef repo={r.repo} number={r.card} label={runCard(r)} />}
+                    {r.card == null ? (
+                      <Dash />
+                    ) : (
+                      <span className="crew-card">
+                        <RepoCard repo={r.repo} number={r.card} />
+                        {r.title ? (
+                          <>
+                            {" "}
+                            <span className="sub">{r.title}</span>
+                          </>
+                        ) : null}
+                      </span>
+                    )}
                   </td>
                   <td className="wide what">{r.what ?? <span className="sub">No report</span>}</td>
                   <td className="result">{r.result}</td>

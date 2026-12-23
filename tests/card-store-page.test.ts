@@ -82,6 +82,17 @@ describe("the card page the store answers (collector#422)", () => {
     expect(html).toContain(">agents<");
   });
 
+  it("opens an old link and shows the card's new number", () => {
+    page.store = { card, events };
+    page.error = null;
+    const html = renderToStaticMarkup(
+      createElement(SideProvider, { side: "mac" }, createElement(CardPage, { repo: "collector", number: 1 })),
+    );
+    expect(html).toContain('aria-label="example-org/collector#422"');
+    expect(html).toContain(">#422<");
+    expect(html).not.toContain(">#1<");
+  });
+
   it("shows the status change with who made it and the time, newest first", () => {
     page.store = { card, events };
     page.error = null;

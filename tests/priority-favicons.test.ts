@@ -8,7 +8,8 @@ import { warnings } from "@/lib/server/warnings";
 
 const draw = (x: PrioritySourceRow | null) => renderToStaticMarkup(createElement(PriorityRowText, { x: x ?? {} }));
 const noRepoWord = (html: string, repo: string, n: number) => {
-  expect(html).not.toContain(`${repo}#${n}`);
+  expect(html).toContain(`aria-label="${repo}#${n}"`);
+  expect(html.replace(/aria-label="[^"]*"/g, "")).not.toContain(`${repo}#${n}`);
   expect(html).toContain(hasRealMark(repo) ? 'class="repo-mark"' : `<span class="repo-name">${repo}</span>`);
   expect(html).toContain(`>#${n}<`);
 };

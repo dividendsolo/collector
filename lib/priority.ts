@@ -32,7 +32,7 @@ export const HELD_LANES = new Set([
 
 const held = (t: { lane?: string | null }) => HELD_LANES.has(t.lane ?? "");
 
-export type Ref = { repo: string; number: number };
+export type Ref = { repo: string; number: number; pr?: boolean; url?: string };
 
 export type DebugTarget =
   | { machine: string; id: string }
@@ -285,7 +285,7 @@ export function weekWaitRows(
   const queueOf = queuePositions(cards, products);
   const ageOf = (iso?: string) => now - (iso ? Date.parse(iso) / 1000 : Number.NaN);
   const days = (s: number) => Math.floor(s / 86_400);
-  const keyOf = (r: Ref) => `${r.repo}#${r.number}`;
+  const keyOf = (r: Ref) => `${r.pr ? "PR " : ""}${r.repo}#${r.number}`;
   const byRef = new Map(cards.map((c) => [keyOf(c), c]));
   const blocks = (c: (typeof cards)[number]): Ref[] =>
     c.lane === "blocked"
@@ -293,7 +293,10 @@ export function weekWaitRows(
           ...new Map(
             (c.blockers ?? [])
               .filter((b) => b.open)
-              .map((b) => refOf(b.ref))
+              .map((b) => {
+                const ref = refOf(b.ref);
+                return ref && /\/pull\/\d+/.test(b.url) ? { ...ref, pr: true, url: b.url } : ref;
+              })
               .filter((r): r is Ref => !!r)
               .map((r) => [keyOf(r), r]),
           ).values(),

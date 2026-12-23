@@ -94,6 +94,20 @@ describe("a blocked card's Priority tasks row (the owner, 2026-12-15)", () => {
     expect(marked.match(/aria-label="blocked by"/g)).toEqual(['aria-label="blocked by"']);
   });
 
+  it("puts PR before a pull request number it shows", () => {
+    const pull = {
+      ref: "analytics#4",
+      url: "https://github.com/example-org/analytics/pull/4",
+      open: true,
+    };
+    const row = rowFor([card(1001, "blocked", [pull])], 1001);
+    expect(row?.text).toBe("beacon#1001 blocked by PR analytics#4, 8 days on the board");
+    const marked = html(row);
+    expect(marked).toContain("PR #4");
+    expect(marked).toContain('href="https://github.com/example-org/analytics/pull/4"');
+    expect(marked).toContain('aria-label="PR analytics#4"');
+  });
+
   it("leaves a blocker that is already closed out", () => {
     const row = rowFor([card(1001, "blocked", [blocker("beacon#1000", false), blocker("beacon#1002")])], 1001);
     expect(row.text).toContain("blocked by beacon#1002");
