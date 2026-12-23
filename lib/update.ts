@@ -137,15 +137,19 @@ export interface UpdateRun {
 
 export const updateRunPath = (state = STATE_DIR) => path.join(state, "update.json");
 
-export function readUpdateRun(state = STATE_DIR): UpdateRun | null {
+export function readRunFile(file: string): UpdateRun | null {
   let parsed: Partial<UpdateRun>;
   try {
-    parsed = JSON.parse(fs.readFileSync(updateRunPath(state), "utf8")) as Partial<UpdateRun>;
+    parsed = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<UpdateRun>;
   } catch {
     return null;
   }
   if (!parsed || typeof parsed.phase !== "string" || typeof parsed.at !== "string") return null;
   return { phase: parsed.phase as RunPhase, why: typeof parsed.why === "string" ? parsed.why : "", at: parsed.at };
+}
+
+export function readUpdateRun(state = STATE_DIR): UpdateRun | null {
+  return readRunFile(updateRunPath(state));
 }
 
 export function updateRunning(run: UpdateRun | null, now = Date.now()): boolean {
@@ -165,11 +169,27 @@ export function writeUpdateRun(file: string, phase: RunPhase, why: string, at = 
 
 const bunBinary = () => (path.basename(process.execPath).includes("bun") ? process.execPath : "bun");
 
+export type UpdateMode = "launchd" | "self" | "none";
+
+export const canRestartSelf = (env: NodeJS.ProcessEnv = process.env): boolean =>
+  env.NODE_ENV === "production" && !env.__NEXT_PRIVATE_STANDALONE_CONFIG;
+
+export function updateMode(job: () => string | null = servingJob, env: NodeJS.ProcessEnv = process.env): UpdateMode {
+  if (job()) return "launchd";
+  return canRestartSelf(env) ? "self" : "none";
+}
+
+export const serverPort = (env: NodeJS.ProcessEnv = process.env) => Number(env.COLLECTOR_PORT || 4000);
+
 export interface StartOptions {
   dir?: string;
   state?: string;
   restart?: string;
   job?: () => string | null;
+  self?: boolean;
+  servePid?: number;
+  port?: number;
+  host?: string;
 }
 
 export async function startUpdate({
@@ -177,6 +197,10 @@ export async function startUpdate({
   state = STATE_DIR,
   restart,
   job = servingJob,
+  self,
+  servePid,
+  port,
+  host,
 }: StartOptions = {}): Promise<{
   ok: boolean;
   why: string;
@@ -191,7 +215,10 @@ export async function startUpdate({
   const label = restart ? null : job();
   if (restart) args.push("--restart", restart);
   else if (label) args.push("--label", label);
-  else args.push("--by-hand");
+  else if (self ?? canRestartSelf()) {
+    args.push("--self", "--serve-pid", String(servePid ?? process.pid), "--port", String(port ?? serverPort()));
+    if (host) args.push("--host", host);
+  } else args.push("--by-hand");
   try {
     spawn(bunBinary(), args, { cwd: dir, detached: true, stdio: "ignore" }).unref();
   } catch (e) {
@@ -206,11 +233,18 @@ export interface UpdateView extends Notice {
   run: UpdateRun | null;
   running: boolean;
   ready: boolean;
+  restartable: boolean;
 }
 
-export async function updateView(dir = ROOT, state = STATE_DIR, options: NoticeOptions = {}): Promise<UpdateView> {
+export interface ViewOptions extends NoticeOptions {
+  mode?: UpdateMode;
+  job?: () => string | null;
+}
+
+export async function updateView(dir = ROOT, state = STATE_DIR, options: ViewOptions = {}): Promise<UpdateView> {
   const run = readUpdateRun(state);
   const notice = await updateNotice(dir, options);
   const ready = notice.available && run?.phase === "ready" && pendingCommit(dir) === notice.latest;
-  return { ...notice, run, running: updateRunning(run), ready };
+  const mode = options.mode ?? updateMode(options.job ?? servingJob);
+  return { ...notice, run, running: updateRunning(run), ready, restartable: mode !== "none" };
 }

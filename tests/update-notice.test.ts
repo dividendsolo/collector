@@ -1,9 +1,11 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { SERVED, STAGING, sleepSync, writeStamp } from "@/lib/rebuild";
+import { listenerPids, readVersion, stopServer } from "@/lib/restart";
 import {
   readUpdateRun,
   rememberServed,
@@ -17,6 +19,7 @@ import { timingException } from "./timing-exception";
 
 const ROOT = process.cwd();
 const STAMP_SCRIPT = path.join(ROOT, "scripts", "build-stamp.ts");
+const FAKE_SERVER = path.join(ROOT, "tests", "fixtures", "fake-server.ts");
 
 const gitEnv = () => ({ ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" });
 const git = (dir: string, ...args: string[]) =>
@@ -57,7 +60,14 @@ function world(opts: { fails?: boolean } = {}) {
   write(
     path.join(live, "package.json"),
     `${JSON.stringify(
-      { name: "live", scripts: { build: nextBuild("new", !!opts.fails), postbuild: `bun ${STAMP_SCRIPT}` } },
+      {
+        name: "live",
+        scripts: {
+          build: nextBuild("new", !!opts.fails),
+          postbuild: `bun ${STAMP_SCRIPT}`,
+          start: `bun ${FAKE_SERVER}`,
+        },
+      },
       null,
       2,
     )}\n`,
@@ -86,8 +96,61 @@ function world(opts: { fails?: boolean } = {}) {
   const click = (dir = live) => startUpdate({ dir, state, restart: `echo clicked >> ${restarted}` });
   const clickWith = (restart: string) => startUpdate({ dir: live, state, restart });
   const clickByHand = () => startUpdate({ dir: live, state, job: () => null });
-  return { root, clickWith, clickByHand, live, state, restarted, first, merge, buildId, stamp, waitFor, click, held };
+  const clickSelf = (port: number, servePid: number) =>
+    startUpdate({ dir: live, state, job: () => null, self: true, port, servePid });
+  return {
+    root,
+    clickWith,
+    clickByHand,
+    clickSelf,
+    live,
+    state,
+    restarted,
+    first,
+    merge,
+    buildId,
+    stamp,
+    waitFor,
+    click,
+    held,
+  };
 }
+
+const freePort = () =>
+  new Promise<number>((done, reject) => {
+    const server = net.createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      const port = typeof addr === "object" && addr ? addr.port : 0;
+      server.close(() => done(port));
+    });
+  });
+
+const startFake = (dir: string, port: number) => {
+  const child = spawn("bun", ["run", "start"], {
+    cwd: dir,
+    env: { ...process.env, COLLECTOR_PORT: String(port) },
+    detached: true,
+    stdio: "ignore",
+  });
+  child.unref();
+  return child;
+};
+
+const waitVersion = async (port: number, id: string, ms = 10_000) => {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    if ((await readVersion("127.0.0.1", port, 500)) === id) return true;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  return (await readVersion("127.0.0.1", port, 500)) === id;
+};
+
+const stopPort = async (port: number) => {
+  for (const pid of listenerPids(port)) stopServer(pid, 2000);
+  await new Promise((done) => setTimeout(done, 100));
+};
 
 const at = (offset: number) => new Date(Date.now() - offset).toISOString();
 
@@ -254,6 +317,59 @@ describe("the click that updates Collector", () => {
     expect(w.waitFor(() => readUpdateRun(w.state)?.phase === "ready")).toBe(true);
     w.merge("third");
     expect(await updateView(w.live, w.state, { fresh: true })).toMatchObject({ available: true, ready: false });
+  });
+
+  it("builds, swaps and restarts a Collector started by hand when it can restart itself", async () => {
+    const w = world();
+    const port = await freePort();
+    const server = startFake(w.live, port);
+    try {
+      expect(await waitVersion(port, "old")).toBe(true);
+      const oldPid = listenerPids(port)[0];
+      const next = w.merge("second");
+      const r = await w.clickSelf(port, oldPid);
+      expect(r.ok).toBe(true);
+      expect(w.waitFor(() => readUpdateRun(w.state)?.phase === "restarted", 20_000)).toBe(true);
+      expect(w.buildId()).toBe("new");
+      expect(w.stamp()).toBe(next);
+      expect(await waitVersion(port, "new", 5000)).toBe(true);
+      expect(listenerPids(port)).not.toContain(oldPid);
+      expect(listenerPids(port).length).toBeGreaterThan(0);
+    } finally {
+      server.kill();
+      await stopPort(port);
+    }
+  });
+
+  it("restarts from ready through the same swap and restart", async () => {
+    const w = world();
+    const next = w.merge("second");
+    write(path.join(w.live, STAGING, "BUILD_ID"), "new\n");
+    writeStamp(w.live, next, new Date(), STAGING);
+    write(
+      updateRunPath(w.state),
+      `${JSON.stringify({ phase: "ready", why: "The new version is ready.", at: new Date().toISOString() })}\n`,
+    );
+    const port = await freePort();
+    const server = startFake(w.live, port);
+    try {
+      expect(await waitVersion(port, "old")).toBe(true);
+      const oldPid = listenerPids(port)[0];
+      expect(await updateView(w.live, w.state, { fresh: true, mode: "self" })).toMatchObject({
+        available: true,
+        ready: true,
+        restartable: true,
+      });
+      const r = await w.clickSelf(port, oldPid);
+      expect(r.ok).toBe(true);
+      expect(w.waitFor(() => readUpdateRun(w.state)?.phase === "restarted", 20_000)).toBe(true);
+      expect(w.buildId()).toBe("new");
+      expect(w.stamp()).toBe(next);
+      expect(await waitVersion(port, "new", 5000)).toBe(true);
+    } finally {
+      server.kill();
+      await stopPort(port);
+    }
   });
 
   it("never starts on a staged build that has not finished", () => {

@@ -22,7 +22,7 @@ import {
   writeStamp,
 } from "../lib/rebuild";
 import { containerStep } from "../lib/rebuild-container";
-import { pendingCommit, type RunPhase, writeUpdateRun } from "../lib/update";
+import { pendingCommit, type RunPhase, readRunFile, writeUpdateRun } from "../lib/update";
 
 const say = (line: string) => console.log(`[rebuild] ${line}`);
 const warn = (line: string) => console.error(`[rebuild] ${line}`);
@@ -38,6 +38,7 @@ const container = containerOnly || argv.includes("--container");
 const clicked = argv.includes("--now");
 const statusFile = option(argv, "status");
 const byHand = argv.includes("--by-hand");
+const selfRestart = argv.includes("--self");
 const running = option(argv, "running");
 
 function report(phase: RunPhase, why: string): void {
@@ -131,13 +132,25 @@ function putInService(commit: string, restartOnly = false): number {
   }
   const args = [path.join(path.dirname(fileURLToPath(import.meta.url)), "apply-update.ts"), "--dir", dir];
   if (restartOnly) args.push("--restart-only");
+  if (selfRestart) {
+    args.push("--self");
+    for (const name of ["port", "host", "serve-pid", "wait"]) {
+      const value = option(argv, name);
+      if (value) args.push(`--${name}`, value);
+    }
+  }
+  if (statusFile) args.push("--status", statusFile);
   for (const name of ["label", "restart"]) {
     const value = option(argv, name);
     if (value) args.push(`--${name}`, value);
   }
   const applied = spawnSync(process.execPath, args, { cwd: dir, stdio: "inherit", timeout: APPLY_TIMEOUT_MS });
   if (applied.status !== 0) {
-    const why = `could not put ${short(commit)} in service (scripts/apply-update.ts exited ${applied.status ?? applied.signal})`;
+    const recorded = statusFile ? readRunFile(statusFile) : null;
+    const why =
+      recorded?.phase === "failed"
+        ? recorded.why
+        : `could not put ${short(commit)} in service (scripts/apply-update.ts exited ${applied.status ?? applied.signal})`;
     warn(why);
     report("failed", why);
     return 1;

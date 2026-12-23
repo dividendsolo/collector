@@ -18,6 +18,7 @@ import { setAck, useAcks, useAckTimes } from "./acks";
 import { useBriefs } from "./briefs";
 import { useApi, useLive } from "./data";
 import { DebugFix } from "./fixes";
+import { Marquee } from "./marquee";
 import { RepoMark } from "./repo-mark";
 import { useSide } from "./side";
 import { BlurText, Icon, PanelHead } from "./ui";
@@ -224,6 +225,12 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
 
 const WAITING_FILTER = "lane";
 
+function rowLabel(x: PriorityRow): string {
+  const ref = x.cardRef ?? x.card;
+  const card = ref ? `${ref.repo}#${ref.number}` : "";
+  return [x.text, card, x.lane].filter(Boolean).join(" ");
+}
+
 function nextRun(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
@@ -285,19 +292,21 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
             >
               <span className="n">{i + 1}</span>
               {x.group === "stale" ? null : <Icon name="alert" />}
-              {x.tip ? (
-                <span
-                  className="row-tip"
-                  data-tip={x.tip.text}
-                  data-tip-title={x.tip.title}
-                  data-tip-facts={JSON.stringify(x.tip.facts)}
-                  tabIndex={0}
-                >
+              <span
+                className={x.tip ? "row-copy row-tip" : "row-copy"}
+                {...(x.tip
+                  ? {
+                      "data-tip": x.tip.text,
+                      "data-tip-title": x.tip.title,
+                      "data-tip-facts": JSON.stringify(x.tip.facts),
+                      tabIndex: 0,
+                    }
+                  : {})}
+              >
+                <Marquee label={rowLabel(x)}>
                   <PriorityRowText x={x} />
-                </span>
-              ) : (
-                <PriorityRowText x={x} />
-              )}
+                </Marquee>
+              </span>
               <span className="kind-col" aria-hidden="true" />
               {x.aside ? (
                 <span className="aside">

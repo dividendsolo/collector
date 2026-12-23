@@ -247,9 +247,14 @@ The dashboard runs the same check against `origin/main` and, while a newer commi
 says which build the page is serving. Update runs that job on the spot: `--now` skips the five-minute wait, and
 `--status <file>` writes each phase to a file the page reads, so a failed build is reported in the bar and the page
 keeps serving the build it had. Update restarts the launchd job that runs the page, whatever that job is called
-(`COLLECTOR_LABEL` names another). A Collector that no launchd job runs, such as one started in a terminal, cannot
-restart itself: the bar says the new version is ready, and `bun start` puts it in service. The page's server reads `origin/main` without holding up any other request: one fetch
-at a time, given up after 15 seconds, and the answer is kept for ten minutes.
+(`COLLECTOR_LABEL` names another). A Collector started by hand with `bun start` restarts itself: the update runs
+detached from the server it stops, stops only the process serving this checkout on the page's port, swaps the build
+in, starts a new `bun start` on the same port with the same environment, and waits for it to answer. If the new
+server does not answer, the old build is put back and started, and the bar says the update failed and why. A
+Collector already sitting at "ready" shows a Restart button that swaps the build in and restarts in place of the
+instruction to stop and start it. Where Collector cannot restart itself (`bun dev`, a standalone container), the bar
+says to stop and start it again instead of promising a reload. The page's server reads `origin/main` without holding
+up any other request: one fetch at a time, given up after 15 seconds, and the answer is kept for ten minutes.
 
 `install.sh` does not install that job, so a Collector installed the usual way never updates by itself: the bar is how
 it learns a new version is out, and Update is how it moves. `--rebuild` is for the machine that wants the job anyway.

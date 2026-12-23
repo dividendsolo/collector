@@ -118,14 +118,27 @@ export function writeStamp(dir: string, commit: string, at = new Date(), build =
   return stamp;
 }
 
-export function swapIn(dir: string, staged = STAGING, served = SERVED): void {
+export function swapIn(dir: string, staged = STAGING, served = SERVED, keepPrevious = false): void {
   const from = path.join(dir, staged);
   const to = path.join(dir, served);
   const old = path.join(dir, `${served}-previous`);
   fs.rmSync(old, { recursive: true, force: true });
   if (fs.existsSync(to)) fs.renameSync(to, old);
   fs.renameSync(from, to);
-  fs.rmSync(old, { recursive: true, force: true });
+  if (!keepPrevious) fs.rmSync(old, { recursive: true, force: true });
+}
+
+export function restorePrevious(dir: string, served = SERVED): boolean {
+  const from = path.join(dir, `${served}-previous`);
+  const to = path.join(dir, served);
+  if (!fs.existsSync(from)) return false;
+  fs.rmSync(to, { recursive: true, force: true });
+  fs.renameSync(from, to);
+  return true;
+}
+
+export function discardPrevious(dir: string, served = SERVED): void {
+  fs.rmSync(path.join(dir, `${served}-previous`), { recursive: true, force: true });
 }
 
 export interface Commits {
