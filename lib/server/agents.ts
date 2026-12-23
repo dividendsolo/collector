@@ -1,0 +1,185 @@
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { shellQuote } from "./host";
+
+export interface AgentOption {
+  id: string;
+  label: string;
+  bin: string;
+  args: (prompt: string) => string[];
+}
+
+export const AGENTS: AgentOption[] = [
+  { id: "claude", label: "Claude Code", bin: "claude", args: (p) => [p] },
+  { id: "codex", label: "Codex", bin: "codex", args: (p) => [p] },
+  { id: "hermes", label: "Hermes", bin: "hermes", args: (p) => [p] },
+  { id: "gemini", label: "Gemini CLI", bin: "gemini", args: (p) => ["-p", p] },
+  { id: "opencode", label: "OpenCode", bin: "opencode", args: (p) => ["run", p] },
+];
+
+type TerminalOption = { id: string; label: string; app?: string; bin?: string };
+
+const MAC_TERMINALS: TerminalOption[] = [
+  { id: "terminal", label: "Terminal", app: "/System/Applications/Utilities/Terminal.app" },
+  { id: "iterm", label: "iTerm", app: "/Applications/iTerm.app" },
+  { id: "ghostty", label: "Ghostty", app: "/Applications/Ghostty.app" },
+  { id: "warp", label: "Warp", app: "/Applications/Warp.app" },
+  { id: "alacritty", label: "Alacritty", app: "/Applications/Alacritty.app" },
+  { id: "kitty", label: "kitty", app: "/Applications/kitty.app" },
+  { id: "wezterm", label: "WezTerm", app: "/Applications/WezTerm.app" },
+];
+
+const LINUX_TERMINALS: TerminalOption[] = [
+  { id: "x-terminal-emulator", label: "Terminal", bin: "x-terminal-emulator" },
+  { id: "gnome-terminal", label: "GNOME Terminal", bin: "gnome-terminal" },
+  { id: "konsole", label: "Konsole", bin: "konsole" },
+  { id: "kitty", label: "kitty", bin: "kitty" },
+  { id: "alacritty", label: "Alacritty", bin: "alacritty" },
+  { id: "xterm", label: "xterm", bin: "xterm" },
+];
+
+const MAC_APPS: { id: string; label: string; app: string }[] = [
+  { id: "claude", label: "Claude", app: "Claude.app" },
+  { id: "chatgpt", label: "ChatGPT", app: "ChatGPT.app" },
+  { id: "cursor", label: "Cursor", app: "Cursor.app" },
+  { id: "vscode", label: "Visual Studio Code", app: "Visual Studio Code.app" },
+  { id: "windsurf", label: "Windsurf", app: "Windsurf.app" },
+  { id: "zed", label: "Zed", app: "Zed.app" },
+];
+
+const LINUX_APPS: { id: string; label: string; bin: string }[] = [
+  { id: "claude", label: "Claude", bin: "claude-desktop" },
+  { id: "cursor", label: "Cursor", bin: "cursor" },
+  { id: "vscode", label: "Visual Studio Code", bin: "code" },
+  { id: "windsurf", label: "Windsurf", bin: "windsurf" },
+  { id: "zed", label: "Zed", bin: "zed" },
+];
+
+const binOnPath = (bin: string): string | null => {
+  for (const dir of (process.env.PATH || "").split(":")) {
+    if (!dir) continue;
+    const full = path.join(dir, bin);
+    try {
+      fs.accessSync(full, fs.constants.X_OK);
+      return full;
+    } catch {}
+  }
+  return null;
+};
+
+const macApp = (name: string): string | null => {
+  const candidates = [path.join("/Applications", name), path.join(os.homedir(), "Applications", name)];
+  return candidates.find((p) => fs.existsSync(p)) ?? null;
+};
+
+const onMac = process.platform === "darwin";
+
+export const installedAgents = (): AgentOption[] => AGENTS.filter((a) => binOnPath(a.bin));
+
+export const installedTerminals = (): TerminalOption[] => {
+  if (onMac) return MAC_TERMINALS.filter((t) => (t.app ? fs.existsSync(t.app) : false));
+  return LINUX_TERMINALS.filter((t) => (t.bin ? binOnPath(t.bin) : false));
+};
+
+export const installedApps = (): { id: string; label: string; app?: string; bin?: string }[] => {
+  if (onMac) return MAC_APPS.flatMap((a) => (macApp(a.app) ? [{ ...a, app: macApp(a.app) || a.app }] : []));
+  return LINUX_APPS.flatMap((a) => (binOnPath(a.bin) ? [{ ...a }] : []));
+};
+
+export const whereChoices = (): { value: string; label: string }[] => {
+  const terminals = installedTerminals().map((t) => ({
+    value: `terminal:${t.id}`,
+    label: `Terminal app — ${t.label}`,
+  }));
+  const apps = installedApps().map((a) => ({ value: `app:${a.id}`, label: `Desktop app — ${a.label}` }));
+  return [...terminals, ...apps];
+};
+
+export interface AgentSetting {
+  agent: string;
+  where: string;
+}
+
+const FILE = path.join(os.homedir(), ".collector-private", "agents.json");
+
+export const readAgentSetting = (): AgentSetting => {
+  try {
+    const raw = JSON.parse(fs.readFileSync(FILE, "utf8"));
+    return {
+      agent: typeof raw.agent === "string" ? raw.agent : "",
+      where: typeof raw.where === "string" ? raw.where : "",
+    };
+  } catch {
+    return { agent: "", where: "" };
+  }
+};
+
+export const writeAgentSetting = (change: Partial<AgentSetting>) => {
+  const next = { ...readAgentSetting(), ...change };
+  try {
+    fs.mkdirSync(path.dirname(FILE), { recursive: true });
+    fs.writeFileSync(FILE, JSON.stringify(next, null, 2));
+  } catch {}
+  return next;
+};
+
+const safe = (value: string) => value.replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 40) || "agent";
+
+export async function launchAgent(
+  prompt: string,
+  cwd: string,
+  env?: Record<string, string>,
+): Promise<{ ok: true; pane: string } | { ok: false; why: string }> {
+  const setting = readAgentSetting();
+  const agent = AGENTS.find((a) => a.id === setting.agent) ?? installedAgents()[0];
+  if (!agent) return { ok: false, why: "No agent CLI is installed on this Mac: install Claude Code, Codex or Hermes." };
+  const bin = binOnPath(agent.bin);
+  if (!bin) return { ok: false, why: `${agent.label} is not on PATH on this Mac.` };
+
+  if (setting.where.startsWith("app:")) {
+    const id = setting.where.slice(4);
+    const app = (onMac ? MAC_APPS.find((a) => a.id === id) : LINUX_APPS.find((a) => a.id === id)) ?? null;
+    try {
+      if (onMac && app) spawnSync("open", ["-a", macApp((app as { app: string }).app) || app.label]);
+      else if (!onMac && app) spawnSync((app as { bin: string }).bin, [cwd], { stdio: "ignore" });
+      spawnSync("pbcopy", [], { input: prompt });
+    } catch {}
+    return { ok: true, pane: "app" };
+  }
+
+  const terminal = onMac
+    ? (installedTerminals().find((t) => setting.where === `terminal:${t.id}`) ?? installedTerminals()[0])
+    : (installedTerminals().find((t) => setting.where === `terminal:${t.id}`) ?? installedTerminals()[0]);
+  if (!terminal) return { ok: false, why: "No terminal app was found on this machine." };
+
+  const quotedArgs = agent.args(prompt).map(shellQuote).join(" ");
+  const exports = Object.entries(env ?? {})
+    .map(([k, v]) => `export ${k}=${shellQuote(v)}`)
+    .join("\n");
+  const script = [
+    "#!/bin/zsh",
+    `cd ${shellQuote(cwd)}`,
+    exports,
+    'export PATH="$HOME/.local/bin:$PATH"',
+    `exec ${shellQuote(bin)} ${quotedArgs}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const dir = path.join(os.homedir(), ".collector-servers", "agents");
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${safe(agent.id)}-${Date.now()}.command`);
+  fs.writeFileSync(file, script, { mode: 0o755 });
+
+  if (onMac && terminal.app) {
+    const res = spawnSync("open", ["-a", terminal.app, file]);
+    if (res.status !== 0) return { ok: false, why: `Could not open ${terminal.label}.` };
+  } else if (terminal.bin) {
+    const res = spawnSync(terminal.bin, ["-e", file], { stdio: "ignore" });
+    if (res.error) return { ok: false, why: `Could not open ${terminal.label}.` };
+  } else {
+    return { ok: false, why: "No terminal app was found on this machine." };
+  }
+  return { ok: true, pane: "window" };
+}

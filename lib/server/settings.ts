@@ -13,6 +13,7 @@ import {
   SITE_OK,
 } from "../settings";
 import { STATUS_PAGES } from "../vendor-pages";
+import { installedAgents, readAgentSetting, whereChoices, writeAgentSetting } from "./agents";
 import { readableProviders } from "./ai";
 import {
   type BillingAccount,
@@ -120,6 +121,32 @@ const localMachine = (cfg: Config): string => {
 
 const aiNow = (cfg: Config): string[] =>
   (Array.isArray(cfg.aiProviders) ? cfg.aiProviders : []).filter((slug) => typeof slug === "string");
+
+const agentAnswers = (): SettingAnswer[] => {
+  const setting = readAgentSetting();
+  const agents = installedAgents();
+  const where = whereChoices();
+  return [
+    {
+      id: "agent",
+      question: "Which agent should the buttons run?",
+      shows: "Debug and fix, Acknowledge and Start open this agent with the card or job prompt",
+      kind: "pick",
+      value: setting.agent || agents[0]?.id || "",
+      choices: agents.map((a) => ({ value: a.id, label: a.label })),
+      note: agents.length ? undefined : "No agent CLI is on PATH on this Mac.",
+    },
+    {
+      id: "agent-where",
+      question: "Where should the agent open?",
+      shows: "A new window on this Mac, in the terminal or desktop app you pick",
+      kind: "pick",
+      value: setting.where || where[0]?.value || "",
+      choices: where,
+      note: "Desktop apps open with the prompt copied to the clipboard; terminal windows run the agent with the prompt already filled in.",
+    },
+  ];
+};
 
 export function settingsView(cfg: Config = config(), env: Record<string, string> = readEnv()): SettingAnswer[] {
   const readable = readableProviders();
@@ -271,6 +298,7 @@ export function settingsView(cfg: Config = config(), env: Record<string, string>
       kind: "text",
       value: env[OWNER_KEY] || "",
     },
+    ...agentAnswers(),
   ];
 }
 
@@ -410,6 +438,20 @@ const applyAnswer = (cfg: Config, env: Record<string, string>, changes: Changes,
   const service = SERVICE_FIELDS.find((field) => id === `service-${field.id}`);
   const serviceKey = service ? service.env : "";
   switch (true) {
+    case id === "agent": {
+      const pick = text(value, id);
+      if (!installedAgents().some((a) => a.id === pick))
+        throw new SettingsError(`agent: ${pick} is not an agent CLI installed on this Mac`);
+      writeAgentSetting({ agent: pick });
+      break;
+    }
+    case id === "agent-where": {
+      const pick = text(value, id);
+      if (!whereChoices().some((c) => c.value === pick))
+        throw new SettingsError(`agent-where: ${pick} is not installed on this Mac`);
+      writeAgentSetting({ where: pick });
+      break;
+    }
     case id === "container":
       cfg.container = tick(value, id) ? "yes" : "no";
       break;

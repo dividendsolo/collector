@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import { type CardStartConfig, cardSessionKey, cardStartPrompt, hermesArgs } from "../card-start";
+import { launchAgent, readAgentSetting } from "./agents";
 import { recordCardSession } from "./card-sessions";
 import { openPane, tmuxArgs } from "./debug-fix";
 import { shellQuote } from "./host";
@@ -40,7 +41,11 @@ export async function startCardPane(
   const run = deps.run ?? runText;
   const key = cardSessionKey(card);
   const prompt = cardStartPrompt(card);
-  const r = await openPane(key, cardTmuxArgs(start, prompt), cardStartName(card, start), run);
+  const setting = readAgentSetting();
+  const r =
+    setting.agent || setting.where
+      ? await launchAgent(prompt, homedir())
+      : await openPane(key, cardTmuxArgs(start, prompt), cardStartName(card, start), run);
   if (!r.ok) return r;
   const now = deps.now ?? Math.floor(Date.now() / 1000);
   (deps.record ?? recordCardSession)({

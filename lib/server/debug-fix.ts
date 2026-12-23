@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { DEBUG_STEPS_ENV, type DebugStep } from "../debug-phases";
 import { PHASE_OPTION, type Phase, phaseOf } from "../phase";
+import { launchAgent, readAgentSetting } from "./agents";
 import { config, type FixSkills, fixSkillsOf } from "./config";
 import { debugSteps, debugStepsFile } from "./debug-steps";
 import { FIX_SESSIONS } from "./fix-step";
@@ -165,6 +166,8 @@ export async function openFixPane(
   run = runText,
   env?: Record<string, string>,
 ): Promise<{ ok: true; pane: string } | { ok: false; why: string }> {
+  const setting = readAgentSetting();
+  if (setting.agent || setting.where) return launchAgent(prompt, homedir(), env);
   return openPane(key, tmuxArgs(homedir(), prompt, env), name, run);
 }
 
