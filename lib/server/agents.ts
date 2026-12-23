@@ -119,11 +119,12 @@ export interface AgentSetting {
   where: string;
 }
 
-const FILE = path.join(os.homedir(), ".collector-private", "agents.json");
+const settingFile = () =>
+  process.env.COLLECTOR_AGENT_SETTING || path.join(os.homedir(), ".collector-private", "agents.json");
 
 export const readAgentSetting = (): AgentSetting => {
   try {
-    const raw = JSON.parse(fs.readFileSync(FILE, "utf8"));
+    const raw = JSON.parse(fs.readFileSync(settingFile(), "utf8"));
     return {
       agent: typeof raw.agent === "string" ? raw.agent : "",
       where: typeof raw.where === "string" ? raw.where : "",
@@ -136,8 +137,8 @@ export const readAgentSetting = (): AgentSetting => {
 export const writeAgentSetting = (change: Partial<AgentSetting>) => {
   const next = { ...readAgentSetting(), ...change };
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE, JSON.stringify(next, null, 2));
+    fs.mkdirSync(path.dirname(settingFile()), { recursive: true });
+    fs.writeFileSync(settingFile(), JSON.stringify(next, null, 2));
   } catch {}
   return next;
 };

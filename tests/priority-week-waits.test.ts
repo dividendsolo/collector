@@ -37,9 +37,13 @@ describe("a card that has been on the board more than seven days", () => {
     expect(weekWaitRows([card(5, "scheduled", 29)], now)).toEqual([]);
   });
 
-  it("sits below triage and above failed jobs", () => {
-    expect(PRIORITY_GROUPS.indexOf("stale")).toBe(PRIORITY_GROUPS.indexOf("triage") + 1);
-    const [first] = priorityOrder([{ group: "jobs" as const }, ...weekWaitRows([card(6, "blocked", 9)], now)]);
-    expect(first.group).toBe("stale");
+  it("sits below failed jobs and money warnings, above the briefs", () => {
+    expect(PRIORITY_GROUPS.indexOf("stale")).toBe(PRIORITY_GROUPS.indexOf("money") + 1);
+    const [first] = priorityOrder([
+      ...weekWaitRows([card(6, "blocked", 9)], now),
+      { group: "jobs" as const },
+      { group: "briefs" as const },
+    ]);
+    expect(first.group).toBe("jobs");
   });
 });

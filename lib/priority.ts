@@ -11,9 +11,9 @@ export const PRIORITY_GROUPS = [
   "security",
   "p0",
   "triage",
-  "stale",
   "jobs",
   "money",
+  "stale",
   "briefs",
   "good-news",
 ] as const;
