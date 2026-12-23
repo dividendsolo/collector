@@ -42,10 +42,14 @@ WORK_SCRIPT = WORK.get("name") or "work script"
 WORK_STEPS = os.path.expanduser(WORK["steps"]) if WORK.get("steps") else None
 VERIFY_LABEL = CONFIG.get("verify_label")
 REPOS = os.path.expanduser(CONFIG.get("repos_dir") or "~/code")
-HERMES_ON = CONFIG.get("hermes") != "no"
-SCHEDULED_ON = CONFIG.get("scheduled") != "no"
-CREW_ON = CONFIG.get("crew") != "no"
-FOREMAN = os.path.expanduser(CONFIG["foreman_dir"]) if CONFIG.get("foreman_dir") and CREW_ON else None
+
+
+def enabled(feature):
+    """Whether a feature's install answer allows it: off only when the answer is no."""
+    return CONFIG.get(feature) != "no"
+
+
+FOREMAN = os.path.expanduser(CONFIG["foreman_dir"]) if CONFIG.get("foreman_dir") and enabled("crew") else None
 PAUSE_FILE = os.path.join(HERMES, "runs-paused")
 WAITING_PROFILE = CONFIG.get("waiting_profile")
 if not isinstance(WAITING_PROFILE, str) or not re.match(r"^[a-z0-9_.-]+$", WAITING_PROFILE):
@@ -170,6 +174,9 @@ def job_details(home, job):
 
 
 def hermes_jobs(now):
+    """Every Hermes profile's cron jobs on this machine, none when the install answered no to Hermes."""
+    if not enabled("hermes"):
+        return []
     jobs = []
     for profile, folder in cron_dirs():
         path = os.path.join(folder, "jobs.json")
@@ -390,8 +397,8 @@ def crontab_jobs(now):
 
 def scheduled_jobs(now):
     """This user's own scheduled jobs: the LaunchAgents in their own folder, never Apple's own, and their plain
-    crontab. A `scheduled` no answers the install's question with no: none of either shows."""
-    if not SCHEDULED_ON:
+    crontab. `scheduled` no answers the install's question with no: none of either shows."""
+    if not enabled("scheduled"):
         return []
     return launchd_jobs() + crontab_jobs(now)
 
@@ -774,6 +781,8 @@ def profile_model(config_path):
 
 def hermes_profiles():
     """Every Hermes agent profile on this machine (and the default one), with its role, model, and last session."""
+    if not enabled("hermes"):
+        return []
     dirs = [("default", HERMES)] + [(d.rstrip("/").split("/")[-1], d) for d in sorted(glob.glob(os.path.join(HERMES, "profiles/*/")))]
     out = []
     for name, d in dirs:
@@ -1542,6 +1551,8 @@ def hermes_gateway(now, home=HOME, pid=launchctl_pid, ps=read_command, runtime=r
     neither job — no plist, and launchd does not know the label — which is a machine
     without Hermes, and the page draws no row for it. A job loaded with no PID is installed and not running, which is
     the row that matters. `now` is the snapshot's time, as every reader here takes it."""
+    if not enabled("hermes"):
+        return None
     running = pid(HERMES_GATEWAY_LABEL)
     if not running:
         desktop = runtime()
@@ -1649,12 +1660,12 @@ def snapshot(now):
     (running, networks, watched), tailnet, hermes_rows, scheduled, timers, containers, gateway, profiles = together(
         lambda: process_reads(now),
         tailscale_state,
-        lambda: hermes_jobs(now) if HERMES_ON else [],
+        lambda: hermes_jobs(now),
         lambda: scheduled_jobs(now),
         lambda: systemd_jobs(now),
         lambda: docker_jobs(now),
-        lambda: hermes_gateway(now) if HERMES_ON else None,
-        lambda: hermes_profiles() if HERMES_ON else [])
+        lambda: hermes_gateway(now),
+        lambda: hermes_profiles())
     return {
         "host": socket.gethostname(),
         "tz": time.strftime("%Z"),
@@ -1668,7 +1679,7 @@ def snapshot(now):
         "notices": notices_rows(now),
         "inbox": inbox_rows(),
         "running": running,
-        "crew": crew_read(running, work_steps()) if CREW_ON else None,
+        "crew": crew_read(running, work_steps()),
         "host_broken": host_broken(),
         "stuck_reviews": stuck_reviews(),
         "label_failures": label_failures(),

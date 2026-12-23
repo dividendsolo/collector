@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { type RefusalLimit, refusalKind } from "../github-limit";
-import { agentStackDirOf, type Config, config } from "./config";
+import { agentStackDirOf, type Config, config, enabled } from "./config";
 import { expandHome } from "./paths";
 import { run, runText } from "./run";
 
@@ -54,7 +54,7 @@ export interface GhCliOptions extends GhOptions {
   json?: boolean;
 }
 
-export const githubOff = (cfg: Config = config()): boolean => cfg.github === "no";
+export const githubOff = (cfg: Config = config()): boolean => !enabled(cfg, "github");
 
 export const shimDir = (base: NodeJS.ProcessEnv = process.env, cfg: Config = config()): string => {
   if (base.COLLECTOR_GH_BIN) return base.COLLECTOR_GH_BIN;

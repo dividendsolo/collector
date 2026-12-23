@@ -167,6 +167,11 @@ export interface Config {
   [key: string]: unknown;
 }
 
+export const FEATURES = ["hermes", "crew", "scheduled", "github"] as const;
+export type Feature = (typeof FEATURES)[number];
+
+export const enabled = (cfg: Config, feature: Feature): boolean => cfg[feature] !== "no";
+
 export const CONFIG_KEYS = [
   "machines",
   "jobs",
