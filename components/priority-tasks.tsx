@@ -108,7 +108,19 @@ function LoginAction({ login }: { login: { machine: string; provider: string; la
   );
 }
 
-function CardJump({ repo, number, page, tip = true }: { repo: string; number: number; page?: boolean; tip?: boolean }) {
+function CardJump({
+  repo,
+  number,
+  page,
+  tip = true,
+  ask,
+}: {
+  repo: string;
+  number: number;
+  page?: boolean;
+  tip?: boolean;
+  ask?: string;
+}) {
   const short = repo.split("/").pop();
   return (
     <a
@@ -116,15 +128,16 @@ function CardJump({ repo, number, page, tip = true }: { repo: string; number: nu
       href={page ? `#/card/${short}/${number}` : jumpHref("dashboard", cardRowId(repo, number))}
       data-repo={short}
       data-card={number}
+      {...(ask ? { "data-tip-ask": ask } : {})}
     >
       <RepoMark repo={repo} />#{number}
     </a>
   );
 }
 
-type RowPaint = { text?: string } & Pick<
+type RowPaint = { text?: string; reason?: { text?: string } | null } & Pick<
   PrioritySourceRow,
-  "card" | "blockers" | "chained" | "cardRef" | "lane" | "queue" | "jump" | "filter" | "href" | "url"
+  "card" | "blockers" | "chained" | "cardRef" | "lane" | "queue" | "jump" | "filter" | "href" | "url" | "tip"
 >;
 
 export function PriorityRowText({ x }: { x: RowPaint }) {
@@ -143,7 +156,7 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
     const singleChain = blockers.length > 0 && !grouped;
     return (
       <span className="chain">
-        <CardJump repo={x.card.repo} number={x.card.number} tip={!singleChain} />
+        <CardJump repo={x.card.repo} number={x.card.number} tip={!singleChain} ask={x.reason?.text} />
         {blockers.length ? null : (
           <span className="sub">
             {x.lane}
