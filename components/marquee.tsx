@@ -20,7 +20,15 @@ export function Marquee({ label, children }: { label: string; children: ReactNod
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(el);
-    return () => watch.disconnect();
+    watch.observe(text);
+    let live = true;
+    document.fonts?.ready.then(() => {
+      if (live) measure();
+    });
+    return () => {
+      live = false;
+      watch.disconnect();
+    };
   }, []);
   return (
     <span

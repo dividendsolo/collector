@@ -108,11 +108,11 @@ function LoginAction({ login }: { login: { machine: string; provider: string; la
   );
 }
 
-function CardJump({ repo, number, page }: { repo: string; number: number; page?: boolean }) {
+function CardJump({ repo, number, page, tip = true }: { repo: string; number: number; page?: boolean; tip?: boolean }) {
   const short = repo.split("/").pop();
   return (
     <a
-      className="plain card-jump card-tip"
+      className={tip ? "plain card-jump card-tip" : "plain card-jump"}
       href={page ? `#/card/${short}/${number}` : jumpHref("dashboard", cardRowId(repo, number))}
       data-repo={short}
       data-card={number}
@@ -140,9 +140,10 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
     const earlier =
       !grouped && blockers.length > BLOCKERS_SHOWN ? blockers[blockers.length - BLOCKERS_SHOWN - 1] : null;
     const more = grouped && blockers.length > BLOCKERS_SHOWN ? blockers.length - BLOCKERS_SHOWN : 0;
+    const singleChain = blockers.length > 0 && !grouped;
     return (
       <span className="chain">
-        <CardJump repo={x.card.repo} number={x.card.number} />
+        <CardJump repo={x.card.repo} number={x.card.number} tip={!singleChain} />
         {blockers.length ? null : (
           <span className="sub">
             {x.lane}
@@ -174,7 +175,7 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
                 <span className="chain-arrow" role="img" aria-label="blocked by">
                   →
                 </span>
-                <CardJump repo={earlier.repo} number={earlier.number} page />
+                <CardJump repo={earlier.repo} number={earlier.number} page tip={false} />
               </span>
             ) : null}
             {shown.map((r, i) => (
@@ -182,7 +183,7 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
                 <span className="chain-arrow" role="img" aria-label="blocked by">
                   →
                 </span>
-                <CardJump repo={r.repo} number={r.number} page />
+                <CardJump repo={r.repo} number={r.number} page tip={i === shown.length - 1} />
                 {i === shown.length - 1 && r.lane && r.lane !== "blocked" ? (
                   <span className="sub">{r.lane}</span>
                 ) : null}
@@ -225,7 +226,11 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
 
 const WAITING_FILTER = "lane";
 
-function rowLabel(x: PriorityRow): string {
+export function rowLabel(x: PriorityRow): string {
+  const end = x.blockers?.at(-1);
+  if (end && (x.chained || x.blockers?.length === 1)) {
+    return `${end.repo}#${end.number}${end.lane && end.lane !== "blocked" ? ` ${end.lane}` : ""}`;
+  }
   const ref = x.cardRef ?? x.card;
   const card = ref ? `${ref.repo}#${ref.number}` : "";
   return [x.text, card, x.lane].filter(Boolean).join(" ");

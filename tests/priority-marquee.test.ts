@@ -30,8 +30,36 @@ describe("a Priority tasks row's copy column keeps its fixed width and marquees 
   it("runs the marquee and offers the whole text as a tooltip only when it overflows", () => {
     expect(marquee).toContain('className={loop ? "marquee overflow" : "marquee"}');
     expect(marquee).toContain("title={loop ? label : undefined}");
+    expect(marquee).toContain("watch.observe(text)");
     expect(PAGE_CSS).toMatch(/\.marquee\.overflow \.marquee-track \{[^}]*animation: marquee-slide/);
     expect(globals).toMatch(/@keyframes marquee-slide \{/);
+  });
+
+  it("names only the last card of a blocking chain in the tooltip", async () => {
+    const { rowLabel } = await import("@/components/priority-tasks");
+    const row = (blockers: { repo: string; number: number; lane: string }[], chained?: boolean) =>
+      rowLabel({
+        view: "row",
+        level: "warn",
+        text: "agent-stack#1003 needs-triage, blocked by agent-stack#1003 → agent-stack#1460",
+        card: { repo: "agent-stack", number: 1003 },
+        lane: "blocked",
+        blockers,
+        chained,
+      } as unknown as PriorityRow);
+    expect(
+      row(
+        [
+          { repo: "agent-stack", number: 1003, lane: "blocked" },
+          { repo: "agent-stack", number: 1460, lane: "needs-info" },
+        ],
+        true,
+      ),
+    ).toBe("agent-stack#1460 needs-info");
+    expect(row([{ repo: "agent-stack", number: 1460, lane: "needs-info" }])).toBe("agent-stack#1460 needs-info");
+    expect(rowLabel({ view: "row", level: "warn", text: "Hermes gateway is down" } as unknown as PriorityRow)).toBe(
+      "Hermes gateway is down",
+    );
   });
 
   it("renders the row copy through the marquee", async () => {
