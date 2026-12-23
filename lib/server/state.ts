@@ -48,6 +48,7 @@ export async function state() {
     vendors: lastVendors(),
     x,
     ai: lastAi(),
+    jog: snap.jog ?? null,
     catalog,
     online: reach,
   });

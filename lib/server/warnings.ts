@@ -56,6 +56,7 @@ export interface WarningInputs {
   vendors?: VendorRow[];
   x: XUsage | null;
   ai: AiRow[];
+  jog?: { error?: string | null; unset?: boolean } | null;
   catalog?: ReadonlySet<string>;
   online?: boolean;
   now?: number;
@@ -586,5 +587,22 @@ export function warnings(w: WarningInputs): Warning[] {
       level: "error",
       text: `Every AI plan is out: ${metered.map((a) => a.provider).join(", ")}. The lanes stop until one resets.`,
     });
+  if (w.jog?.error)
+    out.push({
+      group: "jobs",
+      level: "error",
+      text: `Jog minutes cannot be read: ${w.jog.error}`,
+      ack: { key: `jog|${w.jog.error}`, next: null },
+    });
+  for (const a of w.ai) {
+    const note = a.note ?? "";
+    if (a.kind === "usage" && /No .*_API_KEY|ENOENT|missing|not installed/i.test(note))
+      out.push({
+        group: "jobs",
+        level: "warn",
+        text: `${a.provider} usage cannot be read: ${note}`,
+        ack: { key: `ai|${a.provider}|${note}`, next: null },
+      });
+  }
   return priorityOrder(out);
 }
