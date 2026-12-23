@@ -69,10 +69,11 @@ describe("the Priority tasks row list", () => {
       inbox: [{ read: false }],
       now: NOW,
     });
-    expect(live.map((row) => row.group)).toEqual(["p0", "triage", "stale", "money", "briefs"]);
+    expect(live.map((row) => row.group)).toEqual(["p0", "triage", "money", "stale", "briefs"]);
     expect(live[0].text).toBe("P0: P0 card 1");
     expect(live[1].text).toBe("1 card needs triage");
-    expect(live[2].text).toBe("pointy#3 needs-info, 10 days on the board");
+    expect(live[2].text).toBe("Hosting renews in 2 days");
+    expect(live[3].text).toBe("pointy#3 needs-info, 10 days on the board");
   });
 
   it("splits the acknowledged rows out of the live ones, and keeps the rest", () => {

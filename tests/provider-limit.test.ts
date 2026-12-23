@@ -12,7 +12,7 @@ const demandWatch = {
   last_status: "error",
   last_error: "RuntimeError: HTTP 429: This request would exceed your account's rate limit. Please try again later.",
   last_run_at: "2026-11-18T13:50:42.837059+00:00",
-  next_run_at: "2026-11-25T13:30:00+00:00",
+  next_run_at: "2030-01-01T00:00:00+00:00",
 };
 
 const row = (j: any) => warnings({ ...base, machines: [{ name: "buildbox", jobs: [j] }] })[0];

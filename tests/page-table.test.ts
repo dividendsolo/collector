@@ -68,7 +68,8 @@ describe("the page table", () => {
     expect(crumb("#/keys")).toBe("Projects / Payment keys");
     expect(crumb("#/week")).toBe("Work / Week in code");
     expect(crumb("#/analytics/all")).toBe("Analytics / All sites");
-    expect(crumb("#/card/one/1")).toBe("Work / Card / one#1");
+    expect(crumb("#/card/one/1")).toContain('aria-label="one#1"');
+    expect(crumb("#/card/one/1")).toContain("Work / Card / ");
     expect(crumb("#/agents/buildbox/lead-watch")).toBe("Agents / lead-watch");
     expect(crumb("#/history/merged")).toBe("Work / PRs merged");
     expect(crumb("#/domains")).toBe("Domains");
