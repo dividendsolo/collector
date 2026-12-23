@@ -216,3 +216,7 @@
     }
   }
 }
+
+.alert.row-go {
+  cursor: pointer;
+}

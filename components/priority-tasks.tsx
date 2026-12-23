@@ -320,9 +320,12 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
             const tipCard = chainTip(x);
             return (
               <div
-                className={`alert ${x.level}${x.kind ? ` kind-${x.kind}` : ""}`}
+                className={`alert ${x.level}${x.kind ? ` kind-${x.kind}` : ""}${x.href ? " row-go" : ""}`}
                 key={x.view}
                 style={{ viewTransitionName: x.view }}
+                onClick={(e) => {
+                  if (x.href && !(e.target as HTMLElement).closest("a,button")) location.hash = x.href;
+                }}
               >
                 <span className="n">{i + 1}</span>
                 {x.group === "stale" ? null : <Icon name="alert" />}
