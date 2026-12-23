@@ -8,8 +8,9 @@ import { type LiveBoard, useLive } from "./data";
 import { RepoMark } from "./repo-mark";
 import { Pill } from "./ui";
 
-const TIP = ".card-tip, [data-tip], [data-tip-items], [data-tip-title]";
+const TIP = ".card-tip, [data-tip], [data-tip-items], [data-tip-title], [data-tip-groups]";
 type Fact = [label: string, value: string, tone?: string];
+type Group = { title: string; tone?: string; items: Fact[] };
 type Card = {
   title: string;
   text: string;
@@ -17,6 +18,7 @@ type Card = {
   status?: string;
   facts?: Fact[];
   items?: Fact[];
+  groups?: Group[];
   tone?: string;
 } | null;
 
@@ -27,6 +29,21 @@ function pairsOf(json: string | undefined): Fact[] | undefined {
     return Array.isArray(f)
       ? f.filter((x) => Array.isArray(x) && x.length >= 2 && typeof x[2] !== "object")
       : undefined;
+  } catch {
+    return undefined;
+  }
+}
+function groupsOf(json: string | undefined): Group[] | undefined {
+  if (!json) return undefined;
+  try {
+    const f = JSON.parse(json);
+    if (!Array.isArray(f)) return undefined;
+    const groups = f.flatMap((g) => {
+      if (!g || typeof g !== "object" || typeof g.title !== "string") return [];
+      const items = pairsOf(JSON.stringify(g.items ?? [])) ?? [];
+      return [{ title: g.title as string, tone: typeof g.tone === "string" ? g.tone : undefined, items }];
+    });
+    return groups.length ? groups : undefined;
   } catch {
     return undefined;
   }
@@ -108,7 +125,7 @@ export function CardTip() {
       forKey.current = key;
       anchor.current = el;
       const instant = keyed || tipWarm(performance.now(), left.current);
-      if (el.dataset.tip || el.dataset.tipTitle || el.dataset.tipFacts || el.dataset.tipItems) {
+      if (el.dataset.tip || el.dataset.tipTitle || el.dataset.tipFacts || el.dataset.tipItems || el.dataset.tipGroups) {
         setBody({
           key,
           instant,
@@ -118,6 +135,7 @@ export function CardTip() {
             url: "",
             facts: pairsOf(el.dataset.tipFacts),
             items: pairsOf(el.dataset.tipItems),
+            groups: groupsOf(el.dataset.tipGroups),
             tone: el.dataset.tipTone,
           },
           loading: false,
@@ -193,6 +211,21 @@ export function CardTip() {
         <>
           <TipTitle title={body.card.title} repo={body.repo} status={status} />
           {body.card.text ? <span>{body.card.text}</span> : null}
+          {body.card.groups?.length
+            ? body.card.groups.map((group) => (
+                <div key={group.title} className="tip-group" data-tone={group.tone}>
+                  <div className="tip-group-title">{group.title}</div>
+                  <ol className="tip-items">
+                    {group.items.map(([title, detail], i) => (
+                      <li key={`${i}-${title}`}>
+                        <span className="tip-item-title">{title}</span>
+                        {detail ? <span className="tip-item-detail">{detail}</span> : null}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ))
+            : null}
           {body.card.items?.length ? (
             <ol className="tip-items">
               {body.card.items.map(([title, detail, tone], i) => (

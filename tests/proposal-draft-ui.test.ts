@@ -129,15 +129,20 @@ describe("hover tooltips on the Proposals page", () => {
     return renderToStaticMarkup(createElement(SideProvider, { side: "mac" }, createElement(ProposalsPage)));
   };
 
-  it("shows the checks on hover, with no click needed", () => {
+  it("shows the checks on hover grouped missing, flagged, passed, with no click needed", () => {
     const page = html();
     expect(page).not.toContain("aria-expanded");
     expect(page).toContain('data-tip-title="The four checks: 1 flag, 1 missing"');
-    expect(page).toContain("What: A website");
-    expect(page).toContain("missing — ask:");
-    expect(page).toContain("When do you need it live?");
-    expect(page.indexOf("Live by: not stated")).toBeLessThan(page.indexOf("Budget: Not sure yet, so ask"));
-    expect(page.indexOf("Budget: Not sure yet, so ask")).toBeLessThan(page.indexOf("What: A website"));
+    const raw = page.match(/data-tip-groups="([^"]*)"/)?.[1].replaceAll("&quot;", '"');
+    const groups = JSON.parse(raw || "[]") as { title: string; tone: string; items: [string, string][] }[];
+    expect(groups.map((g) => [g.title, g.tone])).toEqual([
+      ["Missing", "missing"],
+      ["Flagged", "flagged"],
+      ["Passed", "passed"],
+    ]);
+    expect(groups[0].items[0]).toEqual(["Live by: not stated", "Ask: When do you need it live?"]);
+    expect(groups[1].items[0][0]).toBe("Budget: Not sure yet, so ask");
+    expect(groups[2].items[0][0]).toBe("What: A website");
   });
 
   it("has an Inquiry received column before Notes, and a form field for it", () => {
