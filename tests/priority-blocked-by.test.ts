@@ -68,4 +68,23 @@ describe("a blocked card's Priority tasks row (the owner, 2026-12-15)", () => {
     expect(row.text).toBe("beacon#1001 blocked by beacon#1002 → beacon#1003 (needs-info), 8 days on the board");
     expect(html(row)).toContain('data-card="1003"');
   });
+
+  it("caps a long chain at two links and fades the one before them into the start", () => {
+    const row = rowFor(
+      [
+        card(1001, "blocked", [blocker("beacon#1002")]),
+        card(1002, "blocked", [blocker("beacon#1003")]),
+        card(1003, "blocked", [blocker("beacon#1004")]),
+        card(1004, "blocked", [blocker("beacon#1005")]),
+        card(1005, "needs-info"),
+      ],
+      1001,
+    );
+    const marked = html(row);
+    expect(marked).toContain("chain-faded");
+    expect(marked).toContain('data-card="1003"');
+    expect(marked).toContain('data-card="1004"');
+    expect(marked).toContain('data-card="1005"');
+    expect(marked).not.toContain('data-card="1002"');
+  });
 });

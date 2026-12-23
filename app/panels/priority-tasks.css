@@ -18,6 +18,14 @@
     gap: 6px;
     align-items: center;
   }
+  .chain-link.chain-faded {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 72px;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, currentColor 60%);
+    mask-image: linear-gradient(90deg, transparent, currentColor 60%);
+  }
   .card-jump {
     display: inline-flex;
     align-items: center;
@@ -118,9 +126,11 @@
     }
   }
 
-  .alert > .row-tip,
-  .alert > .chain {
-    flex: none;
+  #attention .alert > .row-tip,
+  #attention .alert > .chain {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
   }
 
   #attention .alerts {
@@ -128,6 +138,7 @@
     --top-head: 37px;
     height: calc(var(--top-head) + var(--top-row) * 10);
     overflow-y: auto;
+    overflow-x: hidden;
     scroll-timeline: --crew-scroll block;
   }
 

@@ -23,6 +23,8 @@ import { BlurText, Icon, PanelHead } from "./ui";
 import { withViewTransition } from "./view-transition";
 import { useWaiting } from "./waiting";
 
+const BLOCKERS_SHOWN = 2;
+
 function AlertAction({ action, done }: { action: { label: string; post: string }; done: () => void }) {
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState("");
@@ -129,6 +131,8 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
   const text = x.text ?? "";
   if (x.card) {
     const blockers: { repo: string; number: number; lane: string }[] = x.blockers ?? [];
+    const shown = blockers.length > BLOCKERS_SHOWN ? blockers.slice(-BLOCKERS_SHOWN) : blockers;
+    const earlier = blockers.length > BLOCKERS_SHOWN ? blockers[blockers.length - BLOCKERS_SHOWN - 1] : null;
     return (
       <span className="chain">
         <CardJump repo={x.card.repo} number={x.card.number} />
@@ -138,13 +142,21 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
             {x.queue ? ` · #${x.queue} in the queue` : ""}
           </span>
         )}
-        {blockers.map((r, i) => (
+        {earlier ? (
+          <span className="chain-link chain-faded" key={`${earlier.repo}#${earlier.number}`}>
+            <span className="chain-arrow" role="img" aria-label="blocked by">
+              →
+            </span>
+            <CardJump repo={earlier.repo} number={earlier.number} page />
+          </span>
+        ) : null}
+        {shown.map((r, i) => (
           <span key={`${r.repo}#${r.number}`} className="chain-link">
             <span className="chain-arrow" role="img" aria-label="blocked by">
               →
             </span>
             <CardJump repo={r.repo} number={r.number} page />
-            {i === blockers.length - 1 && r.lane && r.lane !== "blocked" ? <span className="sub">{r.lane}</span> : null}
+            {i === shown.length - 1 && r.lane && r.lane !== "blocked" ? <span className="sub">{r.lane}</span> : null}
           </span>
         ))}
       </span>
