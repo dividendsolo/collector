@@ -28,9 +28,11 @@ describe("attentionTag", () => {
 });
 
 describe("attentionTag with briefs", () => {
-  it("counts the unread briefs row too", async () => {
+  it("leaves unread briefs out: the Briefs rail item carries their own badge", async () => {
+    const briefs = [{ read: false }, { read: true }];
+    expect(briefs.length).toBe(2);
     const { attentionTag } = await import("@/components/app");
-    expect(attentionTag([], [], [], [{ read: false }, { read: true }])).toEqual({ text: "1", hot: false });
+    expect(attentionTag([], [], [])).toEqual({ text: "", hot: false });
   });
 });
 

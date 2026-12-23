@@ -371,9 +371,8 @@ export function attentionTag(
   warnings: any[],
   tickets: { lane?: string | null; priority?: string | null }[],
   acks: string[],
-  inbox: { read?: boolean }[] = [],
 ): Tag {
-  const extra = [triageRow(tickets), ...p0Rows(tickets), briefsRow(inbox)].filter((x) => x !== null);
+  const extra = [triageRow(tickets), ...p0Rows(tickets)].filter((x) => x !== null);
   const open = [...warnings.filter((x) => !acked(x, acks)), ...extra];
   return { text: open.length ? String(open.length) : "", hot: open.some((x) => x.level === "error") };
 }
@@ -404,7 +403,7 @@ function useTags(): Record<string, Tag> {
     : 0;
   const hit = (vendors || []).filter(vendorHit);
   return {
-    attention: attentionTag(state?.warnings || [], waiting?.list || [], acks, briefs?.inbox || []),
+    attention: attentionTag(state?.warnings || [], waiting?.list || [], acks),
     briefs: briefsTag(briefs?.inbox?.length ?? 0),
     inbox: briefsTag(inbox?.unhandled ?? 0),
     running: { ...runningTag(running), tip: runningTipProps(running) },
