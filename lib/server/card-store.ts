@@ -364,7 +364,16 @@ export async function readStoreCard(repo: string, number: number): Promise<CardH
   if (!one) return null;
   const history = await maybe<{ events: CardEvent[] }>(`${at}/events`, key);
   const comments = await maybe<{ comments: StoreComment[] }>(`${at}/comments`, key);
-  return { card: cardIn(one.card), events: history?.events ?? [], comments: comments?.comments ?? [] };
+  const card = cardIn(one.card);
+  if (card.status === "blocked") {
+    try {
+      const gave = await read<{ blockers?: unknown }>(`${at}/proposal-blockers`, key, 1);
+      card.proposalBlockers = proposalsOf(gave.blockers);
+    } catch {
+      card.proposalBlockers = [];
+    }
+  }
+  return { card, events: history?.events ?? [], comments: comments?.comments ?? [] };
 }
 
 export async function readStoreEvents(repo: string, number: number): Promise<CardEvent[]> {
