@@ -889,6 +889,17 @@ describe("the waiting crew names the card it checks now (collector#568)", () => 
     expect(html).not.toContain("crew-step-time");
   });
 
+  it("pulses the model its session is on in place of the dot, and says why in the hover", async () => {
+    const { CrewPanel } = await import("@/components/crew");
+    const on = { model: "deepseek/deepseek-v4.1-flash", provider: "nous", modelReason: "profile default" };
+    live.machines = [{ ...triaging, crew: { ...triaging.crew, waiting: { ...step, ...on } } }];
+    expect(crewRow(live.machines[0] as object)).toMatchObject(on);
+    const html = renderToStaticMarkup(createElement(CrewPanel));
+    expect(html.match(/class="provider-mark/g)).toHaveLength(1);
+    expect(html).toMatch(/<span class="provider-mark crew-model"[^>]*data-tip-title="DeepSeek"/);
+    expect(html).toMatch(/<\/svg><\/span><span class="crew-step">triaging</);
+  });
+
   it("lists the batch's cards in the hover, each marked done, now, on deck or queued", async () => {
     const { CrewPanel } = await import("@/components/crew");
     live.machines = [triaging];

@@ -258,12 +258,27 @@
     display: block;
     flex: none;
     margin-top: 6px;
+    margin-inline: 4px;
     width: 6px;
     height: 6px;
     border-radius: 50%;
     background: var(--blue);
     vertical-align: 1px;
     animation: crew-live var(--duration-live) ease-in-out infinite;
+  }
+  .crew-model {
+    display: block;
+    flex: none;
+    align-self: center;
+    width: 14px;
+    height: 14px;
+    color: var(--text);
+    animation: crew-model var(--duration-live) ease-in-out infinite;
+  }
+  .crew-model svg {
+    display: block;
+    width: 14px;
+    height: 14px;
   }
   table.crew.settled .crew-step {
     display: inline-block;
@@ -274,6 +289,9 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .crew-live {
+      animation: none;
+    }
+    .crew-model {
       animation: none;
     }
     .crew-step.overflow .crew-step-text {
@@ -331,7 +349,7 @@
       padding-left: 4px;
     }
     .crew-doing {
-      grid-template-columns: 10ch auto auto;
+      grid-template-columns: 11ch auto auto;
     }
   }
   #crew .crew-rows {
