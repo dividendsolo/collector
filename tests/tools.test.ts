@@ -486,6 +486,14 @@ describe("pi sessions", () => {
       ),
     ).toEqual([{ repo: null, kind: "session", card: null, seconds: 702, type: "agent", name: "Pi" }]);
   });
+  it("keeps a session when the tty read has no line for its pid, and drops only one ps reports with no terminal", () => {
+    expect(
+      sessions(ps(proc(810, "02:52", "claude --resume"), proc(811, "02:52", "codex")), {
+        ttys: { 811: "??" },
+        parents: { 810: "1", 811: "1" },
+      }),
+    ).toEqual([{ repo: null, kind: "session", card: null, seconds: 172, type: "agent", name: "Claude Code" }]);
+  });
   it("still shows a claude -p that no Pi session started", () => {
     expect(sessions(ps(proc(600, "00:10", "claude -p hi")), { parents: { 600: "1" } })).toEqual([
       { repo: null, kind: "session", card: null, seconds: 10, type: "agent", name: "Claude Code" },

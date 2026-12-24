@@ -495,30 +495,32 @@ def process_table(own=None):
     """Every process on this machine, from two `ps` reads the whole snapshot shares, as the texts its readers take:
     `commands` (pid, etime, command), `args` (pid, command) and `details` (pid, ppid, user, etime, comm), with
     `ttys`, pid -> the terminal it runs on (`??` on macOS and `?` on Linux for none), and `links`, each (pid, ppid).
+    A command and its terminal come from the same read, so a session is never left without the terminal it runs on
+    because a second read did not hold that pid (collector#65).
 
     A process that is its own parent says nothing: read as a parent it would only make a loop. This program's own
     children are left out of the commands: one caught before it starts its own program still carries this program's
     command line, config and all, and a watched name in that config would read as running."""
     own = str(own or os.getpid())
     wide, full = together(
-        lambda: read_command(["ps", "-axo", "pid=,ppid=,user=,tty=,etime=,comm="]),
-        lambda: read_command(["ps", "-axo", "pid=,ppid=,etime=,command="]))
+        lambda: read_command(["ps", "-axo", "pid=,ppid=,user=,etime=,comm="]),
+        lambda: read_command(["ps", "-axo", "pid=,ppid=,tty=,etime=,command="]))
     commands, args, details, ttys, links = [], [], [], {}, []
     for line in (full or "").splitlines():
-        parts = line.split(None, 3)
-        if len(parts) == 4 and parts[1] != own:
-            commands.append(f"{parts[0]} {parts[2]} {parts[3]}")
-            args.append(f"{parts[0]} {parts[3]}")
-    for line in (wide or "").splitlines():
-        parts = line.split(None, 5)
-        if len(parts) < 5:
+        parts = line.split(None, 4)
+        if len(parts) < 5 or parts[1] == own:
             continue
-        pid, ppid, user, tty, etime = parts[:5]
+        pid, ppid, tty, etime, command = parts
         ttys[pid] = tty
+        commands.append(f"{pid} {etime} {command}")
+        args.append(f"{pid} {command}")
         if pid != ppid:
             links.append((pid, ppid))
-        if len(parts) == 6:
-            details.append(f"{pid} {ppid} {user} {etime} {parts[5]}")
+    for line in (wide or "").splitlines():
+        parts = line.split(None, 4)
+        if len(parts) == 5:
+            pid, ppid, user, etime, comm = parts
+            details.append(f"{pid} {ppid} {user} {etime} {comm}")
     return {"commands": "\n".join(commands), "args": "\n".join(args), "details": "\n".join(details),
             "ttys": ttys, "links": links}
 

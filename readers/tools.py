@@ -268,9 +268,10 @@ def rows(out, facts=None, models=None, skip=(), parents=None):
 
 
 def headless(pid, ttys):
-    """True for a coding tool with no terminal: a script or another tool runs it (deepsec ran 13 Claude processes
-    through the Claude Agent SDK, 2026-12-04), so it is not a session a person has open."""
-    return ttys is not None and ttys.get(pid, "") in NO_TERMINAL
+    """True for a coding tool whose terminal the `ps` read reported as none (`?` or `??`): a script or another tool
+    runs it (deepsec ran 13 Claude processes through the Claude Agent SDK, 2026-12-04), so it is not a session a
+    person has open. A pid the read holds no terminal line for is not proven headless and keeps its row (collector#65)."""
+    return ttys is not None and ttys.get(pid) in NO_TERMINAL
 
 
 def sessions(out, skip=(), parents=None, ttys=None, cwd_of=None, facts_of=None):
