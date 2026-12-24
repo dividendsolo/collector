@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { createStoreCard } from "./card-store";
-import { config } from "./config";
+import { config, repoNames } from "./config";
 
 type Fix = { repo: string; area?: string; type?: string; priority?: string; title?: string };
 type NoticeRow = { text: string; fix?: unknown; ack?: { key?: string } };
@@ -42,7 +42,8 @@ const fixOf = (row: NoticeRow): Fix | null => {
 };
 
 export async function fileAgentReadyNotices(rows: NoticeRow[]): Promise<void> {
-  if (!config().store) return;
+  const cfg = config();
+  if (!cfg.store) return;
   const cache = readCache();
   let changed = false;
   for (const row of rows) {
@@ -50,7 +51,8 @@ export async function fileAgentReadyNotices(rows: NoticeRow[]): Promise<void> {
     if (!fix) continue;
     const key = row.ack?.key || row.text;
     if (cache[key]) continue;
-    const repo = fix.repo.includes("/") ? fix.repo : `dividendsolo/${fix.repo}`;
+    const repo = fix.repo.includes("/") ? fix.repo : repoNames(cfg, fix.repo)[0];
+    if (!repo) continue;
     try {
       const card = await createStoreCard({
         repo,

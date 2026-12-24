@@ -1131,6 +1131,7 @@ export function ProposalsPage() {
                           {checks.length ? (
                             <span
                               className="check-badge"
+                              role="img"
                               data-tone={checkTone(checks)}
                               data-tip=""
                               data-tip-title={`The four checks: ${checkBadge(checks)}`}

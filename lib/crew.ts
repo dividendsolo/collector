@@ -565,16 +565,25 @@ function machineRows(m: CrewMachine, nowMs: number): CrewRow[] {
     });
   if (waiting) {
     const run = down ? null : liveRun(waiting);
-    const elapsed = run ? runElapsed(run, nowMs) : null;
+    const launchdRunning = !down && waiting.state === "running";
+    const startedAt = launchdRunning && waiting.last_run_at ? Date.parse(waiting.last_run_at) : Number.NaN;
+    const elapsed = run
+      ? runElapsed(run, nowMs)
+      : Number.isFinite(startedAt)
+        ? duration(Math.max(0, (nowMs - startedAt) / 1000))
+        : null;
     const batch = down ? null : batchNow(crew?.waiting, nowMs);
+    const active = Boolean(batch || run || launchdRunning);
     rows.push({
       ...row(
         "waiting crew",
         TIPS.waiting,
         filled(waiting),
-        down ? "unreachable" : batch || run ? "working" : "idle",
+        down ? "unreachable" : active ? "working" : "idle",
         batch ?? {
-          now: run ? `checking the waiting cards${elapsed ? ` | ${elapsed}` : ""}` : lastNext(waiting),
+          now: active
+            ? `${typeof crew?.waiting?.doing === "string" && crew.waiting.doing ? crew.waiting.doing : "checking the waiting cards"}${elapsed ? ` | ${elapsed}` : ""}`
+            : lastNext(waiting),
         },
       ),
       ...(batch || run ? {} : times(waiting)),

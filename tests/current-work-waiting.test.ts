@@ -116,6 +116,12 @@ describe("a card nobody runs, in Running for", () => {
     const html = drawCards([card("code-review", since)]);
     expect(html).toMatch(/title="In code-review since [^"]+"/);
   });
+
+  it("leaves agent-in-progress and verify-in-progress to the Crew panel", () => {
+    const since = new Date(Date.now() - 5 * 60_000).toISOString();
+    for (const lane of ["agent-in-progress", "verify-in-progress"])
+      expect(drawCards([card(lane, since)]), lane).not.toContain('class="num mono waited');
+  });
 });
 
 describe("how a card's wait is coloured and sorted", () => {
