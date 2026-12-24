@@ -273,6 +273,20 @@ function Since({ at, tone }: { at?: number; tone?: string }) {
 
 export function RowAction({ action, done }: { action: PriorityAction; done: (post: string) => void }) {
   if (action.kind === "login") return <LoginAction login={action.login} />;
+  if (action.kind === "go")
+    return (
+      <span className="act">
+        <a
+          className="btn icon-btn"
+          href={action.href}
+          data-tip=""
+          data-tip-title={action.label || "Open settings"}
+          aria-label={action.label || "Open settings"}
+        >
+          <Icon name="arrow" />
+        </a>
+      </span>
+    );
   if (action.kind === "post") return <AlertAction action={action} done={() => done(action.post)} />;
   if (action.kind === "debug")
     return (
