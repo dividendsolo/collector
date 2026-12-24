@@ -545,6 +545,10 @@ never read, so a typo cannot hide.
   the file, and the wrench opens a session on the errors. The row goes when the file does. A job
   whose check of a card failed writes the same file with `action` `check`: the row reads "Couldn't check", and Retry
   only removes the file, so the job's next run takes the card again.
+  When the error is that the Hermes usage is used up, the row says so and when it is back, with the error and the cards
+  in its hover.
+- **Usage that ran out:** when the Hermes or Claude usage is used up, that is the first row of Priority tasks, above
+  everything it broke, with the time it resets.
 - **Open ports (card #65):** every listening TCP and UDP socket each machine reports — `ss -tulnp` on Linux,
   `lsof -nP -iTCP -sTCP:LISTEN` and `lsof -nP -iUDP` on a Mac — with the process and pid that own it, where this
   user may read one (no `sudo`, so a root socket shows its address and port and no name). Each port says who it

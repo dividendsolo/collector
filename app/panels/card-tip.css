@@ -27,8 +27,13 @@
   }
   #card-tip .tip-title-text {
     display: block;
+    overflow-wrap: anywhere;
     padding: 8px 0;
     border-bottom: 1px solid var(--line);
+  }
+  #card-tip .tip-title:last-child .tip-title-text {
+    padding-bottom: 0;
+    border-bottom: 0;
   }
   #card-tip .tip-facts {
     display: grid;

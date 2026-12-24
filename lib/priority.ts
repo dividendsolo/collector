@@ -7,6 +7,7 @@ import type { CardRun } from "./runs";
 import { CREW_CHECKED_LABEL } from "./statuses";
 
 export const PRIORITY_GROUPS = [
+  "limits",
   "cant-work",
   "security",
   "p0",

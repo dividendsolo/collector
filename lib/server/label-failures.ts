@@ -22,6 +22,8 @@ const RETRY_STEPS: Record<LabelFailure["action"], string[]> = {
 };
 
 const NOT_ANSWERING = /card store at https?:\/\/([^\s:/]+)\S* is not answering/;
+const USAGE_OUT = /included Hermes usage for .{1,20} is used up/i;
+const RESETS = /resets at (\w{3} \d{1,2}), (\d{1,2}:\d{2} [AP]M) UTC/;
 const REPO = /^[\w.-]+(\/[\w.-]+)?$/;
 const LABEL = /^[\w][\w:. -]*$/;
 
@@ -29,7 +31,17 @@ export const labelRef = (f: Pick<LabelFailure, "repo" | "number">) => `${f.repo}
 
 export const labelFailureKey = (machine: string) => `label/${machine}`;
 
+function usageResets(f: LabelFailure): string {
+  const m = f.error.match(RESETS);
+  if (!m) return "";
+  const failed = new Date(f.at * 1000);
+  const year = failed.getUTCFullYear();
+  const at = [year, year + 1].map((y) => Date.parse(`${m[1]} ${y} ${m[2]} UTC`)).find((t) => t >= failed.getTime());
+  return at ? `, back at ${clockTime(new Date(at))}` : "";
+}
+
 function reasonOf(f: LabelFailure, down: ReadonlySet<string>): string {
+  if (USAGE_OUT.test(f.error)) return `Hermes usage ran out${usageResets(f)}`;
   const at = clockTime(new Date(f.at * 1000));
   const host = f.error.match(NOT_ANSWERING)?.[1];
   if (!host)
@@ -41,6 +53,7 @@ function reasonOf(f: LabelFailure, down: ReadonlySet<string>): string {
 }
 
 function causeOf(f: LabelFailure): string {
+  if (USAGE_OUT.test(f.error)) return `${f.action === "check"} usage`;
   return `${f.action === "check"} ${f.error.match(NOT_ANSWERING)?.[1] ?? f.error}`;
 }
 
@@ -51,13 +64,17 @@ export function labelFailureRows(machines: MachineRecord[]): PrioritySourceRow[]
     for (const f of m.label_failures ?? []) causes.set(causeOf(f), [...(causes.get(causeOf(f)) ?? []), f]);
     return [...causes.values()].map((all): PrioritySourceRow => {
       const fails = [...all].sort((a, b) => a.at - b.at);
-      const what =
-        fails.length === 1 ? labelRef(fails[0]) : `${fails.length} cards (${fails.map(labelRef).join(", ")})`;
+      const last = fails[fails.length - 1];
+      const usage = USAGE_OUT.test(last.error);
+      const refs = fails.map(labelRef).join(", ");
+      const what = fails.length === 1 ? refs : `${fails.length} cards${usage ? "" : ` (${refs})`}`;
+      const text = `Couldn't ${last.action === "check" ? "check" : "label"} ${what}: ${reasonOf(last, down)}`;
       const debug: PriorityAction = { kind: "debug", debug: { labels: { machine: m.name } } };
       return {
         group: "cant-work",
         level: "error",
-        text: `Couldn't ${fails[0].action === "check" ? "check" : "label"} ${what}: ${reasonOf(fails[0], down)}`,
+        text,
+        ...(usage ? { tip: { title: text, text: last.error, facts: [["Cards", refs]] } } : {}),
         since: fails[0].at,
         ...(m.local ? { act: RETRY_LABELS, more: debug } : { act: debug }),
       };

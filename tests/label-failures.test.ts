@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { clockTime } from "@/lib/clock";
 import { priorityRows } from "@/lib/priority";
 import { labelFailurePrompt, retryLabels } from "@/lib/server/label-failures";
 import { warnings } from "@/lib/server/warnings";
@@ -46,6 +47,23 @@ describe("a card label that did not save", () => {
     const rows = rowsOf([mac([fail(55, { action: "check", error: "no credits left" }), fail(56)])]);
     expect(rows.map((r) => r.text.split(":")[0])).toEqual(["Couldn't check beacon#55", "Couldn't label beacon#56"]);
     expect(rows[0].text).toContain("no credits left");
+  });
+
+  it("is one row that says the Hermes usage ran out and when it is back, with the real error and the cards in the hover", () => {
+    const said =
+      "Your included Hermes usage for today is used up and your credits can't cover this request. It resets at Dec 24, 4:08 PM UTC. Add credits to keep going now.";
+    const over = { action: "check", error: said };
+    const rows = rowsOf([mac([fail(55, over), fail(56, { ...over, at: AT + 60 })])]);
+    const back = clockTime(new Date("2026-12-24T16:08:00Z"));
+    expect(rows.map((r) => r.text)).toEqual([`Couldn't check 2 cards: Hermes usage ran out, back at ${back}`]);
+    expect(rows[0].tip).toEqual({ title: rows[0].text, text: said, facts: [["Cards", "beacon#55, beacon#56"]] });
+  });
+
+  it("finds the reset in the next year when the usage ran out on New Year's Eve", () => {
+    const at = Date.parse("2026-12-31T20:00:00Z") / 1000;
+    const error = "Your included Hermes usage for today is used up. It resets at Jan 1, 4:08 PM UTC.";
+    const [row] = rowsOf([mac([fail(55, { action: "check", error, at })])]);
+    expect(row.text).toContain(`back at ${clockTime(new Date("2027-01-01T16:08:00Z"))}`);
   });
 
   it("offers Retry only on the machine that holds the failure, and neither button on a phone", () => {

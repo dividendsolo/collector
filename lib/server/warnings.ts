@@ -5,6 +5,7 @@ import { type PriorityAction, type PrioritySourceRow, priorityOrder, type RowTip
 import { providerLimit, providerLimitText } from "../provider-limit";
 import { setupHref } from "../setup";
 import { isRead, type Job, type MachineRecord } from "../snapshot";
+import { usageOut } from "../toasts";
 import type { AiRow } from "./ai";
 import { AI_LOW_USD, unknownProviders } from "./ai";
 import { commentKindsError } from "./comment-kinds";
@@ -584,10 +585,15 @@ export function warnings(w: WarningInputs): Warning[] {
   const metered = w.ai.filter((a) => a.left != null || a.windows?.length);
   if (metered.length && metered.every((a) => a.out))
     out.push({
-      group: "cant-work",
+      group: "limits",
       level: "error",
       text: `Every AI plan is out: ${metered.map((a) => a.provider).join(", ")}. The lanes stop until one resets.`,
     });
+  else
+    for (const a of w.ai) {
+      const spent = usageOut(a);
+      if (spent) out.push({ group: "limits", level: "error", text: spent, ...(a.link ? { url: a.link } : {}) });
+    }
   if (w.jog?.error)
     out.push({
       group: "jobs",

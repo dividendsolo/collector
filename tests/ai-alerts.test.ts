@@ -213,6 +213,27 @@ describe("the Nous plan limits and their on-top-up bar", () => {
     expect(t.action).toEqual({ label: "Top up", url: "https://nous.example" });
   });
 
+  it("counts Hermes as out while a fraction of a cent and a sliver of the limit are left (the owner, 2026-12-24)", () => {
+    const spent = nous(9987, true, 0.0005383885659117931);
+    expect(spent.out).toBe(true);
+    const [t] = aiToasts([spent], now);
+    expect(t).toMatchObject({
+      level: "error",
+      title: "Nous credits are out",
+      text: "Hermes usage ran out: stopped until the daily limit resets at 11:05 AM.",
+    });
+  });
+
+  it("puts usage that ran out at the top of Priority tasks, above everything else that broke", () => {
+    const services = [{ name: "Quarry", status: "down", error: "HTTP 502", url: "https://p.test" }];
+    const rows = warnings({ ...base, services, ai: [nous(9987, true, 0), row("minimax", false)] });
+    expect(rows[0]).toMatchObject({ group: "limits", level: "error", url: "https://nous.example" });
+    expect(rows[0].text).toMatch(/^Hermes usage ran out: stopped until the daily limit resets/);
+    expect(rows[1].text).toContain("Quarry is down");
+    const fine = warnings({ ...base, ai: [nous(9987, true, 25), nous(5000)] });
+    expect(fine.filter((r) => r.group === "limits")).toEqual([]);
+  });
+
   it("shows the Top up toast again when a limit locks Hermes out after the credits-out toast was closed (the owner, 2026-11-30)", () => {
     const [closed] = aiToasts([nous(1000, true, 0)], now);
     const [lockedOut] = aiToasts([nous(10000, true, 0)], now);

@@ -7,6 +7,7 @@ const base = { github: {}, cfg: {}, services: [], domains: [], ticketsError: nul
 describe("Priority tasks groups", () => {
   it("are the groups in the owner's order", () => {
     expect(PRIORITY_GROUPS).toEqual([
+      "limits",
       "cant-work",
       "security",
       "p0",

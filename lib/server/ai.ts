@@ -5,6 +5,7 @@ import { swr } from "./cache";
 import { catalogProviders } from "./catalog";
 import { type Config, config, configToWrite, writeConfig, xSkillOf } from "./config";
 import { hermesEnv } from "./env";
+import { hermesPython } from "./hermes-python";
 import { onHost } from "./host";
 import { bearer, getJson, why } from "./http";
 import { snapshot } from "./machines";
@@ -37,9 +38,7 @@ export interface AiRow {
 type Reading = Omit<AiRow, "provider" | "profiles" | "link" | "kind" | "removal">;
 
 const NOUS_SCRIPT = `
-import json, os, sys
-sys.path.insert(0, os.path.expanduser("~/.hermes/hermes-agent"))
-os.chdir(sys.path[0])
+import json
 from hermes_cli.nous_account import get_nous_portal_account_info
 info = get_nous_portal_account_info(force_fresh=True)
 access, sub = getattr(info, "paid_service_access_info", None), getattr(info, "subscription", None)
@@ -81,8 +80,7 @@ export function nousNote(data: any, err?: string | null): string {
 }
 
 async function nous(): Promise<Reading> {
-  const py = path.join(HERMES_HOME, "hermes-agent", "venv", "bin", "python");
-  const [data, err] = await run(onHost([py, "-c", NOUS_SCRIPT]), { timeout: 30 });
+  const [data, err] = await hermesPython<any>(NOUS_SCRIPT, run);
   if (!data?.logged_in) return { note: nousNote(data, err) };
   return nousReading(data);
 }
@@ -127,7 +125,7 @@ export function nousReading(data: any): Reading {
           : "Past a limit, Hermes waits for the reset; the top-up is not used.",
     ...(going === false ? { waits: true } : {}),
     low: gauges.some((g: { used: number }) => limitLow(g.used)) || (isNum(usable) && usable < AI_LOW_USD),
-    out: (going === false && gauges.some((g: { used: number }) => g.used >= 100)) || (isNum(usable) && usable <= 0),
+    out: (going === false && gauges.some((g: { used: number }) => g.used >= 100)) || (isNum(usable) && usable < 0.005),
   };
 }
 

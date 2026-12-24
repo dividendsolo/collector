@@ -371,8 +371,29 @@ export function storeBar(
   return { text: `Card store${on} unreachable${since}. No agent can claim work.` };
 }
 
+const SPENT = 99;
+
+function lockouts(a: AiIn) {
+  const spent = (a.windows || []).filter((w) => (w.limit || a.provider === "anthropic") && w.used >= SPENT);
+  return a.out || a.left === "$0.00" || a.left === "0%" ? spent : usedUpLimits(a);
+}
+
+const USAGE_NAMES: Record<string, string> = { nous: "Hermes", anthropic: "Claude" };
+
+export function usageOut(a: AiIn, now = Date.now()): string | null {
+  const name = USAGE_NAMES[a.provider];
+  if (!name || !a.out) return null;
+  const spent = lockouts(a);
+  return `${name} usage ran out${resetClause(spent, resetWhen(lastReset(spent), now)).replace(/^ until /, ": stopped until ")}`;
+}
+
+function outText(a: AiIn, now: number): string {
+  const spent = lockouts(a).length ? usageOut(a, now) : null;
+  return spent ? `${spent}.` : "";
+}
+
 function lockoutState(a: AiIn): string[] {
-  return usedUpLimits(a).map((w) => `${w.label}@${w.resets ?? ""}`);
+  return lockouts(a).map((w) => `${w.label}@${w.resets ?? ""}`);
 }
 
 function nousLimitToast(a: AiIn, now: number): Pick<Toast, "state" | "title" | "text"> | null {
@@ -422,7 +443,7 @@ export function aiToasts(ai: AiIn[] | null | undefined, now = Date.now()): Toast
       level: "error",
       noDot: true,
       title: empty ? t.out : t.low,
-      text: empty ? "" : whyLow(a, now),
+      text: empty ? outText(a, now) : whyLow(a, now),
       href: a.link || jumpHref("dashboard", "ai-plans"),
       ...(action ? { action } : {}),
       dismissible: true,
