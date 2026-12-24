@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { type StoreCard, searchRows } from "@/lib/card-store";
 import { READ_INTERVALS } from "@/lib/intervals";
 import { statusPill } from "@/lib/status-colors";
-import { CardRef } from "./card-link";
 import { useApi } from "./data";
+import { RepoCard } from "./repo-mark";
 import { PanelHead, PriorityPill } from "./ui";
 
 const SETTLE_MS = 250;
@@ -38,7 +38,6 @@ export function SearchResults({ word, cards, error }: { word: string; cards: Sto
       <table>
         <thead>
           <tr>
-            <th>Repo</th>
             <th>Card</th>
             <th>Title</th>
             <th>Status</th>
@@ -48,9 +47,8 @@ export function SearchResults({ word, cards, error }: { word: string; cards: Sto
         <tbody>
           {searchRows(cards).map((row) => (
             <tr key={`${row.full}#${row.number}`}>
-              <td>{row.repo}</td>
               <td className="mono">
-                <CardRef repo={row.full} number={row.number} />
+                <RepoCard repo={row.full} number={row.number} />
               </td>
               <td className="wide">{row.title}</td>
               <td>

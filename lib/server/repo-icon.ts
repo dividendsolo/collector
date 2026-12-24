@@ -19,6 +19,9 @@ const CANDIDATES = [
   "app/icon.ico",
   "public/favicon.ico",
   "src/app/favicon.ico",
+  "logo.svg",
+  "favicon.png",
+  "logo.png",
 ];
 
 export const repoIconEmoji = (repo: string, cfg: Config = config()): string | null => projectEmoji(cfg, repo) ?? null;

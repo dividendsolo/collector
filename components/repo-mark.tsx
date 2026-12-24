@@ -15,7 +15,6 @@ function GitHubMark({ name }: { name: string }) {
       <svg className="repo-mark github" viewBox="0 0 24 24" width={16} height={16} aria-hidden="true">
         <path fill="currentColor" d={GITHUB_MARK} />
       </svg>
-      <span className="repo-name">{name}</span>
     </span>
   );
 }
@@ -36,9 +35,9 @@ export function RepoMark({ repo }: { repo: string }) {
   const name = shortRepo(repo);
   const [missing, setMissing] = useState(false);
   const live = useLive();
-  if (!hasRealMark(repo)) return <RepoName repo={repo} />;
+  if (!hasRealMark(repo)) return <RepoLetter repo={repo} />;
   if (isPublicRepo(repo, live?.state?.public_repos)) return <GitHubMark name={name} />;
-  if (missing) return <RepoName repo={repo} />;
+  if (missing) return <RepoLetter repo={repo} />;
   return (
     <img
       className="repo-mark"

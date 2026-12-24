@@ -31,6 +31,13 @@ describe("repoIconFile, the favicon a repo's clone ships", () => {
     expect(repoIconFile(clone(["web/public/icon.png"]), "app")).toMatch(/web\/public\/icon\.png$/);
   });
 
+  it("finds a favicon at the repo root, where a site serves it", () => {
+    const logo = clone(["logo.png"]);
+    expect(repoIconFile(logo, "app")).toBe(path.join(logo, "app", "logo.png"));
+    const favicon = clone(["favicon.png"]);
+    expect(repoIconFile(favicon, "app")).toBe(path.join(favicon, "app", "favicon.png"));
+  });
+
   it("answers null for a repo with no favicon", () => {
     expect(repoIconFile(clone(["README.md"]), "app")).toBeNull();
   });
