@@ -1,14 +1,6 @@
 #!/usr/bin/env bun
 import { config } from "../lib/server/config";
-import { hermesEnv, secret } from "../lib/server/env";
-import {
-  fullPrompt,
-  PROMPT_FILE,
-  PROMPT_REPO_ENV,
-  ROAST_MODEL,
-  roastSites,
-  runFullRoast,
-} from "../lib/server/full-roast";
+import { PAGEROAST_KEY, roastKey, roastSites, runFullRoast } from "../lib/server/full-roast";
 import { CONFIG_PATH } from "../lib/server/paths";
 
 const argv = process.argv.slice(2);
@@ -38,36 +30,24 @@ if (!picked.length) {
   process.exit(1);
 }
 
-const key = secret("ANTHROPIC_API_KEY") || hermesEnv().ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY || "";
+const key = roastKey();
 if (!key) {
-  console.error("[full-roast] no ANTHROPIC_API_KEY in this checkout's .env or in ~/.hermes/.env");
+  console.error(`[full-roast] no ${PAGEROAST_KEY} in this checkout's .env`);
   process.exit(1);
 }
 
-const repo = secret(PROMPT_REPO_ENV) || hermesEnv()[PROMPT_REPO_ENV] || process.env[PROMPT_REPO_ENV] || "";
-if (!repo && !process.env.COLLECTOR_FULL_PROMPT) {
-  console.error(
-    `[full-roast] nothing names ${PROMPT_FILE}: set ${PROMPT_REPO_ENV} in this checkout's .env or in ~/.hermes/.env (the repo that holds it), or COLLECTOR_FULL_PROMPT (a local copy)`,
-  );
-  process.exit(1);
-}
-
-const system = await fullPrompt(repo);
 let failed = 0;
-let sent = 0;
-let written = 0;
+await Promise.all(
+  picked.map(async (s) => {
+    try {
+      await runFullRoast(cfg, s.url, key);
+      say(`${s.name} ${s.url}: done`);
+    } catch (e) {
+      failed++;
+      say(`${s.name} ${s.url} failed: ${(e as Error).message}`);
+    }
+  }),
+);
 
-for (const s of picked) {
-  try {
-    const { usage } = await runFullRoast(cfg, s.url, key, system);
-    sent += usage.input_tokens ?? 0;
-    written += usage.output_tokens ?? 0;
-    say(`${s.name} ${s.url}: ${usage.input_tokens ?? "?"} in, ${usage.output_tokens ?? "?"} out`);
-  } catch (e) {
-    failed++;
-    say(`${s.name} ${s.url} failed: ${(e as Error).message}`);
-  }
-}
-
-say(`${picked.length} sites, ${ROAST_MODEL}, ${sent} in and ${written} out tokens, ${failed} failed`);
+say(`${picked.length} sites, ${failed} failed`);
 process.exit(failed ? 1 : 0);

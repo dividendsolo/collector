@@ -11,19 +11,11 @@ import type { Config } from "@/lib/server/config";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-full-roast-"));
 const configBefore = process.env.COLLECTOR_CONFIG;
-const promptBefore = process.env.COLLECTOR_FULL_PROMPT;
-const repoBefore = process.env.COLLECTOR_FULL_ROAST_REPO;
-const ghBinBefore = process.env.COLLECTOR_GH_BIN;
 const CONFIG = path.join(dir, "config.json");
 const STORE = path.join(dir, "full-roasts.json");
-const PROMPT = path.join(dir, "full.md");
-const BIN = path.join(dir, "bin");
-const ARGS = path.join(dir, "gh-args.txt");
+const TRIES = path.join(dir, "roast-tries.json");
 
 process.env.COLLECTOR_CONFIG = CONFIG;
-process.env.COLLECTOR_FULL_PROMPT = PROMPT;
-process.env.COLLECTOR_FULL_ROAST_REPO = "example/roasts";
-process.env.COLLECTOR_GH_BIN = BIN;
 
 const ZERO = "https://northwind.example";
 const ANALYTICS = "https://analytics.example.com";
@@ -32,23 +24,13 @@ const SITES = {
   services: [
     { name: "Northwind", url: ZERO, paid: true },
     { name: "Analytics", url: ANALYTICS },
+    { name: "Health", url: "http://counter.tail000000.ts.net:3300/up" },
     { name: "File", url: "file:///tmp/x" },
     { name: "No url" },
   ],
 };
 
 const CFG = () => SITES as unknown as Config;
-
-const COPY = Array.from(
-  { length: 30 },
-  (_, i) => `Line ${i} of the page: the words a visitor actually reads here.`,
-).join(" ");
-const PAGE = `<html><head><title>Northwind — stop overpaying for your stack</title>
-<meta name="description" content="One flat price for the whole stack.">
-<meta property="og:title" content="Northwind"><meta property="viewport" content="width=device-width">
-<script src="/a.js"></script><style>body{color:red}</style></head>
-<body><h1>Stop overpaying for your stack</h1><h2>One flat price</h2>
-<button class="cta">Start free</button><img src="/x.png"><p>${COPY}</p></body></html>`;
 
 const TEARDOWN = "## Summary\n72/100. The offer is clear; the proof is missing.";
 const AT = Date.UTC(2026, 10, 30, 15);
@@ -69,9 +51,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   fs.writeFileSync(CONFIG, JSON.stringify(SITES));
-  fs.writeFileSync(PROMPT, "# Full teardown prompt\nQuote the page's own words.");
   fs.rmSync(STORE, { force: true });
-  fs.rmSync(ARGS, { force: true });
+  fs.rmSync(TRIES, { force: true });
 });
 
 afterEach(() => {
@@ -80,12 +61,7 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  for (const [key, before] of [
-    ["COLLECTOR_CONFIG", configBefore],
-    ["COLLECTOR_FULL_PROMPT", promptBefore],
-    ["COLLECTOR_FULL_ROAST_REPO", repoBefore],
-    ["COLLECTOR_GH_BIN", ghBinBefore],
-  ] as const) {
+  for (const [key, before] of [["COLLECTOR_CONFIG", configBefore]] as const) {
     if (before === undefined) delete process.env[key];
     else process.env[key] = before;
   }
@@ -95,7 +71,7 @@ afterAll(() => {
 const stored = () => JSON.parse(fs.readFileSync(STORE, "utf8"));
 
 describe("the pages a full teardown may run against (collector#372)", () => {
-  it("is the sites in Service health, read from config.json", () => {
+  it("is the pages in Service health, without the health-check addresses", () => {
     expect(mod.roastSites(CFG()).map((s) => s.name)).toEqual(["Northwind", "Analytics"]);
   });
 
@@ -107,86 +83,110 @@ describe("the pages a full teardown may run against (collector#372)", () => {
     expect(mod.siteOf({} as never, ZERO)).toBeNull();
   });
 
-  it("refuses a URL outside the list before it reads the page or the model", async () => {
+  it("refuses a URL outside the list before it asks PageRoast", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
-    await expect(mod.runFullRoast(CFG(), "https://evil.example.com", "k3y", "SYS")).rejects.toThrow(
-      "not a service in config.json",
+    await expect(mod.runFullRoast(CFG(), "https://evil.example.com", "k3y", now)).rejects.toThrow(
+      "not a page in config.json",
     );
     expect(fetch).not.toHaveBeenCalled();
     expect(fs.existsSync(STORE)).toBe(false);
   });
 });
 
-describe("one site's full teardown (collector#372)", () => {
-  const answers = (out: string) =>
-    vi.fn(async (url: string) =>
-      String(url).startsWith(mod.ANTHROPIC)
-        ? new Response(
-            JSON.stringify({ content: [{ text: out }], usage: { input_tokens: 1200, output_tokens: 800 } }),
-            { status: 200 },
-          )
-        : new Response(PAGE, { status: 200 }),
-    );
+const now = async () => {};
 
-  it("reads the page, asks the model the way Quarry's generateFull does, and keeps the teardown", async () => {
-    const fetch = answers(TEARDOWN);
+type Reply = { status?: number; body: unknown };
+
+const pageroast = (reads: Reply[], start: Reply = { status: 202, body: { id: "r1", status: "working" } }) => {
+  const left = [...reads];
+  return vi.fn(async (_url: string, init: RequestInit) => {
+    const reply = init.method === "POST" ? start : (left.shift() as Reply);
+    return new Response(JSON.stringify(reply.body), { status: reply.status ?? 200 });
+  });
+};
+
+const working = { body: { id: "r1", status: "working", markdown: null } };
+const done = { body: { id: "r1", status: "done", markdown: TEARDOWN } };
+const tries = () => JSON.parse(fs.readFileSync(TRIES, "utf8"));
+
+describe("one page's full teardown comes from PageRoast (collector#87)", () => {
+  beforeEach(() => vi.stubEnv("PAGEROAST_URL", "https://roasts.example/"));
+
+  it.each(["", "http://roasts.example"])(
+    "sends the key nowhere when PAGEROAST_URL is %j, and says why",
+    async (url) => {
+      vi.stubEnv("PAGEROAST_URL", url);
+      const fetch = vi.fn();
+      vi.stubGlobal("fetch", fetch);
+      await expect(mod.runFullRoast(CFG(), ZERO, "k3y", now)).rejects.toThrow("PAGEROAST_URL");
+      expect(fetch).not.toHaveBeenCalled();
+      expect(tries()[ZERO].why).toContain("PAGEROAST_URL");
+    },
+  );
+
+  it("starts it with the admin key, waits until it is done, and keeps its text", async () => {
+    const fetch = pageroast([working, working, done]);
     vi.stubGlobal("fetch", fetch);
-    const { usage } = await mod.runFullRoast(CFG(), ZERO, "k3y", "# Full teardown prompt");
-    expect(usage).toEqual({ input_tokens: 1200, output_tokens: 800 });
+    await mod.runFullRoast(CFG(), ZERO, "k3y", now);
 
-    const [pageUrl] = fetch.mock.calls[0] as unknown as [string];
-    expect(pageUrl).toBe(ZERO);
-    const [apiUrl, init] = fetch.mock.calls[1] as unknown as [
-      string,
-      RequestInit & { headers: Record<string, string> },
-    ];
-    expect(apiUrl).toBe(`${mod.ANTHROPIC}/v1/messages`);
-    expect(init.headers["x-api-key"]).toBe("k3y");
-    const body = JSON.parse(String(init.body));
-    expect(body.model).toBe("claude-sonnet-5-5");
-    expect(mod.ROAST_MAX_TOKENS).toBe(40000);
-    expect(body.max_tokens).toBe(mod.ROAST_MAX_TOKENS);
-    expect(body.system).toBe("# Full teardown prompt");
-    expect(body.messages[0].content).toContain("<title>: Northwind — stop overpaying for your stack");
-    expect(body.messages[0].content).toContain("Mobile viewport tag: yes");
-    expect(body.messages[0].content).toContain('Buttons/CTAs: ["Start free"]');
-    expect(body.messages[0].content).toContain("Images: 1 (missing alt: 1)");
-    expect(body.messages[0].content).toContain("Stop overpaying for your stack");
-    expect(body.messages[0].content).not.toContain("<script");
-
-    const entry = stored()[ZERO];
-    expect(entry.text).toBe(TEARDOWN);
-    expect(entry.model).toBe("claude-sonnet-5-5");
-    expect(Number.isFinite(entry.at)).toBe(true);
+    const [startUrl, start] = fetch.mock.calls[0];
+    expect(startUrl).toBe("https://roasts.example/api/teardown");
+    expect(JSON.parse(String(start.body))).toEqual({ url: ZERO });
+    expect(fetch.mock.calls[1][0]).toBe("https://roasts.example/api/teardown?id=r1");
+    expect(fetch).toHaveBeenCalledTimes(4);
+    for (const [, init] of fetch.mock.calls) {
+      expect(init.headers).toMatchObject({ "x-admin": "k3y" });
+      expect(init.redirect).toBe("error");
+    }
+    expect(stored()[ZERO]).toMatchObject({ text: TEARDOWN, model: "pageroast" });
+    expect(tries()[ZERO].why).toBeNull();
   });
 
-  it("keeps a site's earlier teardown when another site is written", async () => {
-    vi.stubGlobal("fetch", answers(TEARDOWN));
-    await mod.runFullRoast(CFG(), ZERO, "k3y", "SYS");
-    await mod.runFullRoast(CFG(), ANALYTICS, "k3y", "SYS");
+  it("keeps a page's earlier teardown when another page is written", async () => {
+    vi.stubGlobal("fetch", pageroast([done, done]));
+    await mod.runFullRoast(CFG(), ZERO, "k3y", now);
+    await mod.runFullRoast(CFG(), ANALYTICS, "k3y", now);
     expect(Object.keys(stored())).toEqual([ZERO, ANALYTICS]);
-    expect(mod.readFullRoasts()[ZERO].text).toBe(TEARDOWN);
   });
 
-  it("refuses a page with almost no readable text instead of roasting it", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("<html><title>Soon</title><body></body></html>", { status: 200 })),
-    );
-    await expect(mod.runFullRoast(CFG(), ANALYTICS, "k3y", "SYS")).rejects.toThrow("almost no readable text");
-    expect(fs.existsSync(STORE)).toBe(false);
+  it.each([
+    [
+      "a refusal",
+      pageroast([], { status: 401, body: { error: "Unauthorized" } }),
+      "PageRoast answered 401: Unauthorized",
+    ],
+    ["a failed teardown", pageroast([{ body: { status: "error" } }]), "could not finish the teardown"],
+    ["an empty teardown", pageroast([{ body: { status: "done", markdown: " " } }]), "came back empty"],
+    ["no id", pageroast([], { body: {} }), "started no teardown"],
+  ])("keeps the old teardown and the reason after %s", async (_name, fetch, why) => {
+    fs.writeFileSync(STORE, JSON.stringify({ [ZERO]: { at: AT, model: "m", text: TEARDOWN } }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(mod.runFullRoast(CFG(), ZERO, "k3y", now)).rejects.toThrow(why);
+    expect(stored()[ZERO].at).toBe(AT);
+    expect(tries()[ZERO].why).toContain(why);
   });
 
-  it("names a refusal of the model, and keeps no teardown", async () => {
-    const fetch = vi.fn(async (url: string) =>
-      String(url).startsWith(mod.ANTHROPIC)
-        ? new Response(JSON.stringify({ error: { message: "credit balance is too low" } }), { status: 400 })
-        : new Response(PAGE, { status: 200 }),
+  it("gives up when the teardown never finishes", async () => {
+    const fetch = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response(JSON.stringify({ id: "r1", status: "working" })),
     );
     vi.stubGlobal("fetch", fetch);
-    await expect(mod.runFullRoast(CFG(), ZERO, "k3y", "SYS")).rejects.toThrow("credit balance is too low");
-    expect(fs.existsSync(STORE)).toBe(false);
+    await expect(mod.runFullRoast(CFG(), ZERO, "k3y", now)).rejects.toThrow("in 20 minutes");
+  });
+
+  it("never starts a second teardown by itself when the start fails", async () => {
+    const fetch = pageroast([], { status: 502, body: {} });
+    vi.stubGlobal("fetch", fetch);
+    await expect(mod.runFullRoast(CFG(), ZERO, "k3y", now)).rejects.toThrow("502");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the reason once a teardown works again", async () => {
+    fs.writeFileSync(TRIES, JSON.stringify({ [ZERO]: { at: AT, why: "it broke" } }));
+    vi.stubGlobal("fetch", pageroast([done]));
+    await mod.runFullRoast(CFG(), ZERO, "k3y", now);
+    expect(mod.readRoastTries()[ZERO].why).toBeNull();
   });
 
   it("reads a store a hand edit broke as no teardowns at all", () => {
@@ -204,49 +204,12 @@ describe("one site's full teardown (collector#372)", () => {
   });
 });
 
-describe("the prompt stays Quarry's own (collector#372)", () => {
-  it("reads a checkout's prompts/full.md when COLLECTOR_FULL_PROMPT names one", async () => {
-    fs.writeFileSync(PROMPT, "# From the checkout\nOnly this.");
-    expect(await mod.fullPrompt()).toContain("Only this.");
-  });
-
-  it("fetches prompts/full.md from the repo the setting names, so no copy of it lives here", async () => {
-    fs.mkdirSync(BIN, { recursive: true });
-    const gh = path.join(BIN, "gh");
-    fs.writeFileSync(gh, `#!/bin/sh\nprintf '%s\\n' "$@" > ${ARGS}\nprintf '%s\\n' "# From the prompt's own repo"\n`);
-    fs.chmodSync(gh, 0o755);
-    delete process.env.COLLECTOR_FULL_PROMPT;
-    try {
-      expect(await mod.fullPrompt()).toContain("From the prompt's own repo");
-      const called = fs.readFileSync(ARGS, "utf8");
-      expect(called).toContain("repos/example/roasts/contents/prompts/full.md");
-    } finally {
-      process.env.COLLECTOR_FULL_PROMPT = PROMPT;
-    }
-  });
-
-  it("says so when the prompt cannot be read, rather than roasting with nothing", async () => {
-    fs.mkdirSync(BIN, { recursive: true });
-    const gh = path.join(BIN, "gh");
-    fs.writeFileSync(gh, "#!/bin/sh\nexit 1\n");
-    fs.chmodSync(gh, 0o755);
-    delete process.env.COLLECTOR_FULL_PROMPT;
-    try {
-      await expect(mod.fullPrompt()).rejects.toThrow("could not read prompts/full.md from example/roasts");
-    } finally {
-      process.env.COLLECTOR_FULL_PROMPT = PROMPT;
-    }
-  });
-
-  it("names the setting when nothing says where the prompt is", async () => {
-    const repo = process.env[mod.PROMPT_REPO_ENV];
-    delete process.env.COLLECTOR_FULL_PROMPT;
-    delete process.env[mod.PROMPT_REPO_ENV];
-    try {
-      await expect(mod.fullPrompt()).rejects.toThrow(mod.PROMPT_REPO_ENV);
-    } finally {
-      process.env.COLLECTOR_FULL_PROMPT = PROMPT;
-      if (repo !== undefined) process.env[mod.PROMPT_REPO_ENV] = repo;
+describe("Collector holds no roaster of its own (collector#87)", () => {
+  it("names no model, no model vendor and no prompt", () => {
+    for (const f of ["lib/server/full-roast.ts", "lib/server/reroast.ts", "scripts/full-roast.ts"]) {
+      expect(fs.readFileSync(path.join(process.cwd(), f), "utf8"), f).not.toMatch(
+        /anthropic|claude|prompts?\b|COLLECTOR_FULL/i,
+      );
     }
   });
 });
@@ -427,6 +390,13 @@ describe("the Roast pill reads only the full teardown (collector#371)", () => {
   it("shows N/A for a site with no teardown", () => {
     expect(render([svc(null)])).toMatch(/<span class="col-roast sub"><span class="faint">N\/A<\/span><\/span>/);
     expect(render([svc(null)])).not.toContain("—");
+  });
+
+  it("shows a failed roast beside the old score, with the reason, and only then", () => {
+    const html = render([svc(FULL, { roast_failed: "PageRoast answered 502" })]);
+    expect(pill(html)).toContain(">74<");
+    expect(html).toMatch(/roast-failed"[^>]*data-tip="PageRoast answered 502"[^>]*>failed</);
+    expect(render([svc(FULL)])).not.toContain("roast-failed");
   });
 
   it("has no per-service roast setting: N/A comes only from a missing teardown", () => {

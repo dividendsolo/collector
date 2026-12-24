@@ -1,6 +1,6 @@
 import { type FullRoast, teardownFixes, teardownScore, teardownScoreAfter } from "../full-roast";
 import { config, type Service } from "./config";
-import { readFullRoasts } from "./full-roast";
+import { readFullRoasts, readRoastTries, roastKey } from "./full-roast";
 import { fetchWithTimeout, why } from "./http";
 import { once } from "./store";
 
@@ -18,6 +18,7 @@ export interface Checked {
   paid: boolean;
   checked?: "online" | "slow" | "down";
   full?: FullRoast | null;
+  roast_failed?: string | null;
   [key: string]: unknown;
 }
 
@@ -107,9 +108,11 @@ export function checkServices(): Promise<Checked[]> {
       .then((list) => {
         for (const line of serviceLogLines(list)) console.log(line);
         const roasts = readFullRoasts();
+        const tries = roastKey() ? readRoastTries() : {};
         state.list = confirmDown(list, state.list).map((s) => ({
           ...s,
           full: roasts[s.url] ? teardownOf(s.url, roasts[s.url]) : null,
+          roast_failed: tries[s.url]?.why ?? null,
         }));
         return state.list;
       })

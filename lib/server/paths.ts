@@ -45,6 +45,7 @@ export const BRIEFS_PATH = path.join(STATE_DIR, "briefs.json");
 export const INBOX_PATH = path.join(STATE_DIR, "inbox.json");
 export const JOG_RUNS_PATH = path.join(STATE_DIR, "jog-runs.json");
 export const FULL_ROASTS_PATH = path.join(STATE_DIR, "full-roasts.json");
+export const ROAST_TRIES_PATH = path.join(STATE_DIR, "roast-tries.json");
 export const FOCUS_PATH = path.join(STATE_DIR, "focus.json");
 export const FIXED_JOBS_PATH = path.join(STATE_DIR, "fixed-jobs.json");
 export const CARD_SESSIONS_PATH = path.join(STATE_DIR, "session-cards.json");
