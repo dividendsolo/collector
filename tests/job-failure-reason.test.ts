@@ -202,7 +202,7 @@ describe("a launchd job that fails is raised (the owner, 2026-12-16)", () => {
     expect(row(launchd)?.group).toBe("jobs");
   });
 
-  it("still holds back one failure of a job that counts its streak", () => {
-    expect(row({ ...job, failure_streak: 1 })).toBeUndefined();
+  it("raises the first failure of a job that counts its streak", () => {
+    expect(row({ ...job, failure_streak: 1 })?.group).toBe("jobs");
   });
 });

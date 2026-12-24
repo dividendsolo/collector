@@ -424,7 +424,7 @@ describe("warnings", () => {
     });
     expect(w.some((x) => x.text.includes("same script"))).toBe(false);
   });
-  it("leaves a job off Priority tasks after one failed run, and raises it on the second in a row", () => {
+  it("raises a job on Priority tasks from its first failed run", () => {
     const at = (failure_streak: number) =>
       warnings({
         machines: [
@@ -449,8 +449,8 @@ describe("warnings", () => {
         x: null,
         ai: [],
       } as never).filter((x) => x.group === "jobs");
-    expect(at(1)).toEqual([]);
-    expect(at(2).map((x) => x.text)).toEqual(["Analytics GSC inspect failed on buildbox: it timed out"]);
+    for (const streak of [1, 2])
+      expect(at(streak).map((x) => x.text)).toEqual(["Analytics GSC inspect failed on buildbox: it timed out"]);
   });
   it("raises the GitHub REST limit in Needs attention, as it does GraphQL", () => {
     const w = warnings({
