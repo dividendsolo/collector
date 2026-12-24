@@ -22,6 +22,7 @@ import {
   type Config,
   config,
   configToWrite,
+  enabled,
   projectRepos,
   type Service,
   type StoreSource,
@@ -66,8 +67,6 @@ const writeEnv = (changes: Record<string, string | null>) => {
   }
   saveStateText(ENV_PATH, `${kept.join("\n")}\n`, 0o600);
 };
-
-const on = (v: unknown, fallback: boolean): boolean => (v === "yes" ? true : v === "no" ? false : fallback);
 
 const text = (v: unknown, id: string): string => {
   if (typeof v !== "string") throw new SettingsError(`${id} needs a value`);
@@ -173,7 +172,7 @@ export function settingsView(cfg: Config = config(), env: Record<string, string>
       question: "Use the GitHub account gh is signed in to?",
       shows: "Cards, pull requests, merges, CI and deploys from GitHub",
       kind: "tick",
-      value: on(cfg.github, true),
+      value: enabled(cfg, "github"),
     },
     {
       id: "cards",
@@ -183,7 +182,7 @@ export function settingsView(cfg: Config = config(), env: Record<string, string>
       value: typeof cfg.cards === "string" && CARDS_KINDS.includes(cfg.cards) ? cfg.cards : "local",
       choices: [
         { value: "local", label: "a card store on this Mac" },
-        ...(on(cfg.github, true) ? [{ value: "github", label: "GitHub issues" }] : []),
+        ...(enabled(cfg, "github") ? [{ value: "github", label: "GitHub issues" }] : []),
         { value: "server", label: "a card store on a server you run" },
       ],
     },
@@ -206,21 +205,21 @@ export function settingsView(cfg: Config = config(), env: Record<string, string>
       question: "Monitor the Hermes cron jobs and profiles found here?",
       shows: "The Cron Jobs page, the profiles and the Hermes gateway row",
       kind: "tick",
-      value: on(cfg.hermes, true),
+      value: enabled(cfg, "hermes"),
     },
     {
       id: "crew",
       question: "Monitor the crew's build and review agents?",
       shows: "The Crew page",
       kind: "tick",
-      value: on(cfg.crew, true),
+      value: enabled(cfg, "crew"),
     },
     {
       id: "scheduled",
       question: "Monitor your own launchd and crontab jobs?",
       shows: "Your own launchd and crontab jobs",
       kind: "tick",
-      value: on(cfg.scheduled, true),
+      value: enabled(cfg, "scheduled"),
     },
     {
       id: "machines",
@@ -466,7 +465,7 @@ const applyAnswer = (cfg: Config, env: Record<string, string>, changes: Changes,
       const pick = text(value, id);
       if (!(CARDS_KINDS as readonly string[]).includes(pick))
         throw new SettingsError(`cards: ${pick} is not one of ${CARDS_KINDS.join(", ")}`);
-      if (pick === "github" && cfg.github === "no")
+      if (pick === "github" && !enabled(cfg, "github"))
         throw new SettingsError(
           "GitHub issues need the GitHub answer: turn GitHub on first, or keep the cards on this Mac",
         );

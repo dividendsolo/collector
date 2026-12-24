@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { clockDay, clockTime, dateTime } from "@/lib/clock";
 import { type Focus, focusCaption, focusCards, focusEmptyText } from "@/lib/focus";
 import { calendarDay, daysAgo, money, monthly, prio } from "@/lib/format";
@@ -1015,7 +1015,6 @@ export function ProposalsPage() {
   const { data, mutate } = useApi<ProposalsRead>("/api/proposals");
   const [form, setForm] = useState<Draft | null>(null);
   const mac = useSide() === "mac";
-  const cols = mac ? 10 : 9;
   const list: Proposal[] = data?.proposals || [];
   const open: { currency: string; total: number }[] = data?.pipeline || [];
   const checksFor = (p: Proposal): Check[] => data?.checks?.[p.id] || [];
@@ -1082,188 +1081,177 @@ export function ProposalsPage() {
           )}
         </div>
         <div className="wrap proposals">
-          <table className="proposals">
-            <thead>
-              <tr>
-                <th>Client</th>
-                <th>Title</th>
-                <th className="num">Amount</th>
-                <th>Status</th>
-                <th>Checks</th>
-                <th>Sent</th>
-                <th>Decided</th>
-                <th>Inquiry received</th>
-                <th>Notes</th>
-                {mac ? <th /> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {!data ? (
-                <SkelRows n={4} cols={cols} />
-              ) : list.length ? (
-                list.map((p) => {
-                  const checks = checksFor(p);
-                  return (
-                    <Fragment key={p.id}>
-                      <tr id={proposalRowId(p.id)}>
-                        <td className="name">
-                          {p.client}
-                          {p.email ? <span className="sub">{p.email}</span> : null}
-                        </td>
-                        <td className="name wide">{p.title}</td>
-                        <td className="num mono">
-                          <Money>{money(p.amount, p.currency)}</Money>
-                        </td>
-                        <td>
-                          <span
-                            className={`pill ${STATUS_PILL[p.status][0]}`.trim()}
-                            {...(p.status === "waiting"
-                              ? { "data-tip": "", "data-tip-title": "Waiting for customer response" }
-                              : {})}
-                          >
-                            <span className="dot" />
-                            {STATUS_PILL[p.status][1]}
-                          </span>
-                        </td>
-                        <td className="checks">
-                          {checks.length ? (
-                            <span
-                              className="check-badge"
-                              role="img"
-                              data-tone={checkTone(checks)}
-                              data-tip=""
-                              data-tip-title={`The four checks: ${checkBadge(checks)}`}
-                              data-tip-groups={JSON.stringify(
-                                (
-                                  [
-                                    ["missing", "Missing"],
-                                    ["flagged", "Flagged"],
-                                    ["passed", "Passed"],
-                                  ] as const
-                                )
-                                  .map(([state, title]) => ({
-                                    title,
-                                    tone: state,
-                                    items: checks
-                                      .filter((c) => c.state === state)
-                                      .map((c) => [
-                                        c.reason,
-                                        state === "missing" ? `Ask: ${CHECK_QUESTIONS[c.name]}` : "",
-                                      ]),
-                                  }))
-                                  .filter((group) => group.items.length),
-                              )}
-                              aria-label={`The four checks on ${p.title}: ${checkBadge(checks)}`}
-                            >
-                              {checkBadge(checks)}
-                            </span>
-                          ) : (
-                            <span className="sub">—</span>
-                          )}
-                        </td>
-                        <td className="mono">{p.sent_at || "—"}</td>
-                        <td className="mono">{p.decided_at || "—"}</td>
-                        <td className="mono">{p.inquiry_at || "—"}</td>
-                        <td className="notes">
-                          {p.notes ? (
-                            <span className="clamp" data-tip={p.notes} data-tip-title="Notes">
-                              {p.notes}
-                            </span>
-                          ) : (
-                            <span className="sub">—</span>
-                          )}
-                          {p.source ? (
-                            <a
-                              className="plain sub"
-                              href={`/api/proposals/source?path=${encodeURIComponent(p.source)}`}
-                              target="_blank"
-                              rel="noopener"
-                            >
-                              Full email
-                            </a>
-                          ) : null}
-                        </td>
-                        {mac ? (
-                          <td className="actions">
-                            {p.status === "draft" ? (
-                              <button
-                                className="btn icon-btn"
-                                type="button"
-                                data-tip=""
-                                data-tip-title={
-                                  p.email ? "Send a proposal as email" : "No email address for this client"
-                                }
-                                aria-label={
-                                  p.email
-                                    ? `Send proposal for ${p.title} to ${p.email}`
-                                    : `No email address to send ${p.title} to`
-                                }
-                                aria-disabled={p.email ? undefined : true}
-                                onClick={() => {
-                                  if (p.email) send(p);
-                                }}
-                              >
-                                <Icon name="send" />
-                              </button>
+          <div className="proposal-lanes">
+            {PROPOSAL_STATUSES.map((s) => {
+              const items = list.filter((p) => p.status === s);
+              return (
+                <section className="proposal-lane" data-status={s} key={s}>
+                  <header className="proposal-lane-head">
+                    <h3
+                      {...(s === "waiting"
+                        ? { "data-tip": "", "data-tip-title": "Waiting for customer response" }
+                        : {})}
+                    >
+                      {STATUS_PILL[s][1]}
+                    </h3>
+                    <span className="count">{items.length}</span>
+                  </header>
+                  <div className="proposal-lane-cards">
+                    {!data ? (
+                      <span className="skel" />
+                    ) : (
+                      items.map((p) => {
+                        const checks = checksFor(p);
+                        return (
+                          <article className="proposal-card" id={proposalRowId(p.id)} key={p.id}>
+                            <div className="proposal-card-head">
+                              <div className="proposal-card-name">
+                                <span className="proposal-client">{p.client}</span>
+                                {p.email ? <span className="sub">{p.email}</span> : null}
+                              </div>
+                              <span className="proposal-card-amount">
+                                <Money>{money(p.amount, p.currency)}</Money>
+                              </span>
+                            </div>
+                            <div className="proposal-card-title">{p.title}</div>
+                            {checks.length || p.inquiry_at ? (
+                              <div className="proposal-card-meta">
+                                {checks.length ? (
+                                  <span
+                                    className="check-badge"
+                                    role="img"
+                                    data-tone={checkTone(checks)}
+                                    data-tip=""
+                                    data-tip-title={`The four checks: ${checkBadge(checks)}`}
+                                    data-tip-groups={JSON.stringify(
+                                      (
+                                        [
+                                          ["missing", "Missing"],
+                                          ["flagged", "Flagged"],
+                                          ["passed", "Passed"],
+                                        ] as const
+                                      )
+                                        .map(([state, title]) => ({
+                                          title,
+                                          tone: state,
+                                          items: checks
+                                            .filter((c) => c.state === state)
+                                            .map((c) => [
+                                              c.reason,
+                                              state === "missing" ? `Ask: ${CHECK_QUESTIONS[c.name]}` : "",
+                                            ]),
+                                        }))
+                                        .filter((group) => group.items.length),
+                                    )}
+                                    aria-label={`The four checks on ${p.title}: ${checkBadge(checks)}`}
+                                  >
+                                    {checkBadge(checks)}
+                                  </span>
+                                ) : null}
+                                {p.inquiry_at ? (
+                                  <span
+                                    className="sub proposal-inquiry"
+                                    data-tip={p.inquiry_at}
+                                    data-tip-title="Inquiry received"
+                                  >
+                                    Inquiry received {p.inquiry_at}
+                                  </span>
+                                ) : null}
+                              </div>
                             ) : null}
-                            {p.status === "pending" ? (
-                              <>
-                                <button
-                                  className="btn"
-                                  type="button"
-                                  aria-label={`Approve ${p.title}`}
-                                  onClick={() => decide(p, "approved")}
-                                >
-                                  Approve
-                                </button>
-                                <button
-                                  className="btn"
-                                  type="button"
-                                  aria-label={`Reject ${p.title}`}
-                                  onClick={() => decide(p, "rejected")}
-                                >
-                                  Reject
-                                </button>
-                              </>
+                            {p.notes ? (
+                              <span className="clamp" data-tip={p.notes} data-tip-title="Notes">
+                                {p.notes}
+                              </span>
                             ) : null}
-                            <button
-                              className="btn icon-btn"
-                              type="button"
-                              data-tip=""
-                              data-tip-title="Edit"
-                              aria-label={`Edit ${p.title}`}
-                              onClick={() => setForm(asDraft(p))}
-                            >
-                              <Icon name="pencil" />
-                            </button>
-                            <button
-                              className="btn icon-btn"
-                              type="button"
-                              data-tip=""
-                              data-tip-title="Delete"
-                              aria-label={`Delete ${p.title}`}
-                              onClick={() => remove(p)}
-                            >
-                              <Icon name="trash" />
-                            </button>
-                          </td>
-                        ) : null}
-                      </tr>
-                    </Fragment>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={cols}>
-                    <div className="soon">
-                      <b>No proposals yet.</b>
-                      <span>Add the first one: its client, its title and what it is worth.</span>
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                            {p.source || mac ? (
+                              <div className="proposal-card-foot">
+                                {p.source ? (
+                                  <a
+                                    className="plain sub"
+                                    href={`/api/proposals/source?path=${encodeURIComponent(p.source)}`}
+                                    target="_blank"
+                                    rel="noopener"
+                                  >
+                                    Full email
+                                  </a>
+                                ) : null}
+                                {mac ? (
+                                  <div className="actions">
+                                    {p.status === "draft" ? (
+                                      <button
+                                        className="btn icon-btn"
+                                        type="button"
+                                        data-tip=""
+                                        data-tip-title={
+                                          p.email ? "Send a proposal as email" : "No email address for this client"
+                                        }
+                                        aria-label={
+                                          p.email
+                                            ? `Send proposal for ${p.title} to ${p.email}`
+                                            : `No email address to send ${p.title} to`
+                                        }
+                                        aria-disabled={p.email ? undefined : true}
+                                        onClick={() => {
+                                          if (p.email) send(p);
+                                        }}
+                                      >
+                                        <Icon name="send" />
+                                      </button>
+                                    ) : null}
+                                    {p.status === "pending" ? (
+                                      <>
+                                        <button
+                                          className="btn"
+                                          type="button"
+                                          aria-label={`Approve ${p.title}`}
+                                          onClick={() => decide(p, "approved")}
+                                        >
+                                          Approve
+                                        </button>
+                                        <button
+                                          className="btn"
+                                          type="button"
+                                          aria-label={`Reject ${p.title}`}
+                                          onClick={() => decide(p, "rejected")}
+                                        >
+                                          Reject
+                                        </button>
+                                      </>
+                                    ) : null}
+                                    <button
+                                      className="btn icon-btn"
+                                      type="button"
+                                      data-tip=""
+                                      data-tip-title="Edit"
+                                      aria-label={`Edit ${p.title}`}
+                                      onClick={() => setForm(asDraft(p))}
+                                    >
+                                      <Icon name="pencil" />
+                                    </button>
+                                    <button
+                                      className="btn icon-btn"
+                                      type="button"
+                                      data-tip=""
+                                      data-tip-title="Delete"
+                                      aria-label={`Delete ${p.title}`}
+                                      onClick={() => remove(p)}
+                                    >
+                                      <Icon name="trash" />
+                                    </button>
+                                  </div>
+                                ) : null}
+                              </div>
+                            ) : null}
+                          </article>
+                        );
+                      })
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
         </div>
       </section>
       {mac && form ? (
