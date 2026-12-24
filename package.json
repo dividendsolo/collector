@@ -15,6 +15,7 @@
     "lint": "biome check . && bin/no-comments && bin/token-lint",
     "format": "biome check --write .",
     "test": "vitest run",
+    "test:scope": "bin/test-scope",
     "check": "bun run typecheck && bun run lint && bun run test",
     "check:config": "bun scripts/check-config.ts",
     "settings": "bun scripts/settings.ts",

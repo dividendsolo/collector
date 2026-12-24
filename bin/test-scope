@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from glob import glob
+from pathlib import Path
+
+TIMING = re.compile(r"setup_ms=(\d+)\s+spawn_ms=(\d+)\s+code=(-?\d+|null)")
+
+
+def table(rows, right_justified):
+    widths = [max(len(str(row[i])) for row in rows) for i in range(len(rows[0]))]
+    lines = []
+    for index, row in enumerate(rows):
+        cells = []
+        for column, cell in enumerate(row):
+            text = str(cell)
+            cells.append(text.rjust(widths[column]) if column in right_justified else text.ljust(widths[column]))
+        lines.append("  ".join(cells).rstrip())
+        if index == 0:
+            lines.append("  ".join("-" * width for width in widths))
+    return "\n".join(lines)
+
+
+def relative(name):
+    try:
+        return str(Path(name).resolve().relative_to(Path.cwd().resolve()))
+    except ValueError:
+        return name
+
+
+def main():
+    args = sys.argv[1:]
+    install = "--install" in args
+    patterns = [arg for arg in args if arg != "--install"]
+    if install and "tests/install*.test.ts" not in patterns:
+        patterns.insert(0, "tests/install*.test.ts")
+    files = []
+    for pattern in patterns:
+        expanded = sorted(glob(pattern))
+        files.extend(expanded if expanded else [pattern])
+    env = os.environ.copy()
+    if install:
+        env["COLLECTOR_TEST_TIMING"] = "1"
+    handle, report_path = tempfile.mkstemp(prefix="collector-test-scope-", suffix=".json")
+    os.close(handle)
+    command = ["bun", "x", "vitest", "run", "--reporter=json", f"--outputFile={report_path}", *files]
+    started = time.monotonic()
+    run = subprocess.run(command, env=env, capture_output=True, text=True)
+    wall = time.monotonic() - started
+    raw = ""
+    try:
+        raw = Path(report_path).read_text()
+    except FileNotFoundError:
+        raw = ""
+    finally:
+        if os.path.exists(report_path):
+            os.unlink(report_path)
+    if not raw.strip():
+        sys.stdout.write(run.stdout)
+        sys.stderr.write(run.stderr)
+        sys.exit(run.returncode or 1)
+    try:
+        report = json.loads(raw)
+    except json.JSONDecodeError:
+        sys.stdout.write(run.stdout)
+        sys.stderr.write(run.stderr)
+        sys.stderr.write("test-scope: vitest wrote no readable JSON report\n")
+        sys.exit(run.returncode or 1)
+    file_rows = []
+    tests = []
+    for result in report.get("testResults", []):
+        name = relative(result.get("name", ""))
+        assertions = result.get("assertionResults", [])
+        total_ms = sum(assertion.get("duration") or 0 for assertion in assertions)
+        start = result.get("startTime") or 0
+        end = result.get("endTime") or start
+        passed = sum(1 for assertion in assertions if assertion.get("status") == "passed")
+        failed = sum(1 for assertion in assertions if assertion.get("status") == "failed")
+        file_rows.append(
+            {
+                "file": name,
+                "tests": len(assertions),
+                "passed": passed,
+                "failed": failed,
+                "sum_s": total_ms / 1000,
+                "wall_s": max(0, end - start) / 1000,
+            }
+        )
+        for assertion in assertions:
+            tests.append(
+                {
+                    "file": name,
+                    "name": assertion.get("fullName") or assertion.get("title") or "",
+                    "status": assertion.get("status", ""),
+                    "ms": assertion.get("duration") or 0,
+                }
+            )
+    file_rows.sort(key=lambda row: (-row["sum_s"], row["file"]))
+    total_tests = sum(row["tests"] for row in file_rows)
+    total_passed = sum(row["passed"] for row in file_rows)
+    total_failed = sum(row["failed"] for row in file_rows)
+    total_ms = sum(test["ms"] for test in tests)
+    print(f"Scope: {len(file_rows)} files, {total_tests} tests ({total_passed} passed, {total_failed} failed)")
+    print(f"Wall: {wall:.2f} s; sum of test durations: {total_ms / 1000:.2f} s")
+    if file_rows:
+        print()
+        print("Per-file duration (slowest first):")
+        rows = [["file", "tests", "passed", "failed", "sum_s", "wall_s"]]
+        for row in file_rows:
+            rows.append(
+                [
+                    row["file"],
+                    row["tests"],
+                    row["passed"],
+                    row["failed"],
+                    f"{row['sum_s']:.2f}",
+                    f"{row['wall_s']:.2f}",
+                ]
+            )
+        print(table(rows, {1, 2, 3, 4, 5}))
+    slowest = sorted(tests, key=lambda test: -test["ms"])[:15]
+    if slowest:
+        print()
+        print("Slowest tests:")
+        rows = [["ms", "status", "file", "test"]]
+        for test in slowest:
+            rows.append([f"{test['ms']:.0f}", test["status"], test["file"], test["name"]])
+        print(table(rows, {0}))
+    if install:
+        matches = TIMING.findall(f"{run.stdout}\n{run.stderr}")
+        setup_ms = sum(int(match[0]) for match in matches)
+        spawn_ms = sum(int(match[1]) for match in matches)
+        in_test_ms = max(0, total_ms - setup_ms - spawn_ms)
+        codes = {}
+        for match in matches:
+            codes[match[2]] = codes.get(match[2], 0) + 1
+        print()
+        print("frameWorld timing (COLLECTOR_TEST_TIMING=1):")
+        rows = [["worlds", "setup_s", "spawn_s", "in_test_s", "total_test_s"]]
+        rows.append(
+            [
+                len(matches),
+                f"{setup_ms / 1000:.2f}",
+                f"{spawn_ms / 1000:.2f}",
+                f"{in_test_ms / 1000:.2f}",
+                f"{total_ms / 1000:.2f}",
+            ]
+        )
+        print(table(rows, {0, 1, 2, 3, 4}))
+        if codes:
+            counts = ", ".join(f"code={code}: {count}" for code, count in sorted(codes.items()))
+            print(f"world exit codes: {counts}")
+    sys.exit(run.returncode)
+
+
+if __name__ == "__main__":
+    main()

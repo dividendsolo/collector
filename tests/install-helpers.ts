@@ -98,6 +98,8 @@ export function frameWorld(
     xcodeEats?: boolean;
   } = { kiri: true, brew: true },
 ) {
+  const timed = process.env.COLLECTOR_TEST_TIMING === "1";
+  const setupStart = timed ? Date.now() : 0;
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "collector-frame-")));
   const home = path.join(dir, "home");
   const bin = path.join(dir, "bin");
@@ -296,6 +298,8 @@ exit 1
   const [program, ...argv] = tools.tty
     ? ["python3", "-c", IN_A_TERMINAL, ...command]
     : ["python3", "-c", NO_TERMINAL, ...command];
+  const setupMs = timed ? Date.now() - setupStart : 0;
+  const spawnStart = timed ? Date.now() : 0;
   const r = spawnSync(program, argv, {
     cwd: ROOT,
     encoding: "utf8",
@@ -313,6 +317,10 @@ exit 1
       ...(tools.menu ? {} : { COLLECTOR_NO_MENU: "1" }),
     },
   });
+  if (timed) {
+    const spawnMs = Date.now() - spawnStart;
+    process.stderr.write(`setup_ms=${setupMs} spawn_ms=${spawnMs} code=${r.status}\n`);
+  }
   if (r.error || r.signal === "SIGKILL")
     throw new Error(
       `install.sh did not finish: status ${r.status}, signal ${r.signal}, error ${r.error?.message ?? "none"}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`,
