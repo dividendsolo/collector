@@ -3,17 +3,32 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { clockTime } from "../clock";
 import type { PriorityAction, PrioritySourceRow } from "../priority";
+import { providerLimit } from "../provider-limit";
 import { isRead, type LabelFailure, type MachineRecord } from "../snapshot";
 import { expandHome } from "./paths";
 import { runText } from "./run";
 
 export const LABEL_FAILURES_DIR = "~/.hermes/label-failures";
-export const RETRY_LABELS: PriorityAction = {
-  kind: "post",
-  label: "Retry",
-  busy: "Retrying…",
-  post: "/api/label-retry",
-};
+export const canRetry = (f: LabelFailure): boolean =>
+  USAGE_OUT.test(f.error) || NOT_ANSWERING.test(f.error) || providerLimit(f.error) !== null;
+
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+export function retryAction(failures: LabelFailure[]): PriorityAction {
+  const checks = failures.filter((f) => f.action === "check").length;
+  const labels = failures.length - checks;
+  const what = [
+    ...(checks ? [`the waiting crew's check of ${count(checks, "card")}`] : []),
+    ...(labels ? [`saving the label on ${count(labels, "card")}`] : []),
+  ];
+  return {
+    kind: "post",
+    icon: "retry",
+    label: `Retry ${what.join(" and ")}`,
+    ...(checks ? { tip: `The crew checks ${checks === 1 ? "it" : "them"} again on its next run.` } : {}),
+    post: "/api/label-retry",
+  };
+}
 
 const RETRY_STEPS: Record<LabelFailure["action"], string[]> = {
   add: ["--add", "--remove"],
@@ -70,14 +85,16 @@ export function labelFailureRows(machines: MachineRecord[], now = Date.now()): P
       const text = usage
         ? `Waiting crew stopped: Hermes usage ran out${usageResets(last, now)}. ${fails.length === 1 ? "1 card" : `${fails.length} cards`} not checked`
         : `${last.action === "check" ? "Waiting crew couldn't check" : "Couldn't label"} ${what}: ${reasonOf(last, down)}`;
-      const debug: PriorityAction = { kind: "debug", debug: { labels: { machine: m.name } } };
       return {
         group: "cant-work",
         level: "error",
         text,
         ...(usage ? { tip: { title: text, text: last.error, facts: [["Cards", refs]] } } : {}),
         since: fails[0].at,
-        ...(m.local ? { act: RETRY_LABELS, more: debug } : { act: debug }),
+        act:
+          m.local && canRetry(last)
+            ? retryAction((m.label_failures ?? []).filter(canRetry))
+            : { kind: "debug", debug: { labels: { machine: m.name } } },
       };
     });
   });
@@ -91,7 +108,7 @@ export function labelFailurePrompt(where: string, failures: LabelFailure[]): str
   return [
     `A card label did not save, or a card's check failed, on ${where}. Find out why and say it plainly; do not retry it yourself.`,
     ...lines,
-    `Each failure is a file in ${LABEL_FAILURES_DIR} there. Check whether the card store's machine was reachable at that time.`,
+    `Each failure is a file in ${LABEL_FAILURES_DIR} there. Check whether the card store's machine was reachable at that time. Once the cause is fixed, delete the card's file, so the next run takes the card; leave the file while it is not.`,
   ].join("\n");
 }
 

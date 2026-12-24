@@ -329,6 +329,7 @@
     display: block;
     width: 14px;
     height: 14px;
+    margin: 0;
     flex: none;
   }
   .btn.danger {

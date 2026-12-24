@@ -25,7 +25,7 @@ import { BlurText, Icon, PanelHead } from "./ui";
 import { withViewTransition } from "./view-transition";
 import { useWaiting } from "./waiting";
 
-function AlertAction({ action, done }: { action: { label: string; post: string; busy?: string }; done: () => void }) {
+function AlertAction({ action, done }: { action: Extract<PriorityAction, { kind: "post" }>; done: () => void }) {
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState("");
   const click = async () => {
@@ -44,9 +44,23 @@ function AlertAction({ action, done }: { action: { label: string; post: string; 
   return (
     <span className="act">
       {why ? <span className="why">{why}</span> : null}
-      <button className="btn" type="button" onClick={click} disabled={busy}>
-        {busy ? (action.busy ?? "Starting…") : action.label}
-      </button>
+      {action.icon ? (
+        <button
+          className="btn icon-btn"
+          type="button"
+          onClick={click}
+          disabled={busy}
+          data-tip={action.tip ?? ""}
+          data-tip-title={action.label}
+          aria-label={action.label}
+        >
+          <Icon name={action.icon} />
+        </button>
+      ) : (
+        <button className="btn" type="button" onClick={click} disabled={busy}>
+          {busy ? (action.busy ?? "Starting…") : action.label}
+        </button>
+      )}
     </span>
   );
 }
@@ -388,7 +402,6 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
                   </span>
                 ) : null}
                 <Since at={x.since} tone={x.tone} />
-                {x.more ? <RowAction action={x.more} done={onDone} /> : null}
                 {x.action ? <RowAction action={x.action} done={onDone} /> : <span className="act" />}
               </div>
             );

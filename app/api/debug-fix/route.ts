@@ -19,7 +19,7 @@ import {
   unblockPrompt,
 } from "@/lib/server/debug-fix";
 import { withSteps } from "@/lib/server/fix-step";
-import { labelFailureKey, labelFailurePrompt } from "@/lib/server/label-failures";
+import { canRetry, labelFailureKey, labelFailurePrompt } from "@/lib/server/label-failures";
 import { snapshot } from "@/lib/server/machines";
 import { json } from "@/lib/server/respond";
 import { route, write } from "@/lib/server/route";
@@ -128,12 +128,13 @@ export const POST = write(
     if (labelsRef) {
       const snap = await snapshot.get();
       const m = snap.machines.filter(isRead).find((x) => x.name === labelsRef.machine);
-      if (!m?.label_failures.length) return json({ ok: false, why: "every label is saved now: nothing to fix" }, 409);
+      const broken = m?.label_failures.filter((f) => !m.local || !canRetry(f)) ?? [];
+      if (!m || !broken.length) return json({ ok: false, why: "every label is saved now: nothing to fix" }, 409);
       const r = await openFixPane(
         labelFailureKey(m.name),
-        labelFailurePrompt(m.name, m.label_failures),
+        labelFailurePrompt(m.name, broken),
         `labels · ${m.name}`,
-        labelsTitle(m.label_failures),
+        labelsTitle(broken),
       );
       return json(r, r.ok ? 200 : 500);
     }

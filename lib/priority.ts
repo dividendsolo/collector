@@ -45,7 +45,7 @@ export type DebugTarget =
 
 export type PriorityAction =
   | { kind: "login"; login: { machine: string; provider: string; label: string } }
-  | { kind: "post"; label: string; post: string; busy?: string }
+  | { kind: "post"; label: string; post: string; busy?: string; icon?: "retry"; tip?: string }
   | { kind: "debug"; debug: DebugTarget; label?: string }
   | { kind: "ack"; key: string }
   | { kind: "go"; href: string; label?: string };
@@ -70,7 +70,6 @@ export interface PriorityRowBase {
   tone?: "" | "long" | "stuck";
   ack?: { key: string; next: string | null; again?: number };
   act?: PriorityAction;
-  more?: PriorityAction;
 }
 
 export const BLOCKERS_SHOWN = 2;
@@ -507,9 +506,9 @@ export function priorityRows(input: PriorityInputs = {}): Priorities {
 }
 
 function toRow(r: PrioritySourceRow, view: string, mac: boolean): PriorityRow {
-  const { act, more, ...row } = r;
+  const { act, ...row } = r;
   const ack: PriorityAction | undefined = r.ack ? { kind: "ack", key: r.ack.key } : undefined;
-  return { ...row, action: mac ? (act ?? ack) : ack, ...(mac && more ? { more } : {}), view };
+  return { ...row, action: mac ? (act ?? ack) : ack, view };
 }
 
 function openedAt(cards: { created?: string | null }[]): number | undefined {

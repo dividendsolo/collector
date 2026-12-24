@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { clockTime } from "@/lib/clock";
 import { priorityRows } from "@/lib/priority";
-import { labelFailurePrompt, labelFailureRows, retryLabels } from "@/lib/server/label-failures";
+import { canRetry, labelFailurePrompt, labelFailureRows, retryAction, retryLabels } from "@/lib/server/label-failures";
 import { warnings } from "@/lib/server/warnings";
 
 const base = { github: {}, cfg: {}, services: [], domains: [], ticketsError: null, x: null, ai: [] } as any;
@@ -29,8 +29,11 @@ describe("a card label that did not save", () => {
   it("names the card, the machine it could not reach and when", () => {
     const [row] = rowsOf([mac([fail(55)])]);
     expect(row.text).toMatch(/^Couldn't label beacon#55: buildbox was unreachable at 5:09\sPM$/);
-    expect(row).toMatchObject({ level: "error", since: AT, act: { label: "Retry", post: "/api/label-retry" } });
-    expect(row.more).toEqual({ kind: "debug", debug: { labels: { machine: "workmac" } } });
+    expect(row).toMatchObject({
+      level: "error",
+      since: AT,
+      act: { icon: "retry", label: "Retry saving the label on 1 card", post: "/api/label-retry" },
+    });
   });
 
   it("is one row for every card one cause stopped, and says the machine is down when it is down now", () => {
@@ -75,17 +78,35 @@ describe("a card label that did not save", () => {
     expect(row.text).toContain(`back at ${clockTime(new Date("2027-01-01T16:08:00Z"))}`);
   });
 
-  it("offers Retry only on the machine that holds the failure, and neither button on a phone", () => {
+  it("offers Retry only on the machine that holds the failure, and no button on a phone", () => {
     const [far] = rowsOf([{ ...mac([fail(55)]), local: false }]);
     expect(far.act?.kind).toBe("debug");
     const list = rowsOf([mac([fail(55)])]);
     expect(priorityRows({ warnings: list, mac: true }).live[0]).toMatchObject({
-      action: { label: "Retry" },
-      more: { kind: "debug" },
+      action: { icon: "retry" },
     });
     const [phone] = priorityRows({ warnings: list, mac: false }).live;
     expect(phone.action).toBeUndefined();
-    expect(phone.more).toBeUndefined();
+  });
+
+  it("has one button: Retry when nothing is broken in our code, the wrench when something is", () => {
+    const broken = fail(57, { action: "check", error: "HTTP 500: upstream" });
+    const rows = rowsOf([mac([fail(55), fail(56, { error: "HTTP 429: rate limit exceeded" }), broken])]);
+    expect(rows.map((r) => r.act?.kind)).toEqual(["post", "post", "debug"]);
+    expect(rows[0].act).toMatchObject({ label: "Retry saving the label on 2 cards" });
+    expect(canRetry(broken as any)).toBe(false);
+  });
+
+  it("says in the Retry hover what one click tries again, for every failure it covers", () => {
+    const check = { action: "check" as const };
+    expect(retryAction([fail(1, check), fail(2, check)] as any)).toMatchObject({
+      label: "Retry the waiting crew's check of 2 cards",
+      tip: "The crew checks them again on its next run.",
+    });
+    expect(retryAction([fail(1, check), fail(2)] as any)).toMatchObject({
+      label: "Retry the waiting crew's check of 1 card and saving the label on 1 card",
+    });
+    expect(retryAction([fail(1)] as any)).not.toHaveProperty("tip");
   });
 
   it("gives the session every card and its error", () => {
@@ -151,5 +172,14 @@ describe("collect.py", () => {
       fail(55),
       fail(56, { action: "check" }),
     ]);
+  });
+});
+
+describe("a row's buttons", () => {
+  const css = (file: string) => fs.readFileSync(path.join(process.cwd(), "app", file), "utf8");
+  it("center their icon and are all one height", () => {
+    expect(css("globals.css")).toMatch(/\.btn\.icon-btn \.i \{[^}]*margin: 0;/);
+    expect(css("panels/priority-tasks.css")).toMatch(/\.alert \.act \.btn:not\(\.icon-btn\) \{[^}]*height: 24px;/);
+    expect(css("panels/priority-tasks.css")).toMatch(/\.alert \.act \{[^}]*margin-block: -2px;/);
   });
 });
