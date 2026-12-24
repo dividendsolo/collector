@@ -28,11 +28,10 @@ export const POST = write(
     if ((await openFixes())[key]) return json({ ok: false, why: "this brief's walk is already open in tmux" }, 409);
     const sent = file.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2})(\d{2})(\d{2})Z/);
     const day = sent
-      ? dateTime(
-          `${sent[1]}-${sent[2]}-${sent[3]}T${sent[4]}:${sent[5]}:${sent[6]}Z`,
-          { month: "short", day: "numeric" },
-          "UTC",
-        )
+      ? dateTime(`${sent[1]}-${sent[2]}-${sent[3]}T${sent[4]}:${sent[5]}:${sent[6]}Z`, {
+          month: "short",
+          day: "numeric",
+        })
       : file;
     const r = await openFixPane(
       key,

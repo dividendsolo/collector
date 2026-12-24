@@ -127,7 +127,19 @@ describe("Walk it opens the brief's own skill on that brief (the owner, 2026-12-
     expect(walkPrompt("release-watch", "buildbox", BRIEF, "codex").startsWith("/skill:release-watch ")).toBe(true);
   });
 
+  it("dates the thread by the owner's clock, so an evening brief keeps the day in its title", async () => {
+    vi.stubEnv("TZ", "America/New_York");
+    try {
+      await send({ brief: "Release Watch", machine: "buildbox", file: "2026-12-18T032157Z-release-watch-eb5d8e.md" });
+      await send({ brief: "Release Watch", machine: "buildbox", file: "2026-12-18T140347Z-release-watch-0e114a.md" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(panes.opened.map((p) => p.name)).toEqual(["Release Watch · Dec 17", "Release Watch · Dec 18"]);
+  });
+
   it("opens one pane per brief, named for it", async () => {
+    vi.stubEnv("TZ", "UTC");
     const r = await send({ brief: "Release Watch", machine: "buildbox", file: BRIEF });
     expect(r.status).toBe(200);
     expect(panes.opened).toEqual([
@@ -137,6 +149,7 @@ describe("Walk it opens the brief's own skill on that brief (the owner, 2026-12-
         name: "Release Watch · Dec 2",
       },
     ]);
+    vi.unstubAllEnvs();
   });
 
   it("says the walk is already open instead of opening a second pane", async () => {
