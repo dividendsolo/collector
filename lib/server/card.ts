@@ -7,7 +7,7 @@ import { ghCli } from "./gh";
 import { once } from "./store";
 import { cardText } from "./text";
 
-type Tip = { title: string; text: string; url: string; status?: string };
+type Tip = { title: string; text: string; url: string; status?: string; facts?: [string, string][] };
 
 const cards = once("cards", () => new Map<string, { at: number; card: Tip }>());
 
