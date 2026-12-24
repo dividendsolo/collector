@@ -543,7 +543,7 @@ never read, so a typo cannot hide.
   `add` or `remove` — and goes on. Priority tasks then says which card and why, one row per cause, however many cards
   it stopped. Nothing retries by itself: Retry, on the machine that holds the file, saves the label once and removes
   the file, and the wrench opens a session on the errors. The row goes when the file does. A job
-  whose check of a card failed writes the same file with `action` `check`: the row reads "Couldn't check", and Retry
+  whose check of a card failed writes the same file with `action` `check`: the row reads "Waiting crew couldn't check", and Retry
   only removes the file, so the job's next run takes the card again.
   When the error is that the Hermes usage is used up, the row says so and when it is back, with the error and the cards
   in its hover.

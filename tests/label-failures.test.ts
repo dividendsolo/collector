@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { clockTime } from "@/lib/clock";
 import { priorityRows } from "@/lib/priority";
-import { labelFailurePrompt, retryLabels } from "@/lib/server/label-failures";
+import { labelFailurePrompt, labelFailureRows, retryLabels } from "@/lib/server/label-failures";
 import { warnings } from "@/lib/server/warnings";
 
 const base = { github: {}, cfg: {}, services: [], domains: [], ticketsError: null, x: null, ai: [] } as any;
@@ -22,7 +22,8 @@ const fail = (number: number, over = {}) => ({
   ...over,
 });
 const mac = (label_failures: object[]) => ({ name: "workmac", local: true, read_at: 1, label_failures });
-const rowsOf = (machines: object[]) => warnings({ ...base, machines }).filter((r) => r.text.startsWith("Couldn't"));
+const rowsOf = (machines: object[]) =>
+  warnings({ ...base, machines }).filter((r) => /^(Couldn't|Waiting crew)/.test(r.text));
 
 describe("a card label that did not save", () => {
   it("names the card, the machine it could not reach and when", () => {
@@ -45,7 +46,10 @@ describe("a card label that did not save", () => {
 
   it("says a check failed, apart from the labels, when the job could not check the card", () => {
     const rows = rowsOf([mac([fail(55, { action: "check", error: "no credits left" }), fail(56)])]);
-    expect(rows.map((r) => r.text.split(":")[0])).toEqual(["Couldn't check beacon#55", "Couldn't label beacon#56"]);
+    expect(rows.map((r) => r.text.split(":")[0])).toEqual([
+      "Waiting crew couldn't check beacon#55",
+      "Couldn't label beacon#56",
+    ]);
     expect(rows[0].text).toContain("no credits left");
   });
 
@@ -53,16 +57,21 @@ describe("a card label that did not save", () => {
     const said =
       "Your included Hermes usage for today is used up and your credits can't cover this request. It resets at Dec 24, 4:08 PM UTC. Add credits to keep going now.";
     const over = { action: "check", error: said };
-    const rows = rowsOf([mac([fail(55, over), fail(56, { ...over, at: AT + 60 })])]);
-    const back = clockTime(new Date("2026-12-24T16:08:00Z"));
-    expect(rows.map((r) => r.text)).toEqual([`Couldn't check 2 cards: Hermes usage ran out, back at ${back}`]);
+    const machines = [mac([fail(55, over), fail(56, { ...over, at: AT + 60 })])] as any;
+    const reset = Date.parse("2026-12-24T16:08:00Z");
+    const back = clockTime(new Date(reset));
+    const rows = labelFailureRows(machines, reset - 1);
+    expect(rows.map((r) => r.text)).toEqual([
+      `Waiting crew stopped: Hermes usage ran out, back at ${back}. 2 cards not checked`,
+    ]);
+    expect(labelFailureRows(machines, reset + 1)[0].text).toContain(`ran out, reset at ${back}.`);
     expect(rows[0].tip).toEqual({ title: rows[0].text, text: said, facts: [["Cards", "beacon#55, beacon#56"]] });
   });
 
   it("finds the reset in the next year when the usage ran out on New Year's Eve", () => {
     const at = Date.parse("2026-12-31T20:00:00Z") / 1000;
     const error = "Your included Hermes usage for today is used up. It resets at Jan 1, 4:08 PM UTC.";
-    const [row] = rowsOf([mac([fail(55, { action: "check", error, at })])]);
+    const [row] = labelFailureRows([mac([fail(55, { action: "check", error, at })])] as any, at * 1000);
     expect(row.text).toContain(`back at ${clockTime(new Date("2027-01-01T16:08:00Z"))}`);
   });
 

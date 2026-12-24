@@ -31,17 +31,16 @@ export const labelRef = (f: Pick<LabelFailure, "repo" | "number">) => `${f.repo}
 
 export const labelFailureKey = (machine: string) => `label/${machine}`;
 
-function usageResets(f: LabelFailure): string {
+function usageResets(f: LabelFailure, now: number): string {
   const m = f.error.match(RESETS);
   if (!m) return "";
   const failed = new Date(f.at * 1000);
   const year = failed.getUTCFullYear();
   const at = [year, year + 1].map((y) => Date.parse(`${m[1]} ${y} ${m[2]} UTC`)).find((t) => t >= failed.getTime());
-  return at ? `, back at ${clockTime(new Date(at))}` : "";
+  return at ? `, ${at > now ? "back at" : "reset at"} ${clockTime(new Date(at))}` : "";
 }
 
 function reasonOf(f: LabelFailure, down: ReadonlySet<string>): string {
-  if (USAGE_OUT.test(f.error)) return `Hermes usage ran out${usageResets(f)}`;
   const at = clockTime(new Date(f.at * 1000));
   const host = f.error.match(NOT_ANSWERING)?.[1];
   if (!host)
@@ -57,7 +56,7 @@ function causeOf(f: LabelFailure): string {
   return `${f.action === "check"} ${f.error.match(NOT_ANSWERING)?.[1] ?? f.error}`;
 }
 
-export function labelFailureRows(machines: MachineRecord[]): PrioritySourceRow[] {
+export function labelFailureRows(machines: MachineRecord[], now = Date.now()): PrioritySourceRow[] {
   const down = new Set(machines.filter((m) => !isRead(m)).map((m) => m.name));
   return machines.filter(isRead).flatMap((m) => {
     const causes = new Map<string, LabelFailure[]>();
@@ -67,8 +66,10 @@ export function labelFailureRows(machines: MachineRecord[]): PrioritySourceRow[]
       const last = fails[fails.length - 1];
       const usage = USAGE_OUT.test(last.error);
       const refs = fails.map(labelRef).join(", ");
-      const what = fails.length === 1 ? refs : `${fails.length} cards${usage ? "" : ` (${refs})`}`;
-      const text = `Couldn't ${last.action === "check" ? "check" : "label"} ${what}: ${reasonOf(last, down)}`;
+      const what = fails.length === 1 ? refs : `${fails.length} cards (${refs})`;
+      const text = usage
+        ? `Waiting crew stopped: Hermes usage ran out${usageResets(last, now)}. ${fails.length === 1 ? "1 card" : `${fails.length} cards`} not checked`
+        : `${last.action === "check" ? "Waiting crew couldn't check" : "Couldn't label"} ${what}: ${reasonOf(last, down)}`;
       const debug: PriorityAction = { kind: "debug", debug: { labels: { machine: m.name } } };
       return {
         group: "cant-work",
