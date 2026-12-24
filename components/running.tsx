@@ -223,59 +223,58 @@ function StateCell({ row }: { row: WorkRow }) {
   const deck = row.onDeck ?? [];
   return (
     <td className="status">
-      {row.run ? (
-        <span className={`pill ${pillClass(row.run)}`}>
-          <Icon name={row.run.type === "agent" ? "bot" : "term"} />
-          {row.run.type}
-        </span>
-      ) : shown === "session" ? (
-        <span className="pill agent">
-          <Icon name="bot" />
-          agent
-        </span>
-      ) : (
-        <span data-tip={tip?.text} data-tip-title={tip?.title} tabIndex={tip ? 0 : undefined}>
-          <Pill
-            cls={
-              shown?.includes("stale") || shown?.endsWith("unread") || holdLacksReason(hold)
-                ? "warning"
-                : statusPill(row.state)
-            }
-            dot={false}
+      <div className="work-state">
+        {row.run ? (
+          <span className={`pill ${pillClass(row.run)}`}>
+            <Icon name={row.run.type === "agent" ? "bot" : "term"} />
+            {row.run.type}
+          </span>
+        ) : shown === "session" ? (
+          <span className="pill agent">
+            <Icon name="bot" />
+            agent
+          </span>
+        ) : (
+          <span data-tip={tip?.text} data-tip-title={tip?.title} tabIndex={tip ? 0 : undefined}>
+            <Pill
+              cls={
+                shown?.includes("stale") || shown?.endsWith("unread") || holdLacksReason(hold)
+                  ? "warning"
+                  : statusPill(row.state)
+              }
+              dot={false}
+            >
+              {shown}
+            </Pill>
+          </span>
+        )}
+        {blockers.length || hold?.after.length ? (
+          <span className={`sub${deck.length ? " on-deck" : ""}`}>
+            {blockers.length ? "by\u00a0" : "after\u00a0"}
+            {(blockers.length ? blockers : (hold?.after ?? [])).map((a, i) => (
+              <span key={a.url}>
+                {i ? ", " : ""}
+                <WaitsOn refName={a.ref} url={a.url} moving={deck.includes(a.ref)} />
+              </span>
+            ))}
+          </span>
+        ) : hold ? (
+          <span
+            className={`sub${tip ? " card-tip" : ""}`}
+            data-tip={tip?.text}
+            data-tip-title={tip?.title}
+            tabIndex={tip ? 0 : undefined}
           >
-            {shown}
-          </Pill>
-        </span>
-      )}
-      {blockers.length || hold?.after.length ? (
-        <span className={`sub${deck.length ? " on-deck" : ""}`}>
-          {blockers.length ? " by " : " after "}
-          {(blockers.length ? blockers : (hold?.after ?? [])).map((a, i) => (
-            <span key={a.url}>
-              {i ? ", " : ""}
-              <WaitsOn refName={a.ref} url={a.url} moving={deck.includes(a.ref)} />
-            </span>
-          ))}
-        </span>
-      ) : hold ? (
-        <span
-          className={`sub${tip ? " card-tip" : ""}`}
-          data-tip={tip?.text}
-          data-tip-title={tip?.title}
-          tabIndex={tip ? 0 : undefined}
-        >
-          {" "}
-          {holdText(hold)}
-        </span>
-      ) : null}
-      {deck.length ? (
-        <>
-          {" "}
+            {" "}
+            {holdText(hold)}
+          </span>
+        ) : null}
+        {deck.length ? (
           <Pill cls="deck" dot={false}>
             on deck
           </Pill>
-        </>
-      ) : null}
+        ) : null}
+      </div>
     </td>
   );
 }

@@ -882,7 +882,7 @@ describe("the waiting crew names the card it checks now (collector#568)", () => 
     expect(html).toMatch(
       /<span class="crew-doing"><span class="crew-lead"[^>]*><span class="crew-live"[^>]*><\/span><span class="crew-step">triaging<\/span><\/span><span class="crew-card">/,
     );
-    expect(html).toContain('data-tip-title="The waiting crew&#x27;s batch: 3 of 15"');
+    expect(html).toContain('data-tip-title="Triaging card 3 of 15"');
     expect(html).not.toContain("crew-seg");
     expect(html).toMatch(/<span class="crew-time"[^>]*>\d+/);
     expect(html).toMatch(/<img[^>]*class="repo-mark"[^>]*src="\/api\/repo-icon\/collector[^"]*"[^>]*>[\s\S]*?>#552</);
@@ -900,17 +900,20 @@ describe("the waiting crew names the card it checks now (collector#568)", () => 
     expect(html).toMatch(/<\/svg><\/span><span class="crew-step">triaging</);
   });
 
-  it("lists the batch's cards in the hover, each marked done, now, on deck or queued", async () => {
+  it("sums the batch up in the hover, and never lists its cards", async () => {
     const { CrewPanel } = await import("@/components/crew");
     live.machines = [triaging];
     const html = renderToStaticMarkup(createElement(CrewPanel));
-    const items = html.match(/data-tip-items="([^"]*)"/)?.[1].replaceAll("&quot;", '"') ?? "[]";
-    const batch = JSON.parse(items);
-    expect(batch).toHaveLength(15);
-    expect(batch[1]).toEqual(["collector#551", "done"]);
-    expect(batch[2]).toEqual(["collector#552", "running now"]);
-    expect(batch[3]).toEqual(["collector#553", "on deck"]);
-    expect(batch[4]).toEqual(["collector#554", "queued"]);
+    const lead = html.match(/<span class="crew-lead" [^>]*>/)?.[0] ?? "";
+    const facts = JSON.parse(lead.match(/data-tip-facts="([^"]*)"/)?.[1].replaceAll("&quot;", '"') ?? "[]");
+    expect(facts.slice(0, 3)).toEqual([
+      ["Done", "2"],
+      ["Left after this one", "12"],
+      ["Next", "collector#553"],
+    ]);
+    expect(facts[3][0]).toBe("Batch started");
+    expect(lead).not.toContain("data-tip-items");
+    expect(crewRow(triaging)?.batchSeconds).toBe(600);
   });
 });
 
