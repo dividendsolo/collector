@@ -224,12 +224,7 @@ export function failedJobTip(j: Job, title: string): RowTip {
   };
 }
 
-export const JOB_FAILS_TO_RAISE = 2;
 export const DISK_WARN_PERCENT = 85;
-
-function oneOff(j: Pick<Job, "failure_streak">): boolean {
-  return typeof j.failure_streak === "number" && j.failure_streak < JOB_FAILS_TO_RAISE;
-}
 
 function withError(row: Warning, error: string | null | undefined): Warning {
   const text = cleanError(error).slice(0, TIP_CHARS);
@@ -376,7 +371,7 @@ export function warnings(w: WarningInputs): Warning[] {
       j.what = what[String(j.name)] ?? (j.script || "");
       if (!j.enabled) continue;
       const why = providerLimit(j.last_error);
-      if (j.last_status && !j.last_status.startsWith("ok") && !j.fixed && (why || !oneOff(j))) {
+      if (j.last_status && !j.last_status.startsWith("ok") && !j.fixed) {
         const act: PriorityAction | undefined =
           j.ssh_host && tailnetDown && m.local
             ? START_TAILSCALE
