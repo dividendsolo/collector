@@ -1,4 +1,4 @@
-const COLUMNS = ["Repo", "Card", "Title", "Status", "Priority", "Labels", "Opened"];
+const COLUMNS = ["Card", "Title", "Status", "Priority", "Labels", "Opened"];
 
 const settle = async (page, crumb, current) => {
   await page.waitForFunction(

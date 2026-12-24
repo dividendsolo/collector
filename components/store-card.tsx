@@ -415,7 +415,7 @@ export function CardPage({ repo, number }: { repo: string; number: number }) {
         <section className="panel">
           <PanelHead icon="alert" title="The card" />
           <p className="sub journey-now">
-            Could not read {repo}#{number}: {(error as Error).message}
+            Could not read <RepoCard repo={repo} number={number} />: {(error as Error).message}
           </p>
         </section>
       </div>

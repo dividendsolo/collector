@@ -18,9 +18,9 @@ machine, a card or a provider.
 - `shell.rail`: the sidebar (`aside.sidebar > nav.rail[aria-label="Pages"]`),
   its home link ("Collector on GitHub", the GitHub mark linked to this repo), a
   separator before Projects and another before Card flow, and one link per page
-  in `NAV` order: Dashboard, Briefs, Inbox, Agents, Crew, Work, Cron Jobs,
-  Projects, Analytics, Domains, Services, Network, APIs, Subscriptions,
-  Proposals, Card flow, Settings.
+  in `NAV` order: Dashboard, Analytics, Proposals, Briefs, Inbox, Agents,
+  Crew, Work, Cron Jobs, Projects, Domains, Services, Network, APIs,
+  Subscriptions, Card flow, Settings.
 - `shell.current`: the open page's link carries `aria-current="page"`, and no
   other link does.
 - `shell.topbar`: `header.topbar`, its crumb (`#crumb`) and the live stamp

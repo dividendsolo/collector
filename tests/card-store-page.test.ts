@@ -208,7 +208,11 @@ describe("the card page the store answers (collector#422)", () => {
     page.store = null;
     page.error = new Error("the card store did not answer: ECONNREFUSED");
     const html = render();
-    expect(html).toContain("Could not read collector#422");
+    expect(html).toContain("Could not read");
+    expect(html).toContain('class="repo-card"');
+    expect(html).toContain('aria-label="collector#422"');
+    expect(html).toContain(">#422<");
+    expect(html).not.toContain("Could not read collector#422");
     expect(html).toContain("did not answer");
     expect(html).not.toContain("the journey page");
     page.error = null;
