@@ -33,7 +33,7 @@ export const POST = write(
           day: "numeric",
         })
       : file;
-    const name = `${body.brief} · ${day}`;
+    const name = `${String(body.brief).replace("YouTube", "YT")} · ${day}`;
     const r = await openFixPane(key, walkPrompt(skill, machine, file, chosenAgent()), name, name);
     return json(r, r.ok ? 200 : 409);
   },
