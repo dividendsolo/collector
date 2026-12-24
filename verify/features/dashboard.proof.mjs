@@ -67,6 +67,15 @@ export const paths = {
 export const wrongTurns = {
   async "unknown-card"({ page, baseURL }) {
     await page.goto(`${baseURL}/#/card/agent-stack/1`);
-    await settle(page, "Work / Card / agent-stack#1", "Work");
+    await page.waitForFunction(() => {
+      const c = (document.querySelector("header.topbar #crumb")?.textContent || "").trim();
+      const m = document.querySelector('nav[aria-label="Pages"] a[aria-current="page"] .label');
+      const link = document.querySelector('header.topbar #crumb a[aria-label="agent-stack#1"]');
+      return (
+        c.startsWith("Work / Card") &&
+        (m?.textContent || "").trim() === "Work" &&
+        (link?.textContent || "").trim() === "#1"
+      );
+    });
   },
 };

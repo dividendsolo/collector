@@ -1,6 +1,8 @@
 const RAIL = 'nav[aria-label="Pages"]';
 const LABELS = [
   "Dashboard",
+  "Analytics",
+  "Proposals",
   "Briefs",
   "Inbox",
   "Agents",
@@ -8,13 +10,11 @@ const LABELS = [
   "Work",
   "Cron Jobs",
   "Projects",
-  "Analytics",
   "Domains",
   "Services",
   "Network",
   "APIs",
   "Subscriptions",
-  "Proposals",
   "Card flow",
   "Settings",
 ];

@@ -359,6 +359,12 @@ long it stayed, and the comment that says why, linked. The line at the top answe
 needs-info since 14:39, because …". The journey page carries the link to the card on GitHub. It reads the issue's own
 timeline and never moves a card.
 
+Cards are drawn as their repo's mark and `#number`: the repo's favicon when it has one, the GitHub mark for a public
+repo, and the repo's initial when there is no mark. Cards in the card store are numbered in one sequence across
+every repo: a new card takes the next number after the store's highest number. A card that was renumbered when the
+store moved to one sequence still opens from its old `#/card/<repo>/<n>` link, and the page shows its current number.
+Cards that stay on GitHub keep GitHub's per-repo numbering.
+
 The **Agents** page shows Running now, then every Hermes profile on every machine, A to Z: a short note, the type,
 the model, the machine, and how many cron jobs the profile runs. Each agent opens its own page with its model,
 provider, last session, rules summary, the cron jobs it runs, and its recent work: the last 20 runs that profile

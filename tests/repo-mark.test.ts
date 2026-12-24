@@ -16,7 +16,7 @@ vi.mock("react", async (importOriginal) => {
   };
 });
 
-const { RepoLetter, RepoMark } = await import("@/components/repo-mark");
+const { RepoCard, RepoLetter, RepoMark } = await import("@/components/repo-mark");
 
 const mark = (repo: string, publicRepos: string[] = [], missing = false) => {
   state.public = publicRepos;
@@ -80,5 +80,31 @@ describe("the mark itself", () => {
     expect(html).toContain('class="repo-mark initial"');
     expect(html).toContain('data-tip-title="pointy"');
     expect(html.replace(/<[^>]+>/g, "")).toBe("P");
+  });
+
+  it("shows a favicon and number without spelling the repo, and keeps repo#number as its accessible name", () => {
+    hooks.missing = false;
+    const html = renderToStaticMarkup(createElement(RepoCard, { repo: "example-org/field-log", number: 1234 }));
+    expect(html).toContain('class="repo-mark"');
+    expect(html).toContain('aria-label="example-org/field-log#1234"');
+    expect(html).toContain('href="#/card/field-log/1234"');
+    expect(html.replace(/<[^>]+>/g, "")).toBe("#1234");
+  });
+
+  it("draws the letter badge for a repo with no favicon instead of spelling its name", () => {
+    const html = renderToStaticMarkup(createElement(RepoCard, { repo: "example-org/pointy", number: 70 }));
+    expect(html).toContain('class="repo-mark initial"');
+    expect(html).toContain('data-tip-title="pointy"');
+    expect(html).not.toContain("repo-name");
+    expect(html).toContain('aria-label="example-org/pointy#70"');
+    expect(html.replace(/<[^>]+>/g, "")).toBe("P#70");
+  });
+
+  it("draws the letter badge when its favicon fails to load", () => {
+    const html = renderToStaticMarkup(createElement(RepoMark, { repo: "example-org/field-log", missing: true }));
+    expect(html).toContain('class="repo-mark initial"');
+    expect(html).toContain('data-tip-title="field-log"');
+    expect(html).not.toContain("repo-name");
+    expect(html).not.toContain("<img");
   });
 });

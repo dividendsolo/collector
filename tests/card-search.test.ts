@@ -49,9 +49,12 @@ describe("the results the search box draws (collector#424)", () => {
     const html = render([card()]);
     expect(html).toContain('class="repo-card"');
     expect(html).toContain('data-tip-title="collector"');
+    expect(html).not.toContain("repo-name");
     expect(html.replace(/<[^>]+>/g, "")).not.toContain("collector");
     expect(html).toContain('href="#/card/collector/424"');
+    expect(html).toContain('aria-label="example-org/collector#424"');
     expect(html).toContain("#424");
+    expect(html).not.toContain("<td>collector</td>");
     expect(html).toContain(card().title);
     expect(html).toContain(">ready-for-agent<");
     expect(html).toContain(">P1<");

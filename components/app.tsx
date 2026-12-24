@@ -30,6 +30,7 @@ import { useJump } from "./jump";
 import { NetworkPage } from "./network";
 import { ApisPage, DomainsPage, ProposalsPage, SubscriptionsPage, useVendors, WorkPage } from "./pages";
 import { KeysPage, ProjectPage, ProjectsPage, useProjects } from "./projects";
+import { RepoCard } from "./repo-mark";
 import { RoastPage } from "./roast";
 import { runningTipProps, useRunning } from "./running";
 import { ServicesPage, ServicesWatcher } from "./services";
@@ -223,7 +224,12 @@ export const PAGES: PageEntry[] = [
       const m = name.match(/^card\/(?:[\w.-]+\/)?([\w.-]+)\/(\d+)$/);
       return m ? { card: [m[1], Number(m[2])] as const } : null;
     },
-    crumb: (r) => r.card && crumbLine("Work", "Card", `${r.card[0]}#${r.card[1]}`),
+    crumb: (r) =>
+      r.card && (
+        <>
+          {crumbLine("Work", "Card")} / <RepoCard repo={r.card[0]} number={r.card[1]} />
+        </>
+      ),
     render: (r) => (r.card ? <CardPage key={r.card.join("/")} repo={r.card[0]} number={r.card[1]} /> : null),
   },
   {

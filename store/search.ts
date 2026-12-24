@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { descriptionAttachmentsOf } from "./attachments";
 import { blockedByOf, type Card, cardJson, labelsOf, parentOf, subIssuesOf } from "./cards";
 import type { Store } from "./db";
@@ -26,10 +26,33 @@ const idsOf = (db: Store, match: string, repo: string | undefined, limit: number
   return rows.map((row) => row.rowid);
 };
 
+const exactNumber = (q: string): number | null => {
+  const trimmed = q.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const number = Number(trimmed);
+  return Number.isSafeInteger(number) ? number : null;
+};
+
+const exactIds = (db: Store, q: string, repo: string | undefined, limit: number): number[] => {
+  const number = exactNumber(q);
+  if (number == null) return [];
+  const where = repo ? and(eq(cards.number, number), eq(cards.repo, repo)) : eq(cards.number, number);
+  return db
+    .select({ id: cards.id })
+    .from(cards)
+    .where(where)
+    .orderBy(cards.repo)
+    .limit(limit)
+    .all()
+    .map((row) => row.id);
+};
+
 export const searchCards = (db: Store, filter: SearchFilter, now = Date.now()): Card[] => {
   const match = matchOf(filter.q);
   if (!match) return [];
-  const ids = idsOf(db, match, filter.repo, filter.limit);
+  const exact = exactIds(db, filter.q, filter.repo, filter.limit);
+  const found = idsOf(db, match, filter.repo, filter.limit);
+  const ids = [...exact, ...found.filter((id) => !exact.includes(id))].slice(0, filter.limit);
   if (!ids.length) return [];
   const rows = db.select().from(cards).where(inArray(cards.id, ids)).all();
   const byId = new Map(rows.map((row) => [row.id, row]));

@@ -70,9 +70,10 @@ None. Every path is the app with no `config.json`, so a run seeds nothing.
 ## Wrong turns
 
 - `unknown-card`: open `#/card/agent-stack/1`; the page is the card's own page,
-  the crumb reads "Work / Card / agent-stack#1", and the rail's Work
-  link is the current one even though no card exists to read. The page's own
-  rule, not an error.
+  the crumb reads "Work / Card" followed by the repo mark and `#1`, with
+  `agent-stack#1` as the link's accessible name, and the rail's Work link is
+  the current one even though no card exists to read. The page's own rule, not
+  an error.
 
 ## Leads to
 

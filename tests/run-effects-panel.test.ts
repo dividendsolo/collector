@@ -46,7 +46,9 @@ describe("the cron job page's 'What this run changed' block (example-project#584
     expect(html).toContain("What this run changed");
     expect(html).toContain("Emails:");
     expect(html).toContain("owner — The brief is ready");
-    expect(html).toContain("example-project#584 set");
+    expect(html).toContain('aria-label="example-project#584"');
+    expect(html).toContain(">#584<");
+    expect(html).toContain(" set");
   });
 
   it("renders the empty state for a finished run that touched nothing", () => {

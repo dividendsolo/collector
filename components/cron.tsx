@@ -1,11 +1,12 @@
 "use client";
 
-import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { clockDateTime, clockTimeZone } from "@/lib/clock";
 import { ago, duration, historyless, lastResult, STATUS_RANK, schedule, status } from "@/lib/format";
 import { isRead } from "@/lib/snapshot";
 import { useAcks } from "./acks";
 import { useLive } from "./data";
+import { RepoCard } from "./repo-mark";
 import { PanelHead, SkelRows } from "./ui";
 
 export const jobHref = (j: { machine: string; id: string }) =>
@@ -165,21 +166,37 @@ const cardText = (c: RunCard) => `${c.repo || "card"}${c.card != null ? `#${c.ca
 const emailText = (e: RunEmail) => `${e.to || "?"} — ${e.subject || "(no subject)"}`;
 const commitText = (c: RunCommit) => (c.what ? `${c.action} ${c.what}` : c.action);
 
-export function RunEffects({ effects }: { effects?: RunEffectsData }) {
-  if (!effects) return null;
-  const groups = [
-    ["Cards", effects.cards.map(cardText)],
-    ["Emails", effects.emails.map(emailText)],
-    ["Commits", effects.commits.map(commitText)],
-    ["Files", effects.files],
-  ].filter(([, items]) => (items as string[]).length) as [string, string[]][];
-  if (!groups.length) return <span className="sub">No outside changes.</span>;
+function RunCardRef({ card, action }: { card: RunCard; action: string }) {
+  const before = !card.repo || card.card == null ? cardText(card) : null;
+  if (before) return <>{before}</>;
   return (
     <>
-      {groups.map(([label, items]) => (
+      <RepoCard repo={card.repo} number={card.card} /> {action}
+    </>
+  );
+}
+
+export function RunEffects({ effects }: { effects?: RunEffectsData }) {
+  if (!effects) return null;
+  const groups: [string, ReactNode[]][] = [
+    ["Cards", effects.cards.map((c) => <RunCardRef key={cardText(c)} card={c} action={c.action} />)],
+    ["Emails", effects.emails.map((e) => emailText(e))],
+    ["Commits", effects.commits.map((c) => commitText(c))],
+    ["Files", effects.files],
+  ];
+  const shown = groups.filter(([, items]) => items.length);
+  if (!shown.length) return <span className="sub">No outside changes.</span>;
+  return (
+    <>
+      {shown.map(([label, items]) => (
         <div key={label}>
           <span className="sub">{label}: </span>
-          {items.join(" · ")}
+          {items.map((item, i) => (
+            <Fragment key={i}>
+              {i ? " · " : null}
+              {item}
+            </Fragment>
+          ))}
         </div>
       ))}
     </>

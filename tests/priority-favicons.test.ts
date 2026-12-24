@@ -22,8 +22,11 @@ const draw = (x: PrioritySourceRow | null, missing = false) => {
 };
 const visible = (html: string) => html.replace(/<[^>]+>/g, "");
 const noRepoWord = (html: string, repo: string, n: number) => {
-  expect(html).not.toContain(`${repo}#${n}`);
+  expect(html).toContain(`aria-label="${repo}#${n}"`);
+  expect(html.replace(/aria-label="[^"]*"/g, "")).not.toContain(`${repo}#${n}`);
   expect(visible(html)).not.toContain(repo);
+  expect(html).toContain('class="repo-mark');
+  expect(html).not.toContain("repo-name");
   expect(html).toContain(`>#${n}<`);
 };
 

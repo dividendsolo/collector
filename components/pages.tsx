@@ -29,11 +29,11 @@ import type { WorkStats } from "@/lib/server/workstats";
 import { statusPill } from "@/lib/status-colors";
 import { vendorOrder } from "@/lib/vendors";
 import { AiPanels } from "./ai";
-import { CardRef } from "./card-link";
 import { FindCard } from "./card-search";
 import { useApi, useLive } from "./data";
 import { FocusControl } from "./focus";
 import { KindFilter, useKindFilter } from "./kind-filter";
+import { RepoCard } from "./repo-mark";
 import { SetUpNote } from "./setup";
 import { useSide } from "./side";
 import { BlurToggle, Count, Icon, Money, PanelHead, PriorityPill, SkelItems, SkelRows } from "./ui";
@@ -709,7 +709,6 @@ export function WorkPage() {
           <table>
             <thead>
               <tr>
-                <th>Repo</th>
                 <th>Card</th>
                 <th>Title</th>
                 <th>Status</th>
@@ -720,13 +719,12 @@ export function WorkPage() {
             </thead>
             <tbody>
               {!d?.loaded ? (
-                <SkelRows n={8} cols={7} />
+                <SkelRows n={8} cols={6} />
               ) : cards.length ? (
                 cards.map((t) => (
                   <tr key={t.url} className={kindClass(t.kind)}>
-                    <td>{t.repo}</td>
                     <td className="mono">
-                      <CardRef repo={t.repo} number={t.number} />
+                      <RepoCard repo={t.repo} number={t.number} />
                     </td>
                     <td className="wide">{t.title}</td>
                     <td>
@@ -741,13 +739,13 @@ export function WorkPage() {
                 ))
               ) : focused.active && !focused.shown.length ? (
                 <tr>
-                  <td colSpan={7} className="sub">
+                  <td colSpan={6} className="sub">
                     {focusEmptyText(focused.label, focused.outside.length)}
                   </td>
                 </tr>
               ) : (
                 <tr>
-                  <td colSpan={7} className="sub">
+                  <td colSpan={6} className="sub">
                     No open cards.
                   </td>
                 </tr>

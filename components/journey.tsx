@@ -7,6 +7,7 @@ import { type Journey, journeyVisits, journeyWalk, moveTime, nowLine, stayText }
 import { AGENT_STACK_ALL, AGENT_STACK_STATUSES } from "@/lib/statuses";
 import { useApi } from "./data";
 import { Drawing, useReducedMotion } from "./flow";
+import { RepoCard } from "./repo-mark";
 import { useSide } from "./side";
 import { Ext, PanelHead } from "./ui";
 
@@ -106,7 +107,13 @@ export function JourneyPage({ repo, number }: { repo: string; number: number }) 
       <section className="panel">
         <PanelHead icon="gauge" title="Card journey">
           <span className="sub">
-            {card ? `${card.repo}#${card.number} · ${card.title}` : "one card's whole history, on the flow"}
+            {card ? (
+              <>
+                <RepoCard repo={card.repo} number={card.number} /> · {card.title}
+              </>
+            ) : (
+              "one card's whole history, on the flow"
+            )}
           </span>
           <div className="tools">
             {card ? (
@@ -128,7 +135,7 @@ export function JourneyPage({ repo, number }: { repo: string; number: number }) 
           <p className="sub journey-now">Could not read this card's timeline: {String((error as Error).message)}</p>
         ) : !card ? (
           <p className="sub journey-now">
-            No chosen project holds {repo}#{number}.
+            No chosen project holds <RepoCard repo={repo} number={number} />.
           </p>
         ) : (
           <>

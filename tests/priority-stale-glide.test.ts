@@ -98,7 +98,8 @@ describe("the blockers a Priority row names", () => {
     const html = renderToStaticMarkup(createElement(PriorityRowText, { x: row }));
     expect(html).toContain('class="repo-mark"');
     expect(html).toContain(">#317<");
-    expect(html).not.toContain("dividend-solo#317");
+    expect(html).toContain('aria-label="dividend-solo#317"');
+    expect(html.replace(/aria-label="[^"]*"/g, "")).not.toContain("dividend-solo#317");
   });
 
   it("stops at a loop instead of going round it", () => {

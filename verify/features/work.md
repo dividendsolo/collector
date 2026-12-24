@@ -15,7 +15,8 @@ status, with the contribution heat map under it. It is where a person answers
 
 - `work.open`: the Open cards panel (`components/pages.tsx` `WorkPage`): its
   count, the line "every open card, by status", and one row per open card —
-  repo, card, title, status, priority, labels, opened.
+  the card cell shows the repo's mark and the number, then title, status,
+  priority, labels, opened.
 - `work.contributions`: the GitHub contributions panel under it, which a run
   cannot fill (it needs the API and a login).
 
@@ -23,7 +24,7 @@ status, with the contribution heat map under it. It is where a person answers
 
 - `open-cards`: open `#/work`; the crumb reads "Work", the heading "Open
   cards" is on the page with the line "every open card, by status", the table
-  carries the columns Repo, Card, Title, Status, Priority, Labels and Opened,
+  carries the columns Card, Title, Status, Priority, Labels and Opened,
   and with no board read it shows "No open cards." in one row.
 
 ## Should see
