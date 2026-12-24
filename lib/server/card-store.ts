@@ -268,12 +268,20 @@ export function storeBlockers(card: StoreCard): Blocker[] {
   return open.length ? open : all;
 }
 
-export function storeTip(card: StoreCard): { title: string; text: string; url: string; status?: string } {
+export function storeTip(card: StoreCard): {
+  title: string;
+  text: string;
+  url: string;
+  status?: string;
+  facts?: [string, string][];
+} {
+  const blockers = card.status === "blocked" ? storeBlockers(card).filter((b) => b.open) : [];
   return {
     title: card.title,
     text: cardText(card.body || ""),
     url: cardUrl(card.repo, card.number),
     ...(card.status ? { status: card.status } : {}),
+    ...(blockers.length ? { facts: [["Blocked by", blockers.map((b) => b.ref).join(", ")]] } : {}),
   };
 }
 
