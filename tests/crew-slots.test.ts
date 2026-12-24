@@ -35,6 +35,7 @@ function read({
   waiting = null as object | null,
   env = process.env as NodeJS.ProcessEnv,
   hermes = "",
+  profile = "",
   logs = {} as Record<string, string>,
 } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-crew-"));
@@ -52,6 +53,7 @@ function read({
     `sys.path.insert(0, ${JSON.stringify(process.cwd())})`,
     "import collect",
     ...(hermes ? [`collect.HERMES = ${JSON.stringify(hermes)}`] : []),
+    ...(profile ? [`collect.WAITING_PROFILE = ${JSON.stringify(profile)}`] : []),
     "procs = []",
     "def live():",
     '    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])',
@@ -839,6 +841,52 @@ describe("the waiting crew's step file in collect.py's read (collector#568)", ()
       since: 1_000,
       stepSince: 1_200,
     });
+  });
+
+  const hermesWith = (sessions: [string, string, number, number | null][], used: [string, string, string][] = []) => {
+    const hermes = fs.mkdtempSync(path.join(os.tmpdir(), "collector-waiter-"));
+    const home = path.join(hermes, "profiles", "waiter");
+    fs.mkdirSync(home, { recursive: true });
+    fs.writeFileSync(
+      path.join(home, "config.yaml"),
+      "model:\n  default: deepseek/deepseek-v4.1-flash\n  provider: nous\n",
+    );
+    const code = [
+      "import json, sqlite3, sys",
+      "con = sqlite3.connect(sys.argv[1])",
+      "con.execute('CREATE TABLE sessions (id, model, billing_provider, started_at, ended_at)')",
+      "con.execute('CREATE TABLE session_model_usage (session_id, task, model, billing_provider, last_seen)')",
+      "con.executemany(\"INSERT INTO sessions VALUES (?, ?, 'nous', ?, ?)\", json.loads(sys.argv[2]))",
+      "con.executemany(\"INSERT INTO session_model_usage VALUES (?, '', ?, ?, 1)\", json.loads(sys.argv[3]))",
+      "con.commit()",
+    ].join("\n");
+    execFileSync(PYTHON, ["-c", code, path.join(home, "state.db"), JSON.stringify(sessions), JSON.stringify(used)]);
+    return hermes;
+  };
+  const DEEPSEEK = "deepseek/deepseek-v4.1-flash";
+
+  it("carries the model the card's open session is on", () => {
+    const hermes = hermesWith([["s1", DEEPSEEK, 1_201, null]]);
+    expect(read({ waiting: step, hermes, profile: "waiter" }).waiting).toMatchObject({
+      model: DEEPSEEK,
+      provider: "nous",
+      modelReason: "profile default",
+    });
+  });
+
+  it("names the model a fallback moved the session to, not the profile's default", () => {
+    const hermes = hermesWith([["s1", DEEPSEEK, 1_201, null]], [["s1", "kimi-k3", "kimi-coding"]]);
+    const { waiting } = read({ waiting: step, hermes, profile: "waiter" });
+    expect(waiting).toMatchObject({ model: "kimi-k3", provider: "kimi-coding" });
+    expect(waiting?.modelReason).toContain(`switched from its default, ${DEEPSEEK}`);
+  });
+
+  it("names no model between cards, nor from a session a crash left open before this card", () => {
+    const hermes = hermesWith([
+      ["crashed", DEEPSEEK, 900, null],
+      ["done", DEEPSEEK, 1_201, 1_300],
+    ]);
+    expect(read({ waiting: step, hermes, profile: "waiter" }).waiting?.model).toBeUndefined();
   });
 
   it("reads nothing from a file a run left behind, whose process is gone", () => {

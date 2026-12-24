@@ -75,6 +75,15 @@
       opacity: 0.3;
     }
   }
+  @keyframes crew-model {
+    from,
+    to {
+      transform: scale(0.8);
+    }
+    50% {
+      transform: scale(1.15);
+    }
+  }
   @keyframes crew-step {
     from {
       opacity: 0;

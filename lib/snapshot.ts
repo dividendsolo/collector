@@ -292,6 +292,9 @@ const waitingSchema = z.object({
   at: z.number().optional(),
   since: z.number().optional(),
   stepSince: z.number().optional(),
+  model: z.string().optional(),
+  provider: z.string().optional(),
+  modelReason: z.string().optional(),
 });
 
 const crewSchema = z.object({
