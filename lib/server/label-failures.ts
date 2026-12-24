@@ -111,16 +111,16 @@ export function labelFailurePrompt(where: string, failures: LabelFailure[]): str
 
 type Outcome = { ok: true } | { ok: false; why: string };
 
-const CREW_JOB = /(?:^|\.)waiting-crew$/;
-
 export async function startCrew(
   jobs: Job[],
+  profile: string | null | undefined,
   run: typeof runText = runText,
   read: (label: string) => Promise<string | null> = gatewayPid,
   uid = process.getuid?.() ?? 0,
 ): Promise<Outcome> {
-  const label = jobs.map((j) => (j.scheduler === "launchd" ? String(j.id) : "")).find((id) => CREW_JOB.test(id));
-  if (!label) return { ok: false, why: "this machine has no waiting-crew job to start" };
+  const job = profile ? jobs.find((j) => j.scheduler === "launchd" && j.name === profile) : undefined;
+  if (!job?.id) return { ok: false, why: "this machine has no waiting crew job to start" };
+  const label = String(job.id);
   if (await read(label)) return { ok: true };
   const r = await run(["/bin/launchctl", "kickstart", `gui/${uid}/${label}`], { timeout: 20, attempts: 1 });
   return r.error ? { ok: false, why: `the waiting crew did not start: ${r.error}` } : { ok: true };

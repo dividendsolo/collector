@@ -546,7 +546,7 @@ never read, so a typo cannot hide.
   did not answer, it is Retry, on the machine that holds the file: it saves the label once and removes the file. For
   any other error it is the wrench, which opens a session on the errors. The row goes when the file does. A job
   whose check of a card failed writes the same file with `action` `check`: the row reads "Waiting crew couldn't check", and Retry
-  removes the file and starts the machine's launchd job whose label ends in `waiting-crew` at once (a run that is
+  removes the file and starts the machine's `waiting_profile` launchd job at once (a run that is
   already going takes the card itself). When the job does not start, the file stays and the button says why.
   When the error is that the Hermes usage is used up, the row says so and when it is back, with the error and the cards
   in its hover.

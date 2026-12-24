@@ -10,7 +10,9 @@ export const POST = write(
   async () => {
     const snap = await snapshot.get({ force: true });
     const here = snap.machines.filter(isRead).find((m) => m.local);
-    const r = await retryLabels((here?.label_failures ?? []).filter(canRetry), () => startCrew(here?.jobs ?? []));
+    const r = await retryLabels((here?.label_failures ?? []).filter(canRetry), () =>
+      startCrew(here?.jobs ?? [], here?.crew?.waiting_profile),
+    );
     snapshot.get({ force: true }).catch(() => {});
     return json(r, r.ok ? 200 : 502);
   },

@@ -177,8 +177,8 @@ describe("Retry", () => {
 
   it("starts the waiting crew's launchd job once, and leaves one that is running alone", async () => {
     const jobs = [
-      { id: "waiting-crew", scheduler: "cron" },
-      { id: "com.example.waiting-crew", scheduler: "launchd" },
+      { id: "x", name: "waiter", scheduler: "cron" },
+      { id: "com.example.waiter", name: "waiter", scheduler: "launchd" },
     ] as any;
     const calls: string[][] = [];
     const run = (error: string | null) =>
@@ -186,15 +186,15 @@ describe("Retry", () => {
         calls.push(cmd);
         return { ok: !error, stdout: "", error };
       }) as any;
-    expect(await startCrew(jobs, run(null), async () => "42", 501)).toEqual({ ok: true });
+    expect(await startCrew(jobs, "waiter", run(null), async () => "42", 501)).toEqual({ ok: true });
     expect(calls).toEqual([]);
-    expect(await startCrew(jobs, run(null), async () => "", 501)).toEqual({ ok: true });
-    expect(calls).toEqual([["/bin/launchctl", "kickstart", "gui/501/com.example.waiting-crew"]]);
-    expect(await startCrew(jobs, run("no"), async () => "", 501)).toEqual({
+    expect(await startCrew(jobs, "waiter", run(null), async () => "", 501)).toEqual({ ok: true });
+    expect(calls).toEqual([["/bin/launchctl", "kickstart", "gui/501/com.example.waiter"]]);
+    expect(await startCrew(jobs, "waiter", run("no"), async () => "", 501)).toEqual({
       ok: false,
       why: "the waiting crew did not start: no",
     });
-    expect(await startCrew([], run(null), async () => "", 501)).toMatchObject({ ok: false });
+    expect(await startCrew(jobs, null, run(null), async () => "", 501)).toMatchObject({ ok: false });
   });
 
   it("tries once, keeps the failure and says why when the label still does not save", async () => {
