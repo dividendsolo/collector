@@ -10,7 +10,7 @@ const settle = async (page, crumb, current) => {
 };
 
 const FIRST = "Run Collector in a container?";
-const LAST = "What is your first name?";
+const LAST = "What should Debug and fix and Start open?";
 const HERMES = "Monitor the Hermes cron jobs and profiles found here?";
 
 export const paths = {

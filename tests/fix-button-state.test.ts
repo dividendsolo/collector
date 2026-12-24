@@ -8,7 +8,7 @@ const fixes = readFileSync(path.join(process.cwd(), "components", "fixes.tsx"), 
 
 describe("a disabled fix button is not clickable", () => {
   it("gives every disabled button the not-allowed cursor, so nothing in the row invites a second click", () => {
-    const rule = css.match(/\.btn:disabled\s*\{[^}]*\}/);
+    const rule = css.match(/\.btn:disabled[^{]*\{[^}]*\}/);
     expect(rule, ".btn:disabled must exist on the page").not.toBeNull();
     expect(rule?.[0]).toMatch(/cursor:\s*not-allowed/);
   });

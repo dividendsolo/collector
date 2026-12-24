@@ -168,7 +168,7 @@ describe("the crew default model comes from config, not the source (collector-pr
   });
 });
 
-describe("Crew shows the provider's mark before the agent icon (the owner, 2026-12-09)", () => {
+describe("Crew shows the agent icon, then the number, then the model's mark (the owner, 2026-12-23)", () => {
   it("carries the slot's model and provider onto its row", () => {
     const [row] = crewRows(
       [building({ model: "claude-opus-5-5", provider: "anthropic" })] as unknown as CrewMachine[],
@@ -178,13 +178,14 @@ describe("Crew shows the provider's mark before the agent icon (the owner, 2026-
     expect(row.provider).toBe("anthropic");
   });
 
-  it("draws the provider's mark first in the Agent cell, with the model and the provider in its hover", async () => {
+  it("draws the agent icon first in the Agent cell so the icons line up, with the model and the provider in its hover", async () => {
     const { CrewPanel } = await import("@/components/crew");
     live.machines = [building({ model: "claude-opus-5-5", provider: "anthropic" })];
     const html = renderToStaticMarkup(createElement(CrewPanel));
     const agent = html.slice(html.indexOf('class="crew-agent"'));
     expect(agent.indexOf('class="provider-mark"')).toBeGreaterThan(-1);
-    expect(agent.indexOf('class="provider-mark"')).toBeLessThan(agent.indexOf("#i-builder"));
+    expect(agent.indexOf('class="provider-mark"')).toBeGreaterThan(agent.indexOf("#i-builder"));
+    expect(agent.indexOf('class="provider-mark"')).toBeGreaterThan(agent.indexOf('class="crew-number"'));
     expect(html).toContain('fill="#D97757"');
     expect(html).toContain('data-tip-title="Anthropic"');
     expect(html).toMatch(/data-tip-facts="[^"]*Model[^"]*claude-opus-5-5[^"]*Provider[^"]*anthropic/);

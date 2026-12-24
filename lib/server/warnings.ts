@@ -1,8 +1,9 @@
-import { GATE_RED_SECONDS } from "../crew";
+import { GATE_RED_SECONDS, RUN_RED_SECONDS } from "../crew";
 import { ackKey, money } from "../format";
 import { webUrl } from "../links";
 import { type PriorityAction, type PrioritySourceRow, priorityOrder, type RowTip } from "../priority";
 import { providerLimit, providerLimitText } from "../provider-limit";
+import { setupHref } from "../setup";
 import { isRead, type Job, type MachineRecord } from "../snapshot";
 import type { AiRow } from "./ai";
 import { AI_LOW_USD, unknownProviders } from "./ai";
@@ -56,6 +57,7 @@ export interface WarningInputs {
   vendors?: VendorRow[];
   x: XUsage | null;
   ai: AiRow[];
+  jog?: { error?: string | null; unset?: boolean } | null;
   catalog?: ReadonlySet<string>;
   online?: boolean;
   now?: number;
@@ -104,7 +106,7 @@ function suiteOf(step: string): string {
   return step.replace(RUNNER, "");
 }
 
-function whatFails(b: BrokenMain): string {
+export function whatFails(b: BrokenMain): string {
   const { step } = brokenStep(b.line);
   const n = b.failed?.length ?? 0;
   if (CI_STEP.test(step) || /\b(test|tests|pytest|vitest|bin\/ci|ci)\b/.test(step))
@@ -404,6 +406,33 @@ export function warnings(w: WarningInputs): Warning[] {
         since: Date.now() / 1000 - seconds,
       });
     }
+    const now = Date.now() / 1000;
+    const waiting = m.crew?.waiting;
+    const waitingSince = waiting?.stepSince ?? waiting?.since;
+    const runs = [
+      ...(m.crew?.slots || []).map((s) => ({
+        repo: s.state === "held" ? s.repo : undefined,
+        card: s.card,
+        seconds: s.seconds ?? 0,
+        doing: s.role === "review" ? "still reviewing" : "still building",
+      })),
+      {
+        repo: waiting?.repo,
+        card: waiting?.card,
+        seconds: waitingSince === undefined ? 0 : now - waitingSince,
+        doing: "waiting crew still checking",
+      },
+    ];
+    for (const r of runs) {
+      if (!r.repo || r.card === undefined || r.seconds < RUN_RED_SECONDS) continue;
+      out.push({
+        group: "jobs",
+        level: "error",
+        text: `${r.doing} | ${m.name}`,
+        cardRef: { repo: r.repo, number: r.card },
+        since: now - r.seconds,
+      });
+    }
     for (const n of m.notices || []) {
       const href = webUrl(n?.href);
       if (n?.text && n.login?.machine && n.login?.provider) {
@@ -559,5 +588,21 @@ export function warnings(w: WarningInputs): Warning[] {
       level: "error",
       text: `Every AI plan is out: ${metered.map((a) => a.provider).join(", ")}. The lanes stop until one resets.`,
     });
+  if (w.jog?.error)
+    out.push({
+      group: "jobs",
+      level: "error",
+      text: `Jog minutes cannot be read: ${w.jog.error}`,
+    });
+  for (const a of w.ai) {
+    const note = a.note ?? "";
+    if (a.kind === "usage" && /No .*_API_KEY|ENOENT|missing|not installed/i.test(note))
+      out.push({
+        group: "jobs",
+        level: "warn",
+        text: `${a.provider} usage cannot be read: ${note}`,
+        act: { kind: "go", href: setupHref("ai"), label: "Open AI settings" },
+      });
+  }
   return priorityOrder(out);
 }

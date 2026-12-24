@@ -6,7 +6,7 @@
   }
   table.crew td.position .provider-mark {
     display: inline-flex;
-    margin-right: 3px;
+    margin-inline: 3px;
     color: var(--text);
     border-radius: 3px;
   }
@@ -399,4 +399,8 @@
       white-space: nowrap;
     }
   }
+}
+
+table.crew td.position svg.i.crew-pos-crew {
+  transform: translateX(6px);
 }

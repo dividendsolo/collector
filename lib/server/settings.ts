@@ -439,6 +439,7 @@ const applyAnswer = (cfg: Config, env: Record<string, string>, changes: Changes,
   switch (true) {
     case id === "agent": {
       const pick = text(value, id);
+      if (!pick) break;
       const [agentId, ...rest] = pick.split("|");
       const where = rest.join("|");
       if (!installedAgents().some((a) => a.id === agentId))

@@ -23,6 +23,7 @@ export type IconName =
   | "inbox"
   | "list"
   | "chev"
+  | "arrow"
   | "back"
   | "eye"
   | "eye-off"
@@ -133,6 +134,10 @@ export function Sprite() {
       </symbol>
       <symbol id="i-back" viewBox="0 0 24 24">
         <path d="M19 12H5m6-6-6 6 6 6" />
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path d="M5 12h14" />
+        <path d="m13 6 6 6-6 6" />
       </symbol>
       <symbol id="i-chev" viewBox="0 0 24 24">
         <path d="m9 6 6 6-6 6" />

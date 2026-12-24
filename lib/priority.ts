@@ -46,7 +46,8 @@ export type PriorityAction =
   | { kind: "login"; login: { machine: string; provider: string; label: string } }
   | { kind: "post"; label: string; post: string; busy?: string }
   | { kind: "debug"; debug: DebugTarget; label?: string }
-  | { kind: "ack"; key: string };
+  | { kind: "ack"; key: string }
+  | { kind: "go"; href: string; label?: string };
 
 export interface RowTip {
   title: string;
@@ -320,7 +321,14 @@ export function weekWaitRows(
   };
   const movedByAnAgent = (lane: string) => lane === "scheduled" || AGENT_LANES.has(lane) || held({ lane });
   return cards
-    .filter((c) => c.lane !== "scheduled" && c.lane !== "ready-for-agent" && (!held(c) || AGENT_LANES.has(c.lane)))
+    .filter(
+      (c) =>
+        c.lane !== "scheduled" &&
+        c.lane !== "ready-for-agent" &&
+        c.lane !== "agent-in-progress" &&
+        c.lane !== "verify-in-progress" &&
+        (!held(c) || AGENT_LANES.has(c.lane)),
+    )
     .map((c) => ({ c, open: ageOf(c.created), why: stuckBecause(c, now) }))
     .filter(({ c, open, why }) => open > WEEK_WAIT_S && (held(c) ? typeof why === "string" : why !== null))
     .sort((a, b) => b.open - a.open)
@@ -355,9 +363,6 @@ export function weekWaitRows(
         text: why
           ? `${c.repo}#${c.number} ${c.lane}, ${why}`
           : `${c.repo}#${c.number} ${state}, ${days(open)} days on the board`,
-        ...(c.reason?.text
-          ? { tip: { title: `${c.repo}#${c.number} ${c.lane}`, text: c.reason.text, facts: [] } }
-          : {}),
         card: { repo: c.repo, number: c.number },
         ...(c.reason ? { reason: c.reason } : {}),
         lane: c.lane,

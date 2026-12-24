@@ -156,7 +156,7 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
     const singleChain = blockers.length > 0 && !grouped;
     return (
       <span className="chain">
-        <CardJump repo={x.card.repo} number={x.card.number} tip={!singleChain} ask={x.reason?.text} />
+        <CardJump repo={x.card.repo} number={x.card.number} tip={!singleChain} ask={x.reason?.text || x.tip?.text} />
         {blockers.length ? null : (
           <span className="sub">
             {x.lane}
@@ -273,6 +273,20 @@ function Since({ at, tone }: { at?: number; tone?: string }) {
 
 export function RowAction({ action, done }: { action: PriorityAction; done: (post: string) => void }) {
   if (action.kind === "login") return <LoginAction login={action.login} />;
+  if (action.kind === "go")
+    return (
+      <span className="act">
+        <a
+          className="btn icon-btn"
+          href={action.href}
+          data-tip=""
+          data-tip-title={action.label || "Open settings"}
+          aria-label={action.label || "Open settings"}
+        >
+          <Icon name="arrow" />
+        </a>
+      </span>
+    );
   if (action.kind === "post") return <AlertAction action={action} done={() => done(action.post)} />;
   if (action.kind === "debug")
     return (
@@ -320,9 +334,12 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
             const tipCard = chainTip(x);
             return (
               <div
-                className={`alert ${x.level}${x.kind ? ` kind-${x.kind}` : ""}`}
+                className={`alert ${x.level}${x.kind ? ` kind-${x.kind}` : ""}${x.href ? " row-go" : ""}`}
                 key={x.view}
                 style={{ viewTransitionName: x.view }}
+                onClick={(e) => {
+                  if (x.href && !(e.target as HTMLElement).closest("a,button")) location.hash = x.href;
+                }}
               >
                 <span className="n">{i + 1}</span>
                 {x.group === "stale" ? null : <Icon name="alert" />}
