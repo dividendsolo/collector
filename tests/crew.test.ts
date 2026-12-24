@@ -875,17 +875,16 @@ describe("the waiting crew names the card it checks now (collector#568)", () => 
     expect(row?.state).toBe("working");
   });
 
-  it("draws the card chip, the bar reading 3 of 15, and the batch in the hover", async () => {
+  it("draws like a working builder: live dot, step, card and time, with the batch in the hover and no bar", async () => {
     const { CrewPanel } = await import("@/components/crew");
     live.machines = [triaging];
     const html = renderToStaticMarkup(createElement(CrewPanel));
-    expect(html).toContain('<span class="crew-step-one">triaging</span>');
-    expect(html).toContain('data-card="552"');
-    expect(html).toContain('aria-label="3 of 15: collector#552"');
-    expect(html).toContain('data-tip-title="The waiting crew&#x27;s batch"');
-    expect(html.match(/class="crew-seg(?: [a-z]+)?"/g)).toHaveLength(15);
-    expect(html.match(/class="crew-seg done"/g)).toHaveLength(2);
-    expect(html.match(/class="crew-seg now"/g)).toHaveLength(1);
+    expect(html).toMatch(
+      /<span class="crew-doing"><span class="crew-lead"[^>]*><span class="crew-live"[^>]*><\/span><span class="crew-step">triaging<\/span><\/span><span class="crew-card">/,
+    );
+    expect(html).toContain('data-tip-title="The waiting crew&#x27;s batch: 3 of 15"');
+    expect(html).not.toContain("crew-seg");
+    expect(html).toMatch(/<span class="crew-time"[^>]*>\d+/);
     expect(html).toMatch(/<img[^>]*class="repo-mark"[^>]*src="\/api\/repo-icon\/collector[^"]*"[^>]*>[\s\S]*?>#552</);
     expect(html).not.toContain("crew-step-time");
   });

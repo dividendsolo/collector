@@ -1,0 +1,19 @@
+#!/bin/sh
+unset $(git rev-parse --local-env-vars)
+
+main=""
+while read -r _ sha remote_ref _; do
+  [ "$remote_ref" = "refs/heads/main" ] && main="$sha"
+done
+[ -n "$main" ] || exit 0
+
+refuse() {
+  echo "pre-push: $1 Nothing was pushed to main." >&2
+  exit 1
+}
+
+[ "$main" = "$(git rev-parse HEAD)" ] || refuse "the commit going to main is not the one checked out here, so it cannot be checked."
+[ -z "$(git status --porcelain)" ] || refuse "there are uncommitted files, so the check would not test what is pushed. Commit or remove them."
+
+echo "pre-push: running bun run check before main" >&2
+bun run check >&2 </dev/null || refuse "bun run check failed. Fix it first, even if main was already failing."
