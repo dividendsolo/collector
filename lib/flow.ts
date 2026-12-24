@@ -254,7 +254,7 @@ export function flowView(narrow: boolean, coarse: boolean) {
   }
   return {
     fitView: true,
-    fitViewOptions: { padding: 0.08 },
+    fitViewOptions: { padding: "4%" as const },
     minZoom: 0.25,
     maxZoom: 1.4,
     ...(coarse ? PAGE_SCROLLS : {}),

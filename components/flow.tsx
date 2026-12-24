@@ -23,6 +23,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   edgeDimmed,
@@ -203,6 +204,28 @@ function useMedia(query: string) {
 
 export const useReducedMotion = () => useMedia("(prefers-reduced-motion: reduce)");
 
+const themeWatchers = new Set<() => void>();
+let themeObserver: MutationObserver | null = null;
+const appDark = () => document.documentElement.classList.contains("dark");
+function watchAppTheme(f: () => void) {
+  themeWatchers.add(f);
+  if (!themeObserver) {
+    themeObserver = new MutationObserver(() => {
+      for (const g of themeWatchers) g();
+    });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  }
+  return () => {
+    themeWatchers.delete(f);
+    if (!themeWatchers.size) {
+      themeObserver?.disconnect();
+      themeObserver = null;
+    }
+  };
+}
+export const useColorMode = (): "light" | "dark" =>
+  useSyncExternalStore(watchAppTheme, appDark, () => false) ? "dark" : "light";
+
 const NARROW = "(max-width: 700px)";
 const NARROW_VIEW = narrowViewport();
 
@@ -225,6 +248,7 @@ export function Drawing({
   const still = useReducedMotion();
   const narrow = useMedia(NARROW);
   const coarse = useMedia("(pointer: coarse)");
+  const colorMode = useColorMode();
   const scroller = useRef<HTMLDivElement>(null);
   const left = useRef(0);
   const [warm, setWarm] = useState(false);
@@ -360,6 +384,7 @@ export function Drawing({
               onNodeMouseLeave={leave}
               onNodeClick={tap}
               onPaneClick={leave}
+              forceColorMode={colorMode}
               proOptions={{ hideAttribution: false }}
             >
               <Background variant={BackgroundVariant.Dots} gap={26} size={1} color="var(--line)" />
