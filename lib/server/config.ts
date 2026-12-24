@@ -397,6 +397,8 @@ export function badConfigValues(cfg: unknown): string[] {
           out.push(`briefs[${i}].name ${JSON.stringify(brief.name ?? null)} is not a Brief name`);
         if (brief.skill != null && (typeof brief.skill !== "string" || !brief.skill.trim()))
           out.push(`briefs[${i}] (${who(brief.name)}).skill ${JSON.stringify(brief.skill)} is not a skill name`);
+        if (brief.filter != null && typeof brief.filter !== "boolean")
+          out.push(`briefs[${i}] (${who(brief.name)}).filter ${JSON.stringify(brief.filter)} is not true or false`);
       }
   }
   if (c.repo_rename != null) {

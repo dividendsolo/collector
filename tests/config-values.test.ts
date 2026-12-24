@@ -422,6 +422,9 @@ describe("the service prices and Briefs the page reads from config (collector#63
     expect(badConfigValues({ briefs: [{ name: "Weekly report", skill: "" }] })).toEqual([
       'briefs[0] (Weekly report).skill "" is not a skill name',
     ]);
+    expect(badConfigValues({ briefs: [{ name: "Weekly report", filter: "no" }] })).toEqual([
+      'briefs[0] (Weekly report).filter "no" is not true or false',
+    ]);
   });
 });
 

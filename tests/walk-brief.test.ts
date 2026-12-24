@@ -112,6 +112,21 @@ describe("Walk it opens the brief's own skill on that brief (the owner, 2026-12-
     expect(p).toContain("instead of the oldest");
   });
 
+  it("types the skill the way the picked agent reads it: Claude Code takes /name", async () => {
+    const setting = process.env.COLLECTOR_AGENT_SETTING as string;
+    fs.mkdirSync(path.dirname(setting), { recursive: true });
+    fs.writeFileSync(setting, JSON.stringify({ agent: "claude", where: "app:t3" }));
+    try {
+      expect((await send({ brief: "Release Watch", machine: "buildbox", file: BRIEF })).status).toBe(200);
+    } finally {
+      fs.rmSync(setting, { force: true });
+    }
+    expect(panes.opened).toHaveLength(1);
+    expect(panes.opened[0].prompt.startsWith("/release-watch ")).toBe(true);
+    expect(panes.opened[0].prompt).toContain(`machine=buildbox&file=${BRIEF}`);
+    expect(walkPrompt("release-watch", "buildbox", BRIEF, "codex").startsWith("/skill:release-watch ")).toBe(true);
+  });
+
   it("opens one pane per brief, named for it", async () => {
     const r = await send({ brief: "Release Watch", machine: "buildbox", file: BRIEF });
     expect(r.status).toBe(200);
@@ -140,15 +155,24 @@ describe("Walk it opens the brief's own skill on that brief (the owner, 2026-12-
   });
 });
 
-describe("the Walk it button", () => {
+describe("the Open button", () => {
   it("shows when the view says the brief has a walk skill, and on no other brief", async () => {
     const { WalkButton } = await import("@/components/briefs");
     const draw = (walk: boolean | undefined) =>
       renderToStaticMarkup(
         createElement(WalkButton, { walk, brief: "Release Watch", machine: "buildbox", file: BRIEF }),
       );
-    expect(draw(true)).toContain(">Walk it</button>");
+    expect(draw(true)).toContain(">Open</button>");
     expect(draw(false)).toBe("");
     expect(draw(undefined)).toBe("");
+  });
+});
+
+describe("the note after Open is pressed", () => {
+  it("says where the brief opened, and nothing for a tmux pane id", async () => {
+    const { openedNote } = await import("@/components/fixes");
+    expect(openedNote("thread")).toBe("Started a new thread in T3 Code");
+    expect(openedNote("window")).toBe("Opened in a new window");
+    expect(openedNote("%9")).toBe("");
   });
 });

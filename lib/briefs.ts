@@ -77,6 +77,7 @@ export interface BriefFilterOption {
 export interface BriefConfig {
   name: string;
   skill?: string;
+  filter?: boolean;
 }
 
 const briefEntries = (briefs: unknown): BriefConfig[] =>
@@ -92,7 +93,9 @@ const briefEntries = (briefs: unknown): BriefConfig[] =>
 
 export const briefFilters = (briefs: unknown): BriefFilterOption[] => [
   { key: ALL_FILTER, label: "All" },
-  ...briefEntries(briefs).map((b) => ({ key: b.name, label: b.name })),
+  ...briefEntries(briefs)
+    .filter((b) => b.filter !== false)
+    .map((b) => ({ key: b.name, label: b.name })),
 ];
 
 export const filterInbox = (briefs: Brief[], filter: BriefFilter): Brief[] =>
@@ -127,5 +130,5 @@ export const walkSkill = (brief: string | null | undefined, briefs: BriefConfig[
 
 export const walkKey = (machine: string, file: string) => `walk/${machine}/${file}`;
 
-export const walkPrompt = (skill: string, machine: string, file: string) =>
-  `/skill:${skill} Walk this Brief instead of the oldest: curl -s 'http://127.0.0.1:4000/api/brief?machine=${machine}&file=${file}'`;
+export const walkPrompt = (skill: string, machine: string, file: string, agent?: string) =>
+  `${agent === "claude" ? "/" : "/skill:"}${skill} Walk this Brief instead of the oldest: curl -s 'http://127.0.0.1:4000/api/brief?machine=${machine}&file=${file}'`;

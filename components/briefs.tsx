@@ -17,6 +17,7 @@ import {
 } from "@/lib/briefs";
 import { clockTimeZone, dateTime } from "@/lib/clock";
 import { useApi } from "./data";
+import { openedNote } from "./fixes";
 import { useSide } from "./side";
 import { Count, Icon, PanelHead, SkelRows } from "./ui";
 import { WhatChanged } from "./what-changed";
@@ -106,21 +107,34 @@ export function WalkButton({
   file: string;
 }) {
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
   if (!walk) return null;
   const openWalk = async () => {
     setBusy(true);
+    setNote("");
     const r = await fetch("/api/walk-brief", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ brief, machine, file }),
     }).catch((e: Error) => ({ ok: false, json: async () => ({ why: e.message }) }) as const);
+    const body = (await r.json().catch(() => ({}))) as { why?: string; pane?: string };
     setBusy(false);
-    if (!r.ok) alert(((await r.json().catch(() => ({}))) as { why?: string }).why || "the walk did not open");
+    if (r.ok) setNote(openedNote(body.pane) || "Opened in tmux");
+    else alert(body.why || "the brief did not open");
   };
   return (
-    <button className="btn primary" type="button" disabled={busy} onClick={openWalk} title="Walk this brief in tmux">
-      Walk it
-    </button>
+    <>
+      {note ? <span className="open-pane">{note}</span> : null}
+      <button
+        className="btn primary"
+        type="button"
+        disabled={busy}
+        onClick={openWalk}
+        title="Go through this brief with your agent"
+      >
+        {busy ? "Opening…" : "Open"}
+      </button>
+    </>
   );
 }
 
@@ -304,7 +318,9 @@ export function BriefPage({ machine, file }: { machine: string; file: string }) 
               <Icon name="back" />
               Inbox
             </a>
-            {mac && head ? <WalkButton walk={head.walk} brief={head.brief} machine={machine} file={file} /> : null}
+            {mac && head ? (
+              <WalkButton key={file} walk={head.walk} brief={head.brief} machine={machine} file={file} />
+            ) : null}
             {mac ? (
               <button
                 className="btn"

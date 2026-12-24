@@ -26,6 +26,13 @@ export function openPaneText(open: { step?: string; state?: string }, phase?: Ph
   return { text: phase ? PHASE_TEXT[phase] : "Open in tmux", tone: "working" };
 }
 
+export const openedNote = (pane: unknown): string => {
+  if (pane === "thread") return "Started a new thread in T3 Code";
+  if (pane === "app") return "Prompt copied to clipboard — paste it into the app";
+  if (pane === "window") return "Opened in a new window";
+  return "";
+};
+
 export const useFixes = () => useApi<{ fixes: Record<string, OpenFix> }>("/api/debug-fix", READ_INTERVALS.fixes);
 
 export function DebugFix({
@@ -73,9 +80,7 @@ export function DebugFix({
       const body = await r.json().catch(() => ({}));
       if (r.ok) {
         await mutate();
-        if (body.pane === "thread") setNote("Started a new thread in T3 Code");
-        else if (body.pane === "app") setNote("Prompt copied to clipboard — paste it into the app");
-        else if (body.pane === "window") setNote("Opened in a new window");
+        setNote(openedNote(body.pane));
       } else setWhy(body.why || `failed (${r.status})`);
     } catch (e) {
       setWhy((e as Error).message);

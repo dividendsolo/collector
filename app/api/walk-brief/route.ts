@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isBriefFile, walkKey, walkPrompt, walkSkill } from "@/lib/briefs";
 import { dateTime } from "@/lib/clock";
+import { chosenAgent } from "@/lib/server/agents";
 import { config } from "@/lib/server/config";
 import { openFixes, openFixPane } from "@/lib/server/debug-fix";
 import { json } from "@/lib/server/respond";
@@ -35,7 +36,7 @@ export const POST = write(
       : file;
     const r = await openFixPane(
       key,
-      walkPrompt(skill, machine, file),
+      walkPrompt(skill, machine, file, chosenAgent()),
       `${body.brief} · ${day}`,
       `${body.brief}: walk brief, ${day}`,
     );

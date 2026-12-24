@@ -91,6 +91,12 @@ describe("the Briefs filter comes from config.json", () => {
     );
   });
 
+  it("leaves out the filter button of a Brief with filter: false, and keeps its skill", () => {
+    const named = [{ name: "Weekly Report", skill: "weekly-review", filter: false }, { name: "Lead Digest" }];
+    expect(briefFilters(named).map((f) => f.label)).toEqual(["All", "Lead Digest"]);
+    expect(walkSkill("Weekly Report", named)).toBe("weekly-review");
+  });
+
   it("keeps All oldest first, the order the owner works the inbox", () => {
     expect(filterInbox(inbox, ALL_FILTER).map((x) => x.file)).toEqual(inbox.map((x) => x.file));
   });

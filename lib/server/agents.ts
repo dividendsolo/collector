@@ -143,6 +143,12 @@ export const writeAgentSetting = (change: Partial<AgentSetting>) => {
   return next;
 };
 
+export const chosenAgent = (): string | undefined => {
+  const setting = readAgentSetting();
+  if (!setting.agent && !setting.where) return undefined;
+  return (AGENTS.find((a) => a.id === setting.agent) ?? installedAgents()[0])?.id;
+};
+
 const readT3Manifest = (): Record<string, { chat?: string }> => {
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(os.homedir(), ".t3", "userdata", "model-manifest.json"), "utf8"));
