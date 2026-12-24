@@ -46,7 +46,8 @@ export type PriorityAction =
   | { kind: "login"; login: { machine: string; provider: string; label: string } }
   | { kind: "post"; label: string; post: string; busy?: string }
   | { kind: "debug"; debug: DebugTarget; label?: string }
-  | { kind: "ack"; key: string };
+  | { kind: "ack"; key: string }
+  | { kind: "go"; href: string; label?: string };
 
 export interface RowTip {
   title: string;

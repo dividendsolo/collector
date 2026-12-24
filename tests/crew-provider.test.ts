@@ -168,7 +168,7 @@ describe("the crew default model comes from config, not the source (collector-pr
   });
 });
 
-describe("Crew shows the agent icon, then the model's mark, then the number (the owner, 2026-12-23)", () => {
+describe("Crew shows the agent icon, then the number, then the model's mark (the owner, 2026-12-23)", () => {
   it("carries the slot's model and provider onto its row", () => {
     const [row] = crewRows(
       [building({ model: "claude-opus-5-5", provider: "anthropic" })] as unknown as CrewMachine[],
@@ -185,7 +185,7 @@ describe("Crew shows the agent icon, then the model's mark, then the number (the
     const agent = html.slice(html.indexOf('class="crew-agent"'));
     expect(agent.indexOf('class="provider-mark"')).toBeGreaterThan(-1);
     expect(agent.indexOf('class="provider-mark"')).toBeGreaterThan(agent.indexOf("#i-builder"));
-    expect(agent.indexOf('class="provider-mark"')).toBeLessThan(agent.indexOf('class="crew-number"'));
+    expect(agent.indexOf('class="provider-mark"')).toBeGreaterThan(agent.indexOf('class="crew-number"'));
     expect(html).toContain('fill="#D97757"');
     expect(html).toContain('data-tip-title="Anthropic"');
     expect(html).toMatch(/data-tip-facts="[^"]*Model[^"]*claude-opus-5-5[^"]*Provider[^"]*anthropic/);
