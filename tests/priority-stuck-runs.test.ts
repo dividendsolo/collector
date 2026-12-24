@@ -47,20 +47,28 @@ describe("a card waiting its turn in the foreman's queue (collector#626)", () =>
 
 describe("an agent card more than a week old (collector#600)", () => {
   it("is not a Priority task while a run moved it in the last day", () => {
-    expect(weekWaitRows([card(1, "agent-in-progress", runAgo(2 / 24))], now)).toEqual([]);
+    expect(weekWaitRows([card(1, "code-review", runAgo(2 / 24))], now)).toEqual([]);
+  });
+
+  it("never has a row while a build or a verify run holds it, whatever has run on it", () => {
+    for (const lane of ["agent-in-progress", "verify-in-progress"]) {
+      for (const run of [undefined, null, runAgo(3), runAgo(2 / 24, true)]) {
+        expect(weekWaitRows([card(1, lane, run)], now)).toEqual([]);
+      }
+    }
   });
 
   it("says how long nothing has run on it", () => {
-    expect(row("agent-in-progress", runAgo(3))).toMatchObject({
-      text: "collector#1 agent-in-progress, no run in 3 days",
-      lane: "agent-in-progress",
+    expect(row("code-review", runAgo(3))).toMatchObject({
+      text: "collector#1 code-review, no run in 3 days",
+      lane: "code-review",
     });
-    expect(row("agent-in-progress", runAgo(1.2)).text).toBe("collector#1 agent-in-progress, no run in 1 day");
+    expect(row("code-review", runAgo(1.2))?.text).toBe("collector#1 code-review, no run in 1 day");
   });
 
   it("says when its newest run failed, even when that run is recent", () => {
-    expect(row("agent-in-progress", runAgo(2 / 24, true))).toMatchObject({
-      text: "collector#1 agent-in-progress, last build failed",
+    expect(row("changes-requested", runAgo(2 / 24, true))).toMatchObject({
+      text: "collector#1 changes-requested, last build failed",
       level: "error",
     });
     expect(row("code-review", { at: now - 3600, role: "review", failed: true })?.text).toBe(
@@ -69,8 +77,8 @@ describe("an agent card more than a week old (collector#600)", () => {
   });
 
   it("keeps a card in an agent status that no run has ever worked", () => {
-    expect(row("agent-in-progress", null)).toMatchObject({
-      text: "collector#1 agent-in-progress, no run on record",
+    expect(row("changes-requested", null)).toMatchObject({
+      text: "collector#1 changes-requested, no run on record",
     });
     expect(row("code-review", null)).toMatchObject({
       text: "collector#1 code-review, no run on record",

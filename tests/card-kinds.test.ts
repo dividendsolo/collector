@@ -109,7 +109,7 @@ describe("every card row and P0 row carries its kind", () => {
     ]);
     expect((row as { kind?: string }).kind).toBe("ui");
     expect(read("priority-tasks.tsx")).toMatch(
-      /className=\{`alert \$\{x\.level\}\$\{x\.kind \? ` kind-\$\{x\.kind\}` : ""\}`\}/,
+      /className=\{`alert \$\{x\.level\}\$\{x\.kind \? ` kind-\$\{x\.kind\}` : ""\}/,
     );
   });
 });

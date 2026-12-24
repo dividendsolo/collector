@@ -34,8 +34,8 @@ they gave in the install was the wrong one.
 - `rows`: open `#/settings`; the crumb reads "Settings", the rail's Settings
   link is the current one, the panel head reads "Settings", and the rows hold
   the install's questions in the install's order, "Run Collector in a
-  container?" first and "What is your first name?" last. With no `config.json`
-  the container tick reads "Off" and the Hermes tick reads "On": the defaults.
+  container?" first and "What should Debug and fix and Start open?" last.
+  With no `config.json` the container tick reads "Off" and the Hermes tick reads "On": the defaults.
 
 ## Should see
 

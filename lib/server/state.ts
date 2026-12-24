@@ -11,6 +11,7 @@ import { firstSeen } from "./first-seen";
 import { snapshot } from "./machines";
 import { fileAgentReadyNotices } from "./notice-cards";
 import { online } from "./online";
+import { HERMES_HOME } from "./paths";
 import { publicRepos } from "./projects";
 import { lastServices } from "./services";
 import { lastVendors } from "./vendors";
@@ -26,11 +27,12 @@ export function pageMachines(machines: MachineRecord[]): MachineRecord[] {
 }
 
 async function waitingStep(): Promise<Record<string, unknown> | null> {
+  const profile = config().waiting_profile;
+  if (!profile) return null;
   try {
     const fs = await import("node:fs/promises");
-    const os = await import("node:os");
     const path = await import("node:path");
-    const raw = await fs.readFile(path.join(os.homedir(), ".hermes", "waiting-crew", "step.json"), "utf8");
+    const raw = await fs.readFile(path.join(HERMES_HOME, profile, "step.json"), "utf8");
     return JSON.parse(raw);
   } catch {
     return null;
