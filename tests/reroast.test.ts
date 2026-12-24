@@ -9,19 +9,16 @@ import { timingException } from "./timing-exception";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-reroast-"));
 const CONFIG = path.join(dir, "config.json");
-const PROMPT = path.join(dir, "full.md");
 const before = {
   config: process.env.COLLECTOR_CONFIG,
   state: process.env.COLLECTOR_STATE_DIR,
-  prompt: process.env.COLLECTOR_FULL_PROMPT,
-  key: process.env.ANTHROPIC_API_KEY,
+  key: process.env.PAGEROAST_ADMIN,
 };
 
 process.env.COLLECTOR_CONFIG = CONFIG;
 process.env.COLLECTOR_STATE_DIR = dir;
-process.env.COLLECTOR_FULL_PROMPT = PROMPT;
 
-const calls: { url: string; key: string; system: string }[] = [];
+const calls: { url: string; key: string }[] = [];
 const run = vi.hoisted(() => ({
   active: 0,
   max: 0,
@@ -29,20 +26,15 @@ const run = vi.hoisted(() => ({
   calls: [] as string[],
 }));
 
-vi.mock("@/lib/server/env", async (original) => {
-  const actual = await original<typeof import("@/lib/server/env")>();
-  return { ...actual, hermesEnv: () => ({}) };
-});
-
 vi.mock("@/lib/server/full-roast", async (original) => {
   const actual = await original<typeof import("@/lib/server/full-roast")>();
   return {
     ...actual,
-    runFullRoast: vi.fn(async (_cfg: unknown, url: string, key: string, system: string) => {
+    runFullRoast: vi.fn(async (_cfg: unknown, url: string, key: string) => {
       run.active++;
       run.max = Math.max(run.max, run.active);
       run.calls.push(url);
-      calls.push({ url, key, system });
+      calls.push({ url, key });
       await new Promise((resolve) =>
         setTimeout(
           resolve,
@@ -51,7 +43,6 @@ vi.mock("@/lib/server/full-roast", async (original) => {
       );
       run.active--;
       if (url === run.failUrl) throw new Error("model refused");
-      return { usage: {} };
     }),
   };
 });
@@ -61,14 +52,12 @@ type ReroastModule = typeof import("@/lib/server/reroast");
 let mod: ReroastModule;
 
 beforeAll(async () => {
-  fs.writeFileSync(PROMPT, "# Full teardown prompt");
   mod = await import("@/lib/server/reroast");
 });
 
 beforeEach(() => {
   fs.writeFileSync(CONFIG, JSON.stringify({ services: [{ name: "ZeroPhase", url: "https://zero.example" }] }));
-  fs.writeFileSync(PROMPT, "# Full teardown prompt");
-  process.env.ANTHROPIC_API_KEY = "test-key";
+  process.env.PAGEROAST_ADMIN = "test-key";
   calls.length = 0;
   run.calls.length = 0;
   run.active = 0;
@@ -84,8 +73,7 @@ afterAll(() => {
   for (const [key, value] of [
     ["COLLECTOR_CONFIG", before.config],
     ["COLLECTOR_STATE_DIR", before.state],
-    ["COLLECTOR_FULL_PROMPT", before.prompt],
-    ["ANTHROPIC_API_KEY", before.key],
+    ["PAGEROAST_ADMIN", before.key],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -169,16 +157,30 @@ describe("which services are due a re-roast", () => {
   });
 });
 
+describe("a page is roasted at most once a day", () => {
+  const page = "https://zero.example";
+  const now = Date.parse("2026-12-02T12:00:00Z");
+  const hour = 60 * 60_000;
+  const due = (tries: Record<string, { at: number; why: string | null }>) =>
+    mod.dueRoasts([service("ZeroPhase", page)], [deploy("zero-phase", "2026-12-02T11:00:00Z")], {}, tries, now).length;
+
+  it("waits a day after the last try, whether it worked or failed", () => {
+    expect(due({ [page]: { at: now - 23 * hour, why: null } })).toBe(0);
+    expect(due({ [page]: { at: now - 23 * hour, why: "it broke" } })).toBe(0);
+    expect(due({ [page]: { at: now - 25 * hour, why: "it broke" } })).toBe(1);
+    expect(due({})).toBe(1);
+  });
+});
+
 describe("the runner", () => {
   const first = service("ZeroPhase", "https://zero.example");
   const second = service("Analytics", "https://analytics.example");
 
-  it("roasts one service at a time with the checkout's key and prompt", async () => {
+  it("roasts one service at a time with PageRoast's key", async () => {
     await mod.runDueRoasts([first, second]);
     expect(run.calls).toEqual([first.url, second.url]);
     expect(run.max).toBe(1);
     expect(calls.every((c) => c.key === "test-key")).toBe(true);
-    expect(calls.every((c) => c.system === "# Full teardown prompt")).toBe(true);
   });
 
   it("continues the pass when one roast throws", async () => {
@@ -187,23 +189,11 @@ describe("the runner", () => {
     expect(run.calls).toEqual([first.url, second.url]);
   });
 
-  it("logs one line and skips when there is no key", async () => {
-    delete process.env.ANTHROPIC_API_KEY;
+  it("roasts nothing and says nothing on an install with no key", async () => {
+    delete process.env.PAGEROAST_ADMIN;
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    await expect(mod.runDueRoasts([first])).resolves.toBeUndefined();
+    await mod.runDueRoasts([first]);
     expect(run.calls).toEqual([]);
-    expect(log.mock.calls.flat().join("\n")).toMatch(/\[reroast\].*ANTHROPIC_API_KEY/);
-  });
-
-  it("logs one line and skips when nothing names the prompt", async () => {
-    delete process.env.COLLECTOR_FULL_PROMPT;
-    try {
-      const log = vi.spyOn(console, "log").mockImplementation(() => {});
-      await expect(mod.runDueRoasts([first])).resolves.toBeUndefined();
-      expect(run.calls).toEqual([]);
-      expect(log.mock.calls.flat().join("\n")).toMatch(/\[reroast\].*COLLECTOR_FULL_ROAST_REPO/);
-    } finally {
-      process.env.COLLECTOR_FULL_PROMPT = PROMPT;
-    }
+    expect(log).not.toHaveBeenCalled();
   });
 });

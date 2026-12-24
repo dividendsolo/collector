@@ -16,6 +16,7 @@ export interface Svc {
   hosting: string | null;
   paid: boolean;
   full?: FullRoast | null;
+  roast_failed?: string | null;
 }
 
 export const SVC_LABEL: Record<string, [string, string]> = {
@@ -225,6 +226,11 @@ export function ServiceRows({ list }: { list: Svc[] }) {
             ) : (
               <span className="faint">N/A</span>
             )}
+            {x.roast_failed ? (
+              <span className="err roast-failed" data-tip={x.roast_failed} data-tip-title="Roast failed" tabIndex={0}>
+                failed
+              </span>
+            ) : null}
           </span>
           <span className="col-ms ms">{x.ms} ms</span>
           <span className="col-state">
