@@ -546,14 +546,43 @@ def agent_model(profile, worktree):
         with closing(open_db(db)) as con:
             session = con.execute("SELECT id, model, billing_provider FROM sessions WHERE cwd = ? AND ended_at IS NULL "
                                   "ORDER BY started_at DESC LIMIT 1", (worktree,)).fetchone()
-            if not session:
-                return None
-            used = con.execute("SELECT model, billing_provider FROM session_model_usage WHERE session_id = ? AND task = '' "
-                               "ORDER BY last_seen DESC LIMIT 1", (session[0],)).fetchone()
+            return session_model(con, session)
     except sqlite3.Error:
         return None
+
+
+def session_model(con, session):
+    """The model and provider a session last called, from its `(id, model, billing_provider)` row."""
+    if not session:
+        return None
+    used = con.execute("SELECT model, billing_provider FROM session_model_usage WHERE session_id = ? AND task = '' "
+                       "ORDER BY last_seen DESC LIMIT 1", (session[0],)).fetchone()
     model, provider = used or session[1:]
     return {"model": model, "provider": provider}
+
+
+def waiting_model(profile, since):
+    """The model the waiting crew's open session is on, and why. Only a session that began with this card counts,
+    so one a crash left open is never read as the one running now."""
+    if not profile or not isinstance(since, (int, float)):
+        return {}
+    home = os.path.join(HERMES, "profiles", profile)
+    db = os.path.join(home, "state.db")
+    if not os.path.exists(db):
+        return {}
+    try:
+        with closing(open_db(db)) as con:
+            used = session_model(con, con.execute(
+                "SELECT id, model, billing_provider FROM sessions WHERE ended_at IS NULL AND started_at >= ? "
+                "ORDER BY started_at DESC LIMIT 1", (since,)).fetchone())
+    except sqlite3.Error:
+        return {}
+    out = {k: v for k, v in (used or {}).items() if isinstance(v, str) and v}
+    default = profile_model(os.path.join(home, "config.yaml"))[0]
+    if out.get("model") and default:
+        out["modelReason"] = ("profile default" if same_model(default, out["model"])
+                              else f"it switched from its default, {default}; this agent keeps no log of why")
+    return out
 
 
 def listen_ports():
@@ -1327,7 +1356,7 @@ def gh_pause(path=GH_BACKOFF, now=None):
 def waiting_step(path=WAITING_STEP):
     """The waiting crew's card session now: the step file its job writes while it works through the cards needing
     triage, in the profile config.json names as the waiting one, read as the foreman's own `doing`, `checks`, `at` —
-    the card it checks now, the batch, and the card's place in it. A file a run left behind, whose process is gone,
+    the card it checks now, the batch, and the card's place in it, with the model its session is on. A file a run left behind, whose process is gone,
     is no session. No profile, no file, no session."""
     if not path:
         return None
@@ -1340,7 +1369,8 @@ def waiting_step(path=WAITING_STEP):
     checks = step.get("checks")
     if not isinstance(step.get("doing"), str) or not step["doing"] or not isinstance(checks, list) or not checks:
         return None
-    return {k: step[k] for k in ("repo", "card", "step", "doing", "checks", "at", "since", "stepSince") if k in step}
+    out = {k: step[k] for k in ("repo", "card", "step", "doing", "checks", "at", "since", "stepSince") if k in step}
+    return {**out, **waiting_model(WAITING_PROFILE, step.get("stepSince"))}
 
 
 def crew_read(running, steps=(), scratch=FOREMAN, pause_file=PAUSE_FILE, gh_file=GH_BACKOFF,
