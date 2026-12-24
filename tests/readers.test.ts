@@ -386,6 +386,22 @@ describe("warnings", () => {
     expect(w.some((x) => x.text.startsWith("2 jobs on m1 start the same script: A, B"))).toBe(true);
     expect(machines[0].jobs[0]).toMatchObject({ machine: "m1", what: "Does A" });
   });
+  it("says every job that reads X stops when the X API credits run out", () => {
+    const text = (total: number) =>
+      warnings({
+        machines: [],
+        github: {},
+        cfg: {},
+        services: [],
+        domains: [],
+        ticketsError: null,
+        x: { credits: { total, free: 0, prepaid: total, free_expires: null } },
+        ai: [],
+      }).map((x) => x.text);
+    expect(text(0)).toEqual(["Every job that reads X has stopped: the X API credits ran out"]);
+    expect(text(2)).toEqual(["Every job that reads X will stop soon: $2.00 of X API credits left"]);
+    expect(text(20)).toEqual([]);
+  });
   it("does not call two container services the same script, because one image can run both", () => {
     const machines = [
       {

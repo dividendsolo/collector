@@ -6,6 +6,10 @@ describe("the why of an error row, in plain words", () => {
     ["Your included usage for today is used up", "its AI usage ran out"],
     ["gh: API rate limit already exceeded for user ID 1", "it hit a rate limit"],
     ["ssh: connect to host buildbox port 22: Connection refused", "there was no connection"],
+    [
+      "Post Watch FAILED - the pull: the X API credits ran out (HTTP 402). Top up at https://console.x.com",
+      "the X API credits ran out",
+    ],
     ["HTTP 401 Unauthorized", "its login was refused"],
     ["No ANTHROPIC_API_KEY in .env", "its key is missing"],
     ["Hermes gateway is not running", "the Hermes gateway is down"],

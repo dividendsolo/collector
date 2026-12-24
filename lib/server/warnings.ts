@@ -633,7 +633,7 @@ export function warnings(w: WarningInputs): Warning[] {
     out.push({
       group: "money",
       level: "error",
-      text: `The X wire ${xc < 0.005 ? "has stopped: its API credits ran out" : `will stop soon: $${xc.toFixed(2)} of API credits left`}`,
+      text: `Every job that reads X ${xc < 0.005 ? "has stopped: the X API credits ran out" : `will stop soon: $${xc.toFixed(2)} of X API credits left`}`,
       url: "https://console.x.com",
     });
   const metered = w.ai.filter((a) => a.left != null || a.windows?.length);

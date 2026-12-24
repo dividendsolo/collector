@@ -11,6 +11,7 @@ const REASONS: [RegExp, string][] = [
     /usage for .{1,20} is used up|usage limits? (?:is )?reached|reached your .{0,30}usage limit/i,
     "its AI usage ran out",
   ],
+  [/\bX API credits ran out\b/i, "the X API credits ran out"],
   [/out of credits|insufficient[_ ](?:credits|balance|quota)|credits (?:are )?exhausted/i, "its AI credits ran out"],
   [/rate[- ]limit|too many requests|\bHTTP 429\b/i, "it hit a rate limit"],
   [/\b(?:no|missing) \w*(?:API_KEY|TOKEN)\b|(?:API_KEY|TOKEN)\S* (?:is )?(?:missing|not set)/i, "its key is missing"],
