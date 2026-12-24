@@ -171,29 +171,26 @@ function MarqueeStep({ label }: { label: string }) {
   );
 }
 
-export function GateStep({
-  gate,
-  batch = false,
-  title,
-  label: fixed,
-}: {
-  gate: GateProgress;
-  batch?: boolean;
-  title?: string;
-  label?: string;
-}) {
+const batchTip = (gate: GateProgress) => ({
+  "data-tip": "",
+  "data-tip-title": `The waiting crew's batch: ${Math.min(gate.at + 1, gate.checks.length)} of ${gate.checks.length}`,
+  "data-tip-items": JSON.stringify(gateItems(gate)),
+  tabIndex: 0,
+});
+
+export function GateStep({ gate, title, label: fixed }: { gate: GateProgress; title?: string; label?: string }) {
   const [pulse, setPulse] = useState(0);
   const label = fixed ?? gateLabel(gate, pulse);
   const lead = gate.also.length ? gate.doing : undefined;
   const at = Math.min(gate.at + 1, gate.checks.length);
-  const heading = batch ? `${at} of ${gate.checks.length}` : `check ${at} of ${gate.checks.length}`;
+  const heading = `check ${at} of ${gate.checks.length}`;
   const parts = gate.parts;
   const read = parts ? `${heading}: ${gate.doing}, ${parts.done} of ${parts.total} done` : `${heading}: ${gate.doing}`;
   return (
     <span
       className="crew-gate"
       data-tip=""
-      data-tip-title={title ?? (batch ? "The waiting crew's batch" : "The foreman's checks")}
+      data-tip-title={title ?? "The foreman's checks"}
       data-tip-items={JSON.stringify(gateItems(gate))}
     >
       <MarqueeStep key={label} label={label} />
@@ -441,13 +438,9 @@ export function CrewPanel() {
                       }
                     >
                       {r.card ? (
-                        <span
-                          className={
-                            r.queued ? "crew-doing crew-queued" : r.batch ? "crew-doing crew-batch" : "crew-doing"
-                          }
-                        >
-                          <span className="crew-lead">
-                            {r.gate ? null : (
+                        <span className={r.queued ? "crew-doing crew-queued" : "crew-doing"}>
+                          <span className="crew-lead" {...(r.batch && r.gate ? batchTip(r.gate) : {})}>
+                            {r.gate && !r.batch ? null : (
                               <span
                                 className="crew-live"
                                 style={{ animationDelay: livePhase(r.card.repo, r.card.number) }}
@@ -457,8 +450,8 @@ export function CrewPanel() {
                               <span className="crew-gate waiting">
                                 <MarqueeStep label={runWait({ wait: r.runWait })} />
                               </span>
-                            ) : r.gate ? (
-                              <GateStep gate={r.gate} batch={r.batch} label={r.batch ? r.step : undefined} />
+                            ) : r.gate && !r.batch ? (
+                              <GateStep gate={r.gate} />
                             ) : (
                               <span className="crew-step" key={r.step}>
                                 {r.step ?? ""}
