@@ -569,7 +569,8 @@ export function warnings(w: WarningInputs): Warning[] {
       });
   }
   const ga = w.github.actions;
-  if (ga?.used != null && ga.limit && ga.used >= ga.limit * 0.9)
+  const overActions = Boolean(ga?.used != null && ga.limit && ga.used >= ga.limit);
+  if (ga?.used != null && ga.limit && (overActions ? (ga.billed ?? 0) > 0 : ga.used >= ga.limit * 0.9))
     out.push({
       group: "money",
       level: ga.used >= ga.limit ? "error" : "warn",
