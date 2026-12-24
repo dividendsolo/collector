@@ -6,7 +6,7 @@ import { CARD_STORE_URL, frameWorld, read, storeOn } from "./install-helpers";
 vi.setConfig({ testTimeout: 120_000 });
 
 describe("install.sh asks where the cards live (collector#12)", () => {
-  it("with --cards local: saves a store on this Mac, its key in .env, and starts the store from the folder", () => {
+  it("with --cards local: saves a store on this Mac, its key in .env, and starts the store from the folder", async () => {
     const w = frameWorld(["--container", "no", "--start-at-login", "no", "--github", "no", "--cards", "local"]);
     expect(w.code).toBe(0);
     expect(w.cfg().cards).toBe("local");
@@ -16,7 +16,7 @@ describe("install.sh asks where the cards live (collector#12)", () => {
     expect(key).toHaveLength(48);
     expect(w.env()).toContain(`CARD_STORE_KEYS={"this-mac":"${key}"}`);
     expect(w.env()).toContain(`CARD_STORE_DB=${path.join(path.dirname(w.config), "cards.db")}`);
-    expect(w.bun).toContain("store/server.ts");
+    await vi.waitFor(() => expect(w.bun).toContain("store/server.ts"), { timeout: 2_000, interval: 10 });
     expect(w.stdout).toContain("[x] Cards live: a card store on this Mac");
     expect(w.stdout).not.toContain(key);
   });

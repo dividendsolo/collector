@@ -328,7 +328,9 @@ exit 1
     code: r.status,
     out: `${r.stdout}${r.stderr}`,
     stdout: r.stdout,
-    bun: read(bunLog),
+    get bun() {
+      return read(bunLog);
+    },
     launchctl: read(launchctlLog),
     opened: read(openLog),
     kiri: read(kiriLog),
