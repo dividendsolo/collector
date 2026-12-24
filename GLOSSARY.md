@@ -1,6 +1,6 @@
 # Collector
 
-Collector is one local page, on the owner's own machine, that shows his machines, cards, agents, jobs and vendors: what is running now, what failed, what waits on him and what it costs. It reads; the only things it changes are what he clicks.
+Collector is one local page, on the owner's own machine, that shows his machines, cards, agents, routines and vendors: what is running now, what failed, what waits on him and what it costs. It reads; the only things it changes are what he clicks.
 
 ## Language
 
@@ -25,7 +25,7 @@ One computer Collector reads, under the name it is given in the page's own setti
 _Avoid_: host, server, box, node
 
 **Snapshot**:
-Everything Collector read from one machine at one moment: its jobs, ports, connections, gateway and briefs.
+Everything Collector read from one machine at one moment: its routines, ports, connections, gateway and briefs.
 _Avoid_: poll, read, dump
 
 **Stale**:
@@ -89,7 +89,7 @@ Every machine's crew in one picture, placed by what each figure does, never by m
 _Avoid_: team page, roster
 
 **Foreman**:
-The job that starts a machine on one Card when that Card's turn comes.
+The routine that starts a machine on one Card when that Card's turn comes.
 _Avoid_: scheduler, dispatcher
 
 **Position**:
@@ -97,25 +97,25 @@ One slot on a machine that a run can take: build-1, build-2 or review. It is fre
 _Avoid_: seat, worker, runner, slot
 
 **Waiting crew**:
-The job that checks the Cards that wait on the owner.
+The routine that checks the Cards that wait on the owner.
 _Avoid_: triage bot, checker
 
-### Jobs and agents
+### Routines and agents
 
-**Job**:
-A thing a machine runs on a schedule and the page reads: a Hermes cron job, a launchd job, a crontab line or a systemd timer.
-_Avoid_: task, cron, schedule
+**Routine**:
+A thing a machine runs on a schedule and the page reads, whatever starts it: Hermes, launchd, a crontab line or a systemd timer. `hermes cron` is the command that manages Hermes's own, and keeps its name.
+_Avoid_: cron job, cron, job, task, schedule
 
 **Session**:
 A running coding agent, Claude Code or Codex, on a machine.
 _Avoid_: agent, worker, process
 
 **Watch entry**:
-An agent or Job of the owner's own that the page reads, with the signal that says how it is doing.
+An agent or Routine of the owner's own that the page reads, with the signal that says how it is doing.
 _Avoid_: monitor, probe, check
 
 **Busy**:
-A Watch entry's state while its process or Session is running, or its Job holds a pid.
+A Watch entry's state while its process or Session is running, or its Routine holds a pid.
 _Avoid_: running, active
 
 **Ok**:
@@ -133,7 +133,7 @@ _Avoid_: broken, down, error
 ### Briefs
 
 **Brief**:
-One report that a Job writes for the owner, such as "Nightly Backup - 2026-11-06 - 4 archives".
+One report that a Routine writes for the owner, such as "Nightly Backup - 2026-11-06 - 4 archives".
 _Avoid_: report, digest, email
 
 **Inbox**:
@@ -150,14 +150,14 @@ _Avoid_: processed, acknowledged, marked as read, deleted
 
 ### Inbox
 
-The sidebar's Inbox link is every Message Hermes or a job sent the owner on Signal. The Briefs page has an Inbox of its own, above.
+The sidebar's Inbox link is every Message Hermes or a routine sent the owner on Signal. The Briefs page has an Inbox of its own, above.
 
 **Message**:
-One thing Hermes or a job sent the owner on Signal, kept as one line in `~/.hermes/inbox/*.jsonl` on the machine that sent it and shown as one row on the Inbox page.
+One thing Hermes or a routine sent the owner on Signal, kept as one line in `~/.hermes/inbox/*.jsonl` on the machine that sent it and shown as one row on the Inbox page.
 _Avoid_: notification, alert, signal message
 
 **Source**:
-The job or profile that sent a Message.
+The routine or profile that sent a Message.
 _Avoid_: sender, origin, from
 
 **Handled**:
@@ -183,11 +183,11 @@ The click that takes a Toast off the screen. A red Toast has none, and an amber 
 _Avoid_: acknowledge, close, hide
 
 **Toast**:
-The small card in the page's own corner: a problem while the problem lasts, or a Job's good news until it is acknowledged.
+The small card in the page's own corner: a problem while the problem lasts, or a Routine's good news until it is acknowledged.
 _Avoid_: popup, alert, banner, notification
 
 **Notice**:
-One line of good news a Job writes on a machine for the page to show.
+One line of good news a Routine writes on a machine for the page to show.
 _Avoid_: message, news item, alert
 
 ### The machine's state
@@ -257,8 +257,8 @@ _Avoid_: live build, current build, deploy
 A release that is built and waits to be swapped in.
 _Avoid_: pending build, next build
 
-**Rebuild job**:
-The Job that keeps the Served build current after a merge, by building, swapping in and restarting.
+**Rebuild routine**:
+The Routine that keeps the Served build current after a merge, by building, swapping in and restarting.
 _Avoid_: updater, deployer, CI
 
 **Restart**:

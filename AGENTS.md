@@ -1,6 +1,6 @@
 # collector
 
-One local page of every cron job and agent run across machines. Next.js (App Router) + TypeScript strict on Bun,
+One local page of every routine and agent run across machines. Next.js (App Router) + TypeScript strict on Bun,
 Tailwind v4 (no preflight: `app/globals.css` holds the page's own rules and tokens) with shadcn/ui tokens, Biome,
 Vitest. No database, no auth, no deploy: local only. `collect.py` stays standard-library Python, sent over ssh.
 

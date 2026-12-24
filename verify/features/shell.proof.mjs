@@ -8,7 +8,7 @@ const LABELS = [
   "Agents",
   "Crew",
   "Work",
-  "Cron Jobs",
+  "Routines",
   "Projects",
   "Domains",
   "Services",
@@ -54,7 +54,7 @@ export const paths = {
 
   async "route-cron"({ page, baseURL }) {
     await page.goto(`${baseURL}/#/cron`);
-    await settle(page, "Cron Jobs", "Cron Jobs");
+    await settle(page, "Routines", "Routines");
   },
 
   async "route-projects"({ page, baseURL }) {

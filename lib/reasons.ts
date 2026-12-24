@@ -86,7 +86,7 @@ const INITIALS = new Set(["ai", "ci", "gsc", "seo", "ui", "x"]);
 
 export function spokenName(name: string | null | undefined): string {
   const text = String(name || "").trim();
-  if (!text) return "A job";
+  if (!text) return "A routine";
   if (!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(text)) return text;
   const words = text.split(/[-_]/).map((w) => (INITIALS.has(w) ? w.toUpperCase() : w));
   const line = words.join(" ");

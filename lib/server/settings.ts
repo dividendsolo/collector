@@ -202,8 +202,8 @@ export function settingsView(cfg: Config = config(), env: Record<string, string>
     },
     {
       id: "hermes",
-      question: "Monitor the Hermes cron jobs and profiles found here?",
-      shows: "The Cron Jobs page, the profiles and the Hermes gateway row",
+      question: "Monitor the Hermes routines and profiles found here?",
+      shows: "The Routines page, the profiles and the Hermes gateway row",
       kind: "tick",
       value: enabled(cfg, "hermes"),
     },
@@ -216,15 +216,15 @@ export function settingsView(cfg: Config = config(), env: Record<string, string>
     },
     {
       id: "scheduled",
-      question: "Monitor your own launchd and crontab jobs?",
-      shows: "Your own launchd and crontab jobs",
+      question: "Monitor your own launchd and crontab routines?",
+      shows: "Your own launchd and crontab routines",
       kind: "tick",
       value: enabled(cfg, "scheduled"),
     },
     {
       id: "machines",
       question: "Do you have a VPS, a server or another computer you want Collector to watch?",
-      shows: "One row per machine, and the jobs and services on each",
+      shows: "One row per machine, and the routines and services on each",
       kind: "lines",
       value: (Array.isArray(cfg.machines) ? cfg.machines : [])
         .filter((m) => m && typeof m.ssh === "string" && m.ssh)

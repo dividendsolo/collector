@@ -84,7 +84,7 @@ export function AgentsPage() {
                 <th>Type</th>
                 <th>Model</th>
                 <th>Machine</th>
-                <th className="num">Cron jobs</th>
+                <th className="num">Routines</th>
               </tr>
             </thead>
             <tbody>
@@ -127,7 +127,7 @@ export function AgentsPage() {
               ) : (
                 <tr>
                   <td colSpan={7} className="sub">
-                    <SetUpNote text="No Hermes profiles found." id="hermes" what="the Hermes jobs and profiles" />
+                    <SetUpNote text="No Hermes profiles found." id="hermes" what="the Hermes routines and profiles" />
                   </td>
                 </tr>
               )}
@@ -282,13 +282,13 @@ export function AgentPage({ machine, name }: { machine: string; name: string }) 
         </div>
       </section>
       <section className="panel">
-        <PanelHead icon="clock" title="Cron jobs it runs" />
+        <PanelHead icon="clock" title="Routines it runs" />
         <div className="wrap">
           <table>
             <thead>
               <tr>
                 <th>Status</th>
-                <th>Job</th>
+                <th>Routine</th>
                 <th>Schedule</th>
                 <th>Runs</th>
                 <th>Last run</th>
@@ -318,7 +318,7 @@ export function AgentPage({ machine, name }: { machine: string; name: string }) 
                 ) : (
                   <tr>
                     <td colSpan={6} className="sub">
-                      This profile runs no cron jobs.
+                      This profile runs no routines.
                     </td>
                   </tr>
                 )

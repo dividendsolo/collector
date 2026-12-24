@@ -21,7 +21,7 @@ describe("README, for a stranger", () => {
   });
   it("opens with what it is and who it is for", () => {
     const lede = README.split("## ")[0];
-    expect(lede).toMatch(/One local page that shows every cron job and every agent run/);
+    expect(lede).toMatch(/One local page that shows every routine \(a job on a schedule\) and every agent run/);
     expect(lede).toMatch(/for one person running several agents/);
   });
   it("documents the two settings cards, `statuses` and `watch`, with their shape", () => {

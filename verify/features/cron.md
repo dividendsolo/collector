@@ -1,15 +1,15 @@
-# Cron Jobs
+# Routines
 
 ## Feature
 
-The Cron Jobs page at `#/cron`: every scheduled job on every machine with the
+The Routines page at `#/cron`: every routine on every machine with the
 schedule it runs on and how its last run ended. It is where a person answers
 "which job failed".
 
 ## Who
 
 - `watcher`: whoever opens Collector on the Mac or over Tailscale. It reports
-  the Hermes cron jobs and the Mac's launchd jobs.
+  the Hermes routines and the Mac's launchd jobs.
 
 ## Sub-features
 
@@ -24,7 +24,7 @@ schedule it runs on and how its last run ended. It is where a person answers
 
 ## Paths
 
-- `jobs`: open `#/cron`; the crumb reads "Cron Jobs", the three filters are on
+- `jobs`: open `#/cron`; the crumb reads "Routines", the three filters are on
   the page with All pressed and no other one pressed, and the table carries
   the columns Status, Name, Machine, What it does, Schedule, Last run and Last
   result, with no row in it.

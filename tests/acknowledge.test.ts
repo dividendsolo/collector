@@ -21,7 +21,7 @@ describe("a failed job's row", () => {
   });
 });
 
-describe("Acknowledge clears the Cron Jobs icon", () => {
+describe("Acknowledge clears the Routines icon", () => {
   const key = "buildbox|situation-maintainer|2026-11-02T13:21:52+00:00";
   const jobs = [{ ...job, machine: "buildbox" }];
   it("an acknowledged failed run is not counted as failing", () => {

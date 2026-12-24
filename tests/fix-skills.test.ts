@@ -34,6 +34,6 @@ describe("the fix skills read from config (collector#668)", () => {
     expect(
       leftoverPrompt(machine, { repo: "northwind", card: 497, name: "bun start" }, {}).startsWith("A process was left"),
     ).toBe(true);
-    expect(debugPrompt(machine, job, {}).startsWith('The cron job "cve-watch"')).toBe(true);
+    expect(debugPrompt(machine, job, {}).startsWith('The routine "cve-watch"')).toBe(true);
   });
 });

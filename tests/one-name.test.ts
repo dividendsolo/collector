@@ -15,10 +15,15 @@ describe("one name per page", () => {
   it("gives a page with one panel no panel title", () => {
     expect(src("pages.tsx")).not.toMatch(/title="Domains"/);
     expect(src("pages.tsx")).not.toMatch(/title="Proposals"/);
-    expect(src("cron.tsx")).not.toMatch(/title="Cron jobs"/);
+    expect(src("cron.tsx")).not.toMatch(/title="Routines"/);
     expect(src("projects.tsx")).not.toMatch(/title="Projects"/);
     const servicesPage = src("services.tsx").slice(src("services.tsx").indexOf("export function ServicesPage"));
     expect(servicesPage).not.toMatch(/title="Service health"/);
+  });
+
+  it("calls a scheduled thing a Routine, never a cron job, on every page", () => {
+    expect(src("app.tsx")).toMatch(/label: "Routines"/);
+    expect(pages.filter((f) => /cron jobs?\b/i.test(src(f)))).toEqual([]);
   });
 
   it("never heads a column with the page's own name", () => {

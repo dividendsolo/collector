@@ -361,13 +361,13 @@ export function warnings(w: WarningInputs): Warning[] {
         out.push({
           group: "cant-work",
           level: "warn",
-          text: `Hermes jobs are paused on ${m.name}: it restarted ${ageText(up)} ago, and they start in about ${Math.max(1, Math.round((GATEWAY_START_S - up) / 60))} min`,
+          text: `Hermes routines are paused on ${m.name}: it restarted ${ageText(up)} ago, and they start in about ${Math.max(1, Math.round((GATEWAY_START_S - up) / 60))} min`,
         });
       else if (stale && age !== null)
         out.push({
           group: "cant-work",
           level: "warn",
-          text: `Hermes jobs stopped on ${m.name}: the scheduler last ran ${ageText(age)} ago`,
+          text: `Hermes routines stopped on ${m.name}: the scheduler last ran ${ageText(age)} ago`,
           ...(m.local ? { act: START_HERMES } : {}),
         });
     }
@@ -518,7 +518,7 @@ export function warnings(w: WarningInputs): Warning[] {
       out.push({
         group: "cant-work",
         level: "warn",
-        text: `${where.length} jobs on ${machine} start the same script: ${where.map(spokenName).join(", ")}`,
+        text: `${where.length} routines on ${machine} start the same script: ${where.map(spokenName).join(", ")}`,
         tip: {
           title: "The same work may run twice",
           text: "If they do the same thing, keep one and turn the others off.",
@@ -634,7 +634,7 @@ export function warnings(w: WarningInputs): Warning[] {
     out.push({
       group: "money",
       level: "error",
-      text: `Every job that reads X ${xc < 0.005 ? "has stopped: the X API credits ran out" : `will stop soon: $${xc.toFixed(2)} of X API credits left`}`,
+      text: `Every routine that reads X ${xc < 0.005 ? "has stopped: the X API credits ran out" : `will stop soon: $${xc.toFixed(2)} of X API credits left`}`,
       url: "https://console.x.com",
     });
   const metered = w.ai.filter((a) => a.left != null || a.windows?.length);

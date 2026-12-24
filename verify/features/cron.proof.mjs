@@ -20,7 +20,7 @@ const pressed = async (page, name) => {
 export const paths = {
   async jobs({ page, baseURL }) {
     await page.goto(`${baseURL}/#/cron`);
-    await settle(page, "Cron Jobs", "Cron Jobs");
+    await settle(page, "Routines", "Routines");
     if (!(await pressed(page, "All"))) throw new Error("the All filter is not pressed on arrival");
     await pressed(page, "this machine");
     if (await pressed(page, "this machine")) throw new Error("the this machine filter is pressed on arrival");

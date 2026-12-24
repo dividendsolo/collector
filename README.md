@@ -1,14 +1,14 @@
 # Collector
 
-One local page that shows every cron job and every agent run on all your machines, live.
+One local page that shows every routine (a job on a schedule) and every agent run on all your machines, live.
 
-It is for one person running several agents, scheduled jobs and websites: a laptop and a VPS or two, a handful of
+It is for one person running several agents, routines and websites: a laptop and a VPS or two, a handful of
 repos, coding agents that build and review work in git worktrees. Collector reads all of it and puts it on one page
 in your browser — what is running now, what failed, what waits on you, what it costs.
 
 ![The Collector dashboard on a new install, with nothing configured yet](docs/main-page.png)
 
-No agent crew yet: start with [Hermes Agent](https://github.com/NousResearch/hermes-agent) and its cron jobs, which
+No agent crew yet: start with [Hermes Agent](https://github.com/NousResearch/hermes-agent) and its routines, which
 is what Collector is built to read. The agent stack that hands our own agents their cards (the board, the lanes, the
 scripts that run them) is ours and is not published yet.
 
@@ -49,12 +49,12 @@ repos the signed-in `gh` account pushed to last as `board.label_repos`, and keep
 points Collector at the card store you run on a server, which the install reads once with your key before it saves
 anything, so a wrong address or key stops it there. `--cards local`, `--cards github` or `--cards server` answers
 this question with no prompt, and `--card-store-url` and `--card-store-key` answer its two server parts. The last
-two questions are about Hermes: it says what it found ("Collector found 12 Hermes cron jobs and 6 profiles.") and asks
-to monitor them and warn when a run fails or a job stops running, then asks about the crew's build and review agents
+two questions are about Hermes: it says what it found ("Collector found 12 Hermes routines and 6 profiles.") and asks
+to monitor them and warn when a run fails or a routine stops running, then asks about the crew's build and review agents
 only when the foreman folder is there: `foreman_dir` from the config when it is set, else `~/.hermes/foreman`. A yes
 saves that folder as `foreman_dir`, so the Crew panel reads the folder the install asked about. A machine with no
 Hermes gets neither question, and neither answer is saved there. `--hermes yes`, `--hermes no`, `--crew yes` and `--crew no` answer them with no prompt.
-Next it counts the scheduled jobs that are yours: the jobs in `~/Library/LaunchAgents` and the lines in your own
+Next it counts the routines that are yours: the jobs in `~/Library/LaunchAgents` and the lines in your own
 `crontab`, never the ones macOS ships ("Collector found 3 launchd jobs and 2 crontab lines of your own, not Apple's."),
 and asks whether to show them and warn you when one fails. `--scheduled yes` and `--scheduled no` answer that, and a
 machine with none of either is not asked. Then it reads the hosts in `~/.ssh/config`, leaving out code hosts such as github.com, and asks whether you have a VPS,
@@ -163,7 +163,7 @@ In a checkout you already have, the same script is in the folder:
 ./install.sh --help                # every option
 ```
 
-With no settings at all it shows what it finds on its own: the Hermes cron jobs, the launchd jobs and the running
+With no settings at all it shows what it finds on its own: the Hermes routines, the launchd jobs and the running
 coding-agent sessions of the machine it runs on.
 
 Settings are optional and live in `~/.collector/config.json`: the install writes the two answers it asks there, and
@@ -178,7 +178,7 @@ agents already write in their `to` field.
 `COLLECTOR_STATE_DIR` moves the folder Collector writes
 into, and `COLLECTOR_CONFIG` points it at a config file somewhere else. Both folders must sit outside a Collector
 checkout: a folder inside one is refused at startup, because two servers there would write two different histories of
-which briefs you archived. The page reads machines and jobs every 15 seconds and the other panels once a minute. The board comes faster:
+which briefs you archived. The page reads machines and routines every 15 seconds and the other panels once a minute. The board comes faster:
 the server reads it every 10 seconds and pushes each change to the page (server-sent events), so a lane change shows
 within about 10 seconds. No page waits on a slow reader: each panel shows skeleton rows, then fills. After a rebuild
 and a restart, an open page reloads itself. When the build the page serves is behind `origin/main`, the dashboard says
@@ -186,7 +186,7 @@ so in a bar above the panels, and the bar's Update button builds and restarts no
 
 To start it at login on macOS, and to fill in the plists the way a stranger's machine needs them, see
 [Set it up on a Mac](#set-it-up-on-a-mac). Once a checkout is the one being served, leave it alone: `install.sh`
-builds into the `.next` that server is reading, so updates go through `main` and the rebuild job.
+builds into the `.next` that server is reading, so updates go through `main` and the rebuild routine.
 
 ## Uninstall
 
@@ -216,7 +216,7 @@ xcode-select --install
 **1. Install it.** The [one command](#install) above clones Collector into `~/collector`, installs Bun, builds it,
 asks whether to start it at login, starts it at http://127.0.0.1:4000 and opens the dashboard.
 
-**2. Write its settings file.** `~/.collector/config.json` is optional: with none, Collector reads the Hermes cron jobs, the
+**2. Write its settings file.** `~/.collector/config.json` is optional: with none, Collector reads the Hermes routines, the
 launchd jobs, the coding-agent sessions and the network of this Mac by itself. The install writes the one answer it
 asks there. Do not copy [config.example.json](config.example.json) as it stands: it is one person's file, so its two
 machines, its `example.com` sites and its subscription land on your page as rows that are not yours. Copy it only to
@@ -234,10 +234,10 @@ bun scripts/launchd.ts --uninstall
 ```
 
 `--port 4001` serves another port; `--print` writes nothing and shows the jobs it would load. The serving and
-rebuild jobs write their output to `/tmp/collector.log`; the card store writes its output to
+rebuild routines write their output to `/tmp/collector.log`; the card store writes its output to
 `/tmp/collector-store.log`, and `--store` is the folder job's: a container runs the store from `compose.yaml`.
 
-The rebuild job is the second one: every five minutes it checks whether the build the page serves is behind `main`
+The rebuild routine is the second one: every five minutes it checks whether the build the page serves is behind `main`
 and, when it is, pulls it and builds into `.next-rebuild` beside the served `.next`. A finished build is swapped in and
 the server restarts on it, so open pages reload onto the new build with no click: at most once per new commit, and
 never twice within five minutes. A failed build is logged (`[rebuild] build failed`), the served `.next` is left as it
@@ -275,7 +275,7 @@ wrote, and `bun scripts/launchd.ts` removes that job.
   (TypeScript); `bun install` gets the rest.
 - Python 3.9 or later, standard library only, on this machine and on each remote machine: `collect.py` reads each one.
   On a new Mac this is the Command Line Tools' Python.
-- `git`, on the machine that installs, and on any machine that runs the rebuild job: it downloads the checkout and
+- `git`, on the machine that installs, and on any machine that runs the rebuild routine: it downloads the checkout and
   keeps it on `main`.
 - SSH access (key-based) to each remote machine, with `python3` on it. Reach each machine over a private network such
   as Tailscale, with its SSH port closed to the public internet: Collector only ever connects out from this machine to
@@ -289,12 +289,12 @@ wrote, and `bun scripts/launchd.ts` removes that job.
 The Dashboard answers these questions at a glance:
 
 1. **Priority tasks:** each row says who, what and why in plain words ("Lead Watch failed on buildbox: it timed out"),
-   with the error itself in its hover (`lib/reasons.ts`): which job failed, which host cannot pass a repo's
+   with the error itself in its hover (`lib/reasons.ts`): which routine failed, which host cannot pass a repo's
    checks, which GitHub limit is nearly gone (the API limits, and GitHub Actions minutes at 90% of what the plan
    includes; that row carries the dollars billed this month on its right). The APIs page shows the same bar for Jog's
-   runner minutes beside them, and the Dashboard shows the Jog bar in its own panel. A failed job's row leaves as soon
+   runner minutes beside them, and the Dashboard shows the Jog bar in its own panel. A failed routine's row leaves as soon
    as its Fix session marks that run fixed (`POST /api/job-fixed`, kept in `fixed-jobs.json`), and returns only when a
-   later run fails; the Cron Jobs page then reads "Fixed" until the next run.
+   later run fails; the Routines page then reads "Fixed" until the next run.
 2. **Crew:** beside Priority tasks, each foreman position on each machine (builder 1, builder 2, reviewer, the
    foreman itself, and the waiting crew where its Hermes profile exists; each builder's icon carries its slot number,
    the rows at work on a card first, and the waiting crew last while it idles), what fills
@@ -337,11 +337,11 @@ The Dashboard answers these questions at a glance:
    lists exactly those cards, each marked as waiting on the crew. Its New card button opens a form that files the card
    in the card store for a repo the store holds, or creates a GitHub issue in a roster repo (`status repos --json`) and
    sets its status, needs-triage unless you choose another.
-7. **Cron jobs:** every scheduled job on every machine — Hermes's own, launchd's on a Mac, this user's plain
+7. **Routines:** every routine on every machine — Hermes's own, launchd's on a Mac, this user's plain
    `crontab` lines and the systemd timers on Linux — with its status, machine, schedule, last run, and last result.
    A crontab line keeps no run history, so its row says so instead of reading as a failure; a systemd timer shows the
    last exit of the service it starts, so a run that failed shows as failed.
-   Each job opens its own page: its setup (model, output, size in characters or lines and tokens), its schedule,
+   Each routine opens its own page: its setup (model, output, size in characters or lines and tokens), its schedule,
    its run counts, the agent's full prompt or the script's source, the last error, and its last 10 runs. A finished
    Hermes run also lists what it changed outside its workspace, read from its session's tool calls: cards it set,
    commented on or closed, emails it sent, commits and PRs it wrote, and files it wrote outside its folder and outside its
@@ -369,8 +369,8 @@ store moved to one sequence still opens from its old `#/card/<repo>/<n>` link, a
 Cards that stay on GitHub keep GitHub's per-repo numbering.
 
 The **Agents** page shows Running now, then every Hermes profile on every machine, A to Z: a short note, the type,
-the model, the machine, and how many cron jobs the profile runs. Each agent opens its own page with its model,
-provider, last session, rules summary, the cron jobs it runs, and its recent work: the last 20 runs that profile
+the model, the machine, and how many routines the profile runs. Each agent opens its own page with its model,
+provider, last session, rules summary, the routines it runs, and its recent work: the last 20 runs that profile
 built or reviewed, newest first, each with the card it worked on, what it did, how it ended, and how long it took.
 
 The **Crew** page is one picture of the work happening now: a figure for each held slot with its card and elapsed
@@ -402,7 +402,7 @@ A port open only to the local network is no warning.
 It reads only, apart from what you click yourself. The two buttons (Start Tailscale, Start Hermes) act on the
 machine Collector runs on, your repo choice is saved to `config.json`, and the AI usage panel's X and **Add
 provider** write the `fallback_providers` chain of your Hermes profiles, each only on its own confirmation. It
-never changes a job or a card.
+never changes a routine or a card.
 
 ## Settings
 
@@ -431,8 +431,8 @@ first day, since they change what the page reads rather than adding a panel to i
   }
   ```
 
-- **`watch`** — the agents and jobs of your own you want a warning about, on top of the ones Collector reads by
-  itself (Hermes's jobs, launchd's, `crontab -l`'s lines, the systemd timers, the Hermes gateway and its ticker, and
+- **`watch`** — the agents and routines of your own you want a warning about, on top of the ones Collector reads by
+  itself (Hermes's routines, launchd's, `crontab -l`'s lines, the systemd timers, the Hermes gateway and its ticker, and
   the running Claude Code and Codex sessions). One entry names one thing and the signal that says how it is doing:
 
   ```json
@@ -464,12 +464,12 @@ never read, so a typo cannot hide.
 | Key | What it does |
 |---|---|
 | `machines` | The machines to read, in table order: `{"name": "laptop"}` for this machine, `{"name": "vps", "ssh": "user@host"}` for one over SSH. |
-| `jobs` | One plain-words line per job name, shown in the "What it does" column. |
+| `jobs` | One plain-words line per routine name, shown in the "What it does" column. |
 | `launchd_prefixes` | macOS: only launchd jobs whose label starts with one of these show in the table. Left out, every job in your own `~/Library/LaunchAgents` shows, and never the ones macOS ships. |
 | `ok_exits` | launchd exit codes that mean success for one job: `{"<label>": {"<code>": "<text>"}}`. |
-| `work_script` | A script that picks up cards and starts agents. `jobs` are the cron jobs that start it, `name` is the name shown when it runs a step itself, `steps` is an optional folder where it writes what it does on each card now (one JSON file per card: `repo`, `card`, `step`, `since`, `pid`; the step shows on the script's own row, and a process in a card worktree with no step file and no verify run is a `leftover`, named after the program it runs, never after the script). |
+| `work_script` | A script that picks up cards and starts agents. `jobs` are the routines that start it, `name` is the name shown when it runs a step itself, `steps` is an optional folder where it writes what it does on each card now (one JSON file per card: `repo`, `card`, `step`, `since`, `pid`; the step shows on the script's own row, and a process in a card worktree with no step file and no verify run is a `leftover`, named after the program it runs, never after the script). |
 | `card_start` | The action the Start button on an On deck row runs on its card (the button shows on the Mac side only; on the phone the start route refuses it): `{"action": "session"}` (the default: an interactive session in a tmux pane) or `{"action": "hermes", "profile": "<name>"}` (a named Hermes profile, run with `hermes -p <profile> chat -Q --accept-hooks -q "<prompt>"`). `yolo` is off unless you set it `true`, which adds `--yolo` to the Hermes command. Collector records the session-to-card link in `session-cards.json` beside `config.json`, so Crew shows the card on the agent's row and On deck drops it while the session's pane is open. |
-| `watch` | The agents and jobs of your own you want a warning about, on top of the ones Collector reads by itself (Hermes's jobs, launchd's, `crontab -l`'s, the systemd timers, the Hermes gateway and its ticker, and the running Claude Code and Codex sessions): `[{"name": "Nightly backup", "launchd": "com.example.backup"}, {"name": "My Claude session", "session": "claude"}]`. One entry names one thing and the signal that says how it is doing: `process` (text its command line carries while it runs), `session` (`claude` or `codex`, a running coding-agent session), `launchd` (a label; its last exit code says whether its last run worked, and an `ok_exits` entry for that label still means success), `log` (a file: its last line against `fail_on`, and how long since it was written), or `heartbeat` (a file it writes as it goes, holding an epoch second or nothing) with `idle_after` seconds without a write (default 900). `machine` names the machine it lives on, by the name in `machines`; left out, the machine Collector runs on, since a process, a launchd label and a file each belong to one machine. A failure is an error in Priority tasks and idle too long a warning; a `process` or a `session` that is not running reads as idle right away, and a file that was never written as idle too. Checked every 15 seconds with the machines. |
+| `watch` | The agents and routines of your own you want a warning about, on top of the ones Collector reads by itself (Hermes's routines, launchd's, `crontab -l`'s, the systemd timers, the Hermes gateway and its ticker, and the running Claude Code and Codex sessions): `[{"name": "Nightly backup", "launchd": "com.example.backup"}, {"name": "My Claude session", "session": "claude"}]`. One entry names one thing and the signal that says how it is doing: `process` (text its command line carries while it runs), `session` (`claude` or `codex`, a running coding-agent session), `launchd` (a label; its last exit code says whether its last run worked, and an `ok_exits` entry for that label still means success), `log` (a file: its last line against `fail_on`, and how long since it was written), or `heartbeat` (a file it writes as it goes, holding an epoch second or nothing) with `idle_after` seconds without a write (default 900). `machine` names the machine it lives on, by the name in `machines`; left out, the machine Collector runs on, since a process, a launchd label and a file each belong to one machine. A failure is an error in Priority tasks and idle too long a warning; a `process` or a `session` that is not running reads as idle right away, and a file that was never written as idle too. Checked every 15 seconds with the machines. |
 | `verify_label` | The Docker label prefix your verify tool puts on its containers (`<prefix>.run`, `<prefix>.commit`). A running verify shows as the card's current task. |
 | `services` | Sites to check once a minute: `[{"name": "My app", "url": "https://example.com", "paid": true}]`. `paid` says the service takes money: the Services page lists the paid ones first, under Paid, and the rest under Non-paid. A service with no `paid` is non-paid. A project whose repo name matches a service name shows that service's status. A service on a private network takes its tailnet address: `{"name": "My counter", "url": "http://counter.tail000000.ts.net:3300/up"}`. The check is one GET of the url exactly as written, so the url names the path that answers, not just the host. |
 | `vendors` | The outside services you depend on, by their public status page: `[{"name": "GitHub", "url": "https://www.githubstatus.com", "criticality": "critical"}]`. `criticality` is how much you depend on it — `low`, `medium`, `high` or `critical` — shown on the APIs page, where a `high` or `critical` vendor whose page shows an incident sorts to the top; the install ticks `attention` on every page it writes, and only a page with `attention` warns you of an incident (one you added by hand shows on the APIs page and never warns until you set `"attention": true`). The Collector reads the page's feed by its shape: Statuspage (`/api/v2/summary.json`), Datadog status pages (`/config.json`), Better Stack (`/index.json`) and Stripe (`/current`) are found from `url`; any other feed goes in `"feed"` (Google Cloud's `incidents.json` is read too; for example X: `{"name": "X API", "url": "https://docs.x.com/status", "feed": "https://developer.x.com/api/status"}`). Open incidents show on the APIs page, and the APIs item in the sidebar counts the vendors with one (red for a major or critical one); they never go to Priority tasks, since there is nothing to do about them. A service with no status page can use `"probe"`: one GET of an API that answers without a key (Nous: `https://inference-api.nousresearch.com/v1/models`), slow over 3 seconds, an outage on an error. A page with no feed it can read shows as a link. Checked every 5 minutes. |
@@ -494,7 +494,7 @@ never read, so a typo cannot hide.
 | `start_at_login` | Whether Collector starts when you log in, `"yes"` or `"no"`, as the install's answer to "Start Collector when you log in?"; a `"yes"` installs the login job with `scripts/launchd.ts`. |
 | `github` | Whether Collector reads GitHub with the `gh` command, `"yes"` or `"no"`, as the install's answer to "Use the GitHub account gh is signed in to?"; a `"no"` means Collector never calls GitHub, so pull requests, merges, CI, deploys and the Actions minutes warning stay empty. |
 | `cards` | Where the cards live, as the install's answer: `"local"` (a card store on this Mac), `"github"` (GitHub issues) or `"server"` (a card store you run). The board reads that one place: with `"github"` it reads the board's issues and no store, with `"local"` or `"server"` it reads the `store` key's card store and asks GitHub for no cards. Pull requests, merges, CI and deploys still come from `gh`. Left out, Collector reads both, the store beside the board. |
-| `hermes` | Whether Collector reads this machine's Hermes cron jobs and profiles, `"yes"` or `"no"`, as the install's answer to "Monitor them, and warn you when a run fails or a job stops running?"; a `"no"` means no Hermes job row, no profile row and no failure warning from either. Left out, Collector reads every Hermes profile it finds. |
+| `hermes` | Whether Collector reads this machine's Hermes routines and profiles, `"yes"` or `"no"`, as the install's answer to "Monitor them, and warn you when a run fails or a routine stops running?"; a `"no"` means no Hermes routine row, no profile row and no failure warning from either. Left out, Collector reads every Hermes profile it finds. |
 | `scheduled` | Whether Collector reads your own launchd jobs (`~/Library/LaunchAgents`, never the ones macOS ships) and your own `crontab -l` lines, `"yes"` or `"no"`, as the install's answer to "Monitor them, and warn you when a run fails?"; a `"no"` means no launchd job row and no crontab row, so a failed run of either raises nothing. A crontab line keeps no run history, so only a launchd job's failed run is a warning. Left out, both are read. |
 | `crew` | Whether Collector reads the crew's build and review positions from your foreman folder (`foreman_dir`), `"yes"` or `"no"`, as the install's answer to "Monitor the crew's build and review agents?"; a `"no"` leaves the Crew panel empty. The install asks this only when the foreman folder exists (`foreman_dir`, else `~/.hermes/foreman`), and a `"yes"` saves that folder as `foreman_dir`. |
 | `foreman_dir` | The folder your foreman keeps its slot locks, `foreman.log` and run logs in. Set it to the folder your orchestrator uses; left out, the Crew panel stays empty. |
@@ -507,22 +507,22 @@ never read, so a typo cannot hide.
 | `agent_stack_dir` | The folder of the agent stack install that holds `vps/bin/gh` (the GitHub shim Collector runs `gh` through) and `vps/scripts/comment_kinds.json` (the Ask and message formats): `"~/.local/share/example/current"`. Left out, Collector runs `gh` from the PATH and reads no Ask or message format. |
 | `aiProviders` | Providers the AI usage panel shows whether or not a Hermes profile names them: `["anthropic", "minimax"]`. Each slug must have a spend reader (`anthropic`, `nous`, `kimi-coding`, `minimax`, `xai-oauth`); the panel's **Add provider** button writes this key, and **Hide** takes a shown-only slug off it. The row it adds reads that provider's spend and touches no Hermes profile. |
 | `ai_links` | Where the AI panel's provider row links, and where its alert button goes, one web address per provider: `{"nous": "https://portal.example.com", "anthropic": "https://example.com/anthropic-usage"}`. The row opens this address, and the alert that says a provider is out opens it too, through its button (`Top up`, `Check for reset`). A provider left out has no link and no button, so nothing points at a page the owner does not use. Left out, no provider row links anywhere. |
-| `waiting_profile` | The Hermes profile whose cron job works through the cards that wait on you: `"waiter"`. Crew shows that job as the waiting crew row and reads the step file it writes while it works. Left out, there is no waiting crew row. |
+| `waiting_profile` | The Hermes profile whose routine works through the cards that wait on you: `"waiter"`. Crew shows that routine as the waiting crew row and reads the step file it writes while it works. Left out, there is no waiting crew row. |
 | `cla_allowlist` | The GitHub logins the CLA check lets merge without signing CLA.md: `["example-owner"]`. Bots whose login ends in `[bot]` always pass. In GitHub Actions, where no config file exists, `GITHUB_REPOSITORY_OWNER` is added to the list. Left out, only bots pass. |
-| `fix_skills` | The skills the Fix buttons on the page open in the tmux pane, as `/skill:<name>` prompts: `{"triage": "triage", "waiting": "waiting", "diagnosing": "diagnosing-bugs"}`. `triage` is the Triage button on a needs-triage card, `waiting` is the Unblock button on a P0 card waiting on you, and `diagnosing` is the Fix button on a failed job, a leftover process and a host whose main fails the checks. A skill left out, or the whole key, makes that prompt plain text with no `/skill:` prefix. |
+| `fix_skills` | The skills the Fix buttons on the page open in the tmux pane, as `/skill:<name>` prompts: `{"triage": "triage", "waiting": "waiting", "diagnosing": "diagnosing-bugs"}`. `triage` is the Triage button on a needs-triage card, `waiting` is the Unblock button on a P0 card waiting on you, and `diagnosing` is the Fix button on a failed routine, a leftover process and a host whose main fails the checks. A skill left out, or the whole key, makes that prompt plain text with no `/skill:` prefix. |
 
 ## How it finds things
 
-- **Cron jobs:** Hermes's `~/.hermes/cron/jobs.json` and each profile's `~/.hermes/profiles/<profile>/cron/jobs.json`,
-  with run counts from the `executions.db` beside them and any dry-run reports a job wrote under
-  `~/.hermes/dry-runs/<script name>/*.json` (shown on the job page, never counted as runs). A finished run's effects
+- **Routines:** Hermes's `~/.hermes/cron/jobs.json` and each profile's `~/.hermes/profiles/<profile>/cron/jobs.json`,
+  with run counts from the `executions.db` beside them and any dry-run reports a routine wrote under
+  `~/.hermes/dry-runs/<script name>/*.json` (shown on the routine's page, never counted as runs). A finished run's effects
   come from the profile's `state.db`: the `cron_<job_id>_<time>` session matched by job id and start time, or on a
-  current Hermes the `local-<hash>` cron session that starts inside an agent job's run (when several do, the one whose
-  first user message holds the job's prompt; no single match, no effects), and its
+  current Hermes the `local-<hash>` cron session that starts inside an agent routine's run (when several do, the one whose
+  first user message holds the routine's prompt; no single match, no effects), and its
   `messages.tool_calls`. A session cwd of the home folder or `/` is no workspace. On macOS also `~/Library/LaunchAgents/*.plist`. On any machine
   also this user's `crontab -l`, and on Linux `systemctl list-timers --all` for this user's timers and the system's,
   with each timer's next run, last run and its service's last exit from `systemctl show`. Both are read only, and a
-  machine that has neither shows no job and no error.
+  machine that has neither shows no routine and no error.
 - **Agent runs:** processes that work in a card worktree, `<repo>/.worktrees/build-<card>` or `review-<card>`. A Hermes
   process (`hermes -p <profile> chat`) makes the row an agent; anything else is the work script.
 - **Coding agents:** a running `claude` or `codex` process, with no setup: the repo from the process's own folder
@@ -532,17 +532,17 @@ never read, so a typo cannot hide.
   session runs where the page is served, and its Running for reads `interactive` — `tmux` when the session runs inside
   tmux, read from the tmux process among its ancestors (card #37): it waits on you, so a length there would read as a
   stuck run (card #29).
-- **Watched agents and jobs (card #54):** an agent or job of your own, listed in `watch` and read on the machine each
+- **Watched agents and routines (card #54):** an agent or routine of your own, listed in `watch` and read on the machine each
   entry names, every refresh — a command line that should be running (`process`), a `claude` or `codex` session
   (`session`), a launchd label and its last exit code (`launchd`), a log file's last line and age (`log`, with
   `fail_on`), or a heartbeat file's age (`heartbeat`, with `idle_after`). Failing is an error in Priority tasks; idle
   too long — no process, no session, no file, or a file older than `idle_after` (default 900 seconds) — is a warning.
-- **Job notices (card #82):** a job of yours appends one JSON line per piece of good news to
+- **Routine notices (card #82):** a routine of yours appends one JSON line per piece of good news to
   `~/.hermes/notices/<job>.jsonl` — `{"at", "key", "level", "text", "href"}` — and each line shows once: one toast
   and one Priority tasks row, linking to the thing it names, until you acknowledge it. A line with `"level": "error"`
   is the Priority tasks row alone, with no toast. A line older than three
   weeks, and one that is not JSON or carries no text, is left out; so is a link that is not a web address.
-- **Card labels that did not save:** a job of yours that cannot save a label on a card writes
+- **Card labels that did not save:** a routine of yours that cannot save a label on a card writes
   `~/.hermes/label-failures/<repo>-<n>.json` — `{"repo", "number", "label", "action", "error", "at"}`, `action` being
   `add` or `remove` — and goes on. Priority tasks then says which card and why, one row per cause, however many cards
   it stopped. Nothing retries by itself, and a row has one button. When a limit ran out or a machine

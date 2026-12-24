@@ -40,7 +40,7 @@ describe("the Agents page's columns", () => {
       "Type",
       "Model",
       "Machine",
-      "Cron jobs",
+      "Routines",
     ]);
   });
 });

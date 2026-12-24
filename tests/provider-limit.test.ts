@@ -102,7 +102,7 @@ describe("a job the AI provider refused", () => {
     expect(r.act).toBeUndefined();
   });
 
-  it("acknowledging it clears the Cron Jobs icon too, because the key is the job's", () => {
+  it("acknowledging it clears the Routines icon too, because the key is the job's", () => {
     const j = { ...demandWatch, machine: "buildbox" };
     expect(status(j, [])).toBe("Failed");
     expect(status(j, [ackKey(j)])).toBe("Acknowledged");

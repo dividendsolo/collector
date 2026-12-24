@@ -50,7 +50,7 @@ const aMachineWithHermes = (home: string) => {
 const foremanOf = (home: string) => path.join(home, ".hermes", "foreman");
 
 describe("the install's Hermes and crew answers (collector#13)", () => {
-  it("with no answer: reads the Hermes cron jobs, the profiles and the crew", () => {
+  it("with no answer: reads the Hermes routines, the profiles and the crew", () => {
     let home = "";
     const snap = snapshot({ foreman_dir: "~/.hermes/foreman" }, (h) => {
       home = h;
@@ -63,7 +63,7 @@ describe("the install's Hermes and crew answers (collector#13)", () => {
     expect(fs.existsSync(foremanOf(home))).toBe(true);
   });
 
-  it("with hermes no: no Hermes cron job and no profile shows", () => {
+  it("with hermes no: no Hermes routine and no profile shows", () => {
     const snap = snapshot({ hermes: "no", foreman_dir: "~/.hermes/foreman" }, aMachineWithHermes);
     expect(snap.jobs).toEqual([]);
     expect(snap.profiles).toEqual([]);

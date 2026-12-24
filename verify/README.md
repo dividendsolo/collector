@@ -48,7 +48,7 @@ weakened or skipped to get a pass.
 ## What a run can reach today
 
 `config.json` and `.env` are gitignored and a run has neither, and no `ssh`
-leaves its container: the rail, the Dashboard, the Work page, the Cron Jobs
+leaves its container: the rail, the Dashboard, the Work page, the Routines
 page, the Projects page, the Services page and the Inbox are the features
 mapped, and each proves its page draws and its empty state is honest. A panel
 with data — a machine, a card, a provider, a service — is not drivable until a

@@ -7,19 +7,19 @@ import { frameWorld, localCards } from "./install-helpers";
 
 vi.setConfig({ testTimeout: 120_000 });
 
-describe("install.sh asks about the Hermes cron jobs, profiles and crew (collector#13)", () => {
+describe("install.sh asks about the Hermes routines, profiles and crew (collector#13)", () => {
   const answers = ["--container", "no", "--start-at-login", "no", "--github", "no", "--cards", "local"];
   const withHermes = { hermes: { jobs: 12, profiles: 6 }, foreman: true };
 
   it("says what it found, asks to monitor it, and saves both answers", () => {
     const w = frameWorld(answers, "n\nn\n", undefined, withHermes);
     expect(w.code).toBe(0);
-    expect(w.stdout).toContain("Collector found 12 Hermes cron jobs and 6 profiles.");
-    expect(w.stdout).toContain("Monitor them, and warn you when a run fails or a job stops running? [Y/n]");
+    expect(w.stdout).toContain("Collector found 12 Hermes routines and 6 profiles.");
+    expect(w.stdout).toContain("Monitor them, and warn you when a run fails or a routine stops running? [Y/n]");
     expect(w.stdout).toContain("Monitor the crew's build and review agents? [Y/n]");
     expect(w.cfg().hermes).toBe("no");
     expect(w.cfg().crew).toBe("no");
-    expect(w.stdout).toContain("[ ] Monitor 12 Hermes cron jobs and 6 profiles: no");
+    expect(w.stdout).toContain("[ ] Monitor 12 Hermes routines and 6 profiles: no");
     expect(w.stdout).toContain("[ ] Monitor the crew's build and review agents: no");
   });
 
@@ -29,7 +29,7 @@ describe("install.sh asks about the Hermes cron jobs, profiles and crew (collect
     expect(w.cfg().hermes).toBe("yes");
     expect(w.cfg().crew).toBe("yes");
     expect(w.cfg().foreman_dir).toBe("~/.hermes/foreman");
-    expect(w.stdout).toContain("[x] Monitor 12 Hermes cron jobs and 6 profiles: yes");
+    expect(w.stdout).toContain("[x] Monitor 12 Hermes routines and 6 profiles: yes");
     expect(w.stdout).toContain("[x] Monitor the crew's build and review agents: yes");
     expect(crewOf(w.home, w.cfg())).not.toBeNull();
   });
@@ -65,7 +65,7 @@ describe("install.sh asks about the Hermes cron jobs, profiles and crew (collect
   it("on a machine with no Hermes: no question, and no key, even with a flag", () => {
     const w = frameWorld([...answers, "--hermes", "yes", "--crew", "yes"]);
     expect(w.code).toBe(0);
-    expect(w.stdout).not.toContain("Hermes cron job");
+    expect(w.stdout).not.toContain("Hermes routine");
     expect(w.stdout).not.toContain("the crew's build and review agents");
     expect(w.cfg().hermes).toBeUndefined();
     expect(w.cfg().crew).toBeUndefined();
@@ -74,7 +74,7 @@ describe("install.sh asks about the Hermes cron jobs, profiles and crew (collect
   it("asks about the crew only when a foreman folder exists", () => {
     const w = frameWorld(answers, "n\n", undefined, { hermes: { jobs: 2, profiles: 1 } });
     expect(w.code).toBe(0);
-    expect(w.stdout).toContain("Collector found 2 Hermes cron jobs and 1 profile.");
+    expect(w.stdout).toContain("Collector found 2 Hermes routines and 1 profile.");
     expect(w.stdout).not.toContain("the crew's build and review agents");
     expect(w.cfg().hermes).toBe("no");
     expect(w.cfg().crew).toBeUndefined();

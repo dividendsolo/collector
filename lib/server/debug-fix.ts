@@ -98,7 +98,7 @@ const fixedCommand = (m: DebugMachine, j: DebugJob) =>
 export function debugPrompt(m: DebugMachine, j: DebugJob, skills: FixSkills = fixSkillsOf(config())): string {
   const on = onMachine(m);
   return [
-    `${skillPrefix(skills.diagnosing)}The cron job "${j.name}" (Hermes job ${j.id}) failed on ${m.machine}.`,
+    `${skillPrefix(skills.diagnosing)}The routine "${j.name}" (Hermes job ${j.id}) failed on ${m.machine}.`,
     `Last run: ${j.last_run_at ?? "unknown"}, status ${j.last_status ?? "unknown"}.`,
     `Error: ${j.last_error || "none recorded"}.`,
     j.script_path ? `Script: ${j.script_path}.` : "No script: an agent job.",

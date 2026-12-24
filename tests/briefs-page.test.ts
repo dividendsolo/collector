@@ -84,7 +84,7 @@ describe("a click on a brief (collector#64)", () => {
 });
 
 describe("a Briefs row opens its brief on a click anywhere in the row (the owner, 2026-11-10)", () => {
-  it("uses the shared clickable-row class, like Cron Jobs and Projects", async () => {
+  it("uses the shared clickable-row class, like Routines and Projects", async () => {
     swr.data = { at: 0, inbox: [brief("a.md", false), brief("b.md", true)], archived: [] };
     const html = draw();
     expect(html.match(/<tr class="row (unread|read)"/g)).toHaveLength(2);

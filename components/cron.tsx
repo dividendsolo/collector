@@ -223,7 +223,7 @@ export function JobPage({ machine, id }: { machine: string; id: string }) {
       <div className="page">
         <div className="page-head">
           <div className="crumbs">
-            <a href="#/cron">&larr; All cron jobs</a>
+            <a href="#/cron">&larr; All routines</a>
           </div>
         </div>
       </div>
@@ -245,9 +245,9 @@ export function JobPage({ machine, id }: { machine: string; id: string }) {
     <div className="page">
       <div className="page-head">
         <div className="crumbs">
-          <a href="#/cron">&larr; All cron jobs</a>
+          <a href="#/cron">&larr; All routines</a>
         </div>
-        <p>{j ? j.what || "" : "This job is not on that machine now."}</p>
+        <p>{j ? j.what || "" : "This routine is not on that machine now."}</p>
       </div>
       <div className="kv-cards">
         <section className="panel">
@@ -375,7 +375,7 @@ export function JobPage({ machine, id }: { machine: string; id: string }) {
       {j?.agent && j.prompt ? (
         <section className="panel">
           <PanelHead icon="bot" title="What the agent is told">
-            <span className="sub">the job&apos;s prompt, word for word</span>
+            <span className="sub">the routine&apos;s prompt, word for word</span>
           </PanelHead>
           <pre className="code prose">{j.prompt}</pre>
         </section>

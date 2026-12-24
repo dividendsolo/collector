@@ -104,7 +104,7 @@ usage() {
     "                    that server store's address, with --cards server" \
     "  --card-store-key <key>" \
     "                    this machine's key for that store, with --cards server" \
-    "  --hermes <yes|no> answer \"Monitor the Hermes cron jobs and profiles found here?\" with no prompt" \
+    "  --hermes <yes|no> answer \"Monitor the Hermes routines and profiles found here?\" with no prompt" \
     "  --crew <yes|no>   answer \"Monitor the crew's build and review agents?\" with no prompt" \
     "  --scheduled <yes|no>" \
     "                    answer \"Monitor your own launchd and crontab jobs?\" with no prompt" \
@@ -503,7 +503,7 @@ say "Installing packages"
 ( cd "$src" && bun install < /dev/null ) || die "bun install failed"
 
 command -v python3 >/dev/null 2>&1 ||
-  say "note: python3 is not installed. Collector reads every machine with it (collect.py), so its job and agent rows stay empty until it is: https://www.python.org/downloads/"
+  say "note: python3 is not installed. Collector reads every machine with it (collect.py), so its routine and agent rows stay empty until it is: https://www.python.org/downloads/"
 
 ask_yes_no() {
   prompt="$1"
@@ -738,9 +738,9 @@ process.stdout.write(jobs + " " + profiles);
   hermes_profiles_found="${counts#* }"
   hermes_found_text=""
   if [ "$hermes_jobs_found" -eq 1 ]; then
-    hermes_found_text="1 Hermes cron job"
+    hermes_found_text="1 Hermes routine"
   elif [ "$hermes_jobs_found" -gt 1 ]; then
-    hermes_found_text="$hermes_jobs_found Hermes cron jobs"
+    hermes_found_text="$hermes_jobs_found Hermes routines"
   fi
   if [ "$hermes_profiles_found" -eq 1 ]; then
     profiles_text="1 profile"
@@ -765,7 +765,7 @@ ask_hermes() {
   fi
   section "Hermes"
   say "Collector found $hermes_found_text."
-  ask_yes_no "Monitor them, and warn you when a run fails or a job stops running?" hermes
+  ask_yes_no "Monitor them, and warn you when a run fails or a routine stops running?" hermes
 }
 
 read_foreman_dir() {
@@ -978,7 +978,7 @@ choose_hosts() {
     done
     how="Type the numbers or host names to watch, separated by commas, or press Enter for none:"
   fi
-  say "Collector reads another machine's jobs by running python3 there over ssh, and warns you when a run on it fails."
+  say "Collector reads another machine's routines by running python3 there over ssh, and warns you when a run on it fails."
   if menu_ok && [ "$ssh_hosts_count" -gt 0 ]; then
     set -- many "Which machines should Collector watch?"
     for name in $ssh_hosts; do set -- "$@" "$name=$name"; done
@@ -2663,7 +2663,7 @@ else
     show_summary
     menu="Type 1 to change Run Collector in a container, 2 to change Start Collector when you log in, 3 to change the GitHub account, 4 to change where the cards live"
     if [ -n "$hermes" ]; then
-      menu="$menu, 5 to change whether Collector monitors the Hermes cron jobs and profiles"
+      menu="$menu, 5 to change whether Collector monitors the Hermes routines and profiles"
     fi
     if [ -n "$crew" ]; then
       menu="$menu, 6 to change whether Collector monitors the crew"
@@ -2692,7 +2692,7 @@ else
     choice=""
     if menu_ok; then
       set -- one "Start Collector, or change an answer?" --default start "start=Start Collector" "1=Change: run in a container" "2=Change: start when you log in" "3=Change: the GitHub account" "4=Change: where the cards live"
-      if [ -n "$hermes" ]; then set -- "$@" "5=Change: the Hermes cron jobs and profiles"; fi
+      if [ -n "$hermes" ]; then set -- "$@" "5=Change: the Hermes routines and profiles"; fi
       if [ -n "$crew" ]; then set -- "$@" "6=Change: the crew"; fi
       if [ -n "$scheduled" ]; then set -- "$@" "7=Change: your own launchd and crontab jobs"; fi
       if [ "$machines_tried" = 1 ]; then set -- "$@" "8=Change: the other machines"; fi

@@ -126,8 +126,8 @@ describe("the install's answers on the Settings page (collector#23)", () => {
       expect(answer.question).toBeTruthy();
       expect(answer.shows).toBeTruthy();
     }
-    expect(answerFor(view, "hermes")?.question).toBe("Monitor the Hermes cron jobs and profiles found here?");
-    expect(answerFor(view, "hermes")?.shows).toContain("Cron Jobs");
+    expect(answerFor(view, "hermes")?.question).toBe("Monitor the Hermes routines and profiles found here?");
+    expect(answerFor(view, "hermes")?.shows).toContain("Routines");
   });
 
   it("reads the current answer from config.json and .env, so a tick shows the state the install left", () => {
@@ -316,7 +316,7 @@ describe("the install's answers on the Settings page (collector#23)", () => {
     const before = readText(CONFIG);
     const run = cli([], "\n".repeat(40));
     expect(run.status).toBe(0);
-    expect(run.stdout).toContain("Monitor the Hermes cron jobs and profiles found here? [y/N]");
+    expect(run.stdout).toContain("Monitor the Hermes routines and profiles found here? [y/N]");
     expect(run.stdout).toContain("Start Collector when you log in? [Y/n]");
     expect(run.stdout).toContain("Show usage from your AI providers?");
     expect(readText(CONFIG)).toBe(before);

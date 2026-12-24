@@ -159,12 +159,12 @@ describe("Needs attention with the Hermes gateway", () => {
       {
         group: "cant-work",
         level: "warn",
-        text: "Hermes jobs stopped on workmac: the scheduler last ran 15 min ago",
+        text: "Hermes routines stopped on workmac: the scheduler last ran 15 min ago",
         act: START,
       },
     ]);
     expect(warnings({ ...base, machines: [machine({ hermes_gateway: gw({ ticker_age_s: 4 * 3600 }) })] })[0].text).toBe(
-      "Hermes jobs stopped on workmac: the scheduler last ran 4 h ago",
+      "Hermes routines stopped on workmac: the scheduler last ran 4 h ago",
     );
   });
   it("says Hermes is starting, with no button, while a restarted gateway is younger than 15 minutes", () => {
@@ -174,13 +174,13 @@ describe("Needs attention with the Hermes gateway", () => {
       {
         group: "cant-work",
         level: "warn",
-        text: "Hermes jobs are paused on workmac: it restarted 3 min ago, and they start in about 7 min",
+        text: "Hermes routines are paused on workmac: it restarted 3 min ago, and they start in about 7 min",
       },
     ]);
     expect(
       warnings({ ...base, machines: [machine({ hermes_gateway: gw({ ticker_age_s: 4 * 3600, uptime_s: 800 }) })] })[0]
         .text,
-    ).toBe("Hermes jobs are paused on workmac: it restarted 13 min ago, and they start in about 1 min");
+    ).toBe("Hermes routines are paused on workmac: it restarted 13 min ago, and they start in about 1 min");
   });
   it("offers Start Hermes again once the gateway is 15 minutes old and the ticker is still stale", () => {
     expect(
@@ -189,7 +189,7 @@ describe("Needs attention with the Hermes gateway", () => {
       {
         group: "cant-work",
         level: "warn",
-        text: "Hermes jobs stopped on workmac: the scheduler last ran 4 h ago",
+        text: "Hermes routines stopped on workmac: the scheduler last ran 4 h ago",
         act: START,
       },
     ]);

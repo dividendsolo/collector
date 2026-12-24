@@ -151,7 +151,7 @@ export const PAGES: PageEntry[] = [
     name: "cron",
     hash: "#/cron",
     lit: "cron",
-    rail: { icon: "clock", label: "Cron Jobs", tag: "cron" },
+    rail: { icon: "clock", label: "Routines", tag: "cron" },
     render: () => <CronPage />,
   },
   {
@@ -464,7 +464,7 @@ function JobCrumb({ job }: { job: readonly [string, string] }) {
   const { state } = useLive();
   const m = (state?.machines || []).filter(isRead).find((x) => x.name === job[0]);
   const j = m?.jobs?.find((x) => x.id === job[1]);
-  return crumbLine("Cron Jobs", j?.name || job[1]);
+  return crumbLine("Routines", j?.name || job[1]);
 }
 
 function ProjectCrumb({ repo }: { repo: string }) {

@@ -40,7 +40,7 @@ const mark = { machine: "buildbox", id: "abc", run: RUN };
 const seen = (list: any[]): any[] => withFixedJobs(list, fixedJobsOrNone(file));
 
 describe("a failed job marked fixed", () => {
-  it("leaves Priority tasks and the Cron Jobs count, and reads Fixed", () => {
+  it("leaves Priority tasks and the Routines count, and reads Fixed", () => {
     expect(rows(seen(machines()))).toHaveLength(1);
     expect(markJobFixed(machines(), mark, file)).toEqual({ ok: true });
     const list = seen(machines());

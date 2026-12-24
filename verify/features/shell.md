@@ -19,7 +19,7 @@ machine, a card or a provider.
   its home link ("Collector on GitHub", the GitHub mark linked to this repo), a
   separator before Projects and another before Card flow, and one link per page
   in `NAV` order: Dashboard, Analytics, Proposals, Briefs, Inbox, Agents,
-  Crew, Work, Cron Jobs, Projects, Domains, Services, Network, APIs,
+  Crew, Work, Routines, Projects, Domains, Services, Network, APIs,
   Subscriptions, Card flow, Settings.
 - `shell.current`: the open page's link carries `aria-current="page"`, and no
   other link does.
@@ -35,7 +35,7 @@ machine, a card or a provider.
   does, and the top bar carries a crumb and the live stamp.
 - `route-work`: open `#/work`; the crumb reads "Work" and the Work link is the
   current one.
-- `route-cron`: open `#/cron`; the crumb reads "Cron Jobs" and the Cron Jobs
+- `route-cron`: open `#/cron`; the crumb reads "Routines" and the Routines
   link is the current one.
 - `route-projects`: open `#/projects`; the crumb reads "Projects" and the
   Projects link is the current one.
