@@ -5,7 +5,8 @@ import { clockTime } from "../clock";
 import type { PriorityAction, PrioritySourceRow } from "../priority";
 import { providerLimit } from "../provider-limit";
 import { cleanError, reasonOr } from "../reasons";
-import { isRead, type LabelFailure, type MachineRecord } from "../snapshot";
+import { isRead, type Job, type LabelFailure, type MachineRecord } from "../snapshot";
+import { gatewayPid } from "./hermes";
 import { expandHome } from "./paths";
 import { runText } from "./run";
 
@@ -26,15 +27,14 @@ export function retryAction(failures: LabelFailure[]): PriorityAction {
     kind: "post",
     icon: "retry",
     label: `Retry ${what.join(" and ")}`,
-    ...(checks ? { tip: `The crew checks ${checks === 1 ? "it" : "them"} again on its next run.` } : {}),
+    ...(checks ? { tip: `The crew checks ${checks === 1 ? "it" : "them"} again right away.` } : {}),
     post: "/api/label-retry",
   };
 }
 
-const RETRY_STEPS: Record<LabelFailure["action"], string[]> = {
+const RETRY_STEPS: Record<Exclude<LabelFailure["action"], "check">, string[]> = {
   add: ["--add", "--remove"],
   remove: ["--remove"],
-  check: [],
 };
 
 const NOT_ANSWERING = /card store at https?:\/\/([^\s:/]+)\S* is not answering/;
@@ -109,19 +109,44 @@ export function labelFailurePrompt(where: string, failures: LabelFailure[]): str
   ].join("\n");
 }
 
+type Outcome = { ok: true } | { ok: false; why: string };
+
+const CREW_JOB = /(?:^|\.)waiting-crew$/;
+
+export async function startCrew(
+  jobs: Job[],
+  run: typeof runText = runText,
+  read: (label: string) => Promise<string | null> = gatewayPid,
+  uid = process.getuid?.() ?? 0,
+): Promise<Outcome> {
+  const label = jobs.map((j) => (j.scheduler === "launchd" ? String(j.id) : "")).find((id) => CREW_JOB.test(id));
+  if (!label) return { ok: false, why: "this machine has no waiting-crew job to start" };
+  if (await read(label)) return { ok: true };
+  const r = await run(["/bin/launchctl", "kickstart", `gui/${uid}/${label}`], { timeout: 20, attempts: 1 });
+  return r.error ? { ok: false, why: `the waiting crew did not start: ${r.error}` } : { ok: true };
+}
+
 export async function retryLabels(
   failures: LabelFailure[],
+  start: () => Promise<Outcome>,
   run: typeof runText = runText,
   dir = path.join(homedir(), LABEL_FAILURES_DIR.slice(2)),
-): Promise<{ ok: true } | { ok: false; why: string }> {
+): Promise<Outcome> {
   const status = expandHome("~/.local/bin/status");
-  for (const f of failures) {
+  const fileOf = (f: LabelFailure) => path.join(dir, path.basename(f.file));
+  const checks = failures.filter((f) => f.action === "check");
+  for (const f of failures.filter((x) => x.action !== "check")) {
     if (!REPO.test(f.repo) || !LABEL.test(f.label)) return { ok: false, why: `not a card label: ${labelRef(f)}` };
-    for (const step of RETRY_STEPS[f.action]) {
+    for (const step of RETRY_STEPS[f.action as "add" | "remove"]) {
       const r = await run([status, "label", labelRef(f), step, f.label], { timeout: 30, attempts: 1 });
       if (r.error) return { ok: false, why: `${labelRef(f)}: ${r.error}` };
     }
-    await fs.rm(path.join(dir, path.basename(f.file)), { force: true });
+    await fs.rm(fileOf(f), { force: true });
   }
-  return { ok: true };
+  if (!checks.length) return { ok: true };
+  const kept = await Promise.all(checks.map(async (f) => [fileOf(f), await fs.readFile(fileOf(f), "utf8")] as const));
+  await Promise.all(kept.map(([file]) => fs.rm(file, { force: true })));
+  const started = await start();
+  if (!started.ok) await Promise.all(kept.map(([file, text]) => fs.writeFile(file, text)));
+  return started;
 }

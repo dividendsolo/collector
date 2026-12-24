@@ -5,7 +5,14 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { clockTime } from "@/lib/clock";
 import { priorityRows } from "@/lib/priority";
-import { canRetry, labelFailurePrompt, labelFailureRows, retryAction, retryLabels } from "@/lib/server/label-failures";
+import {
+  canRetry,
+  labelFailurePrompt,
+  labelFailureRows,
+  retryAction,
+  retryLabels,
+  startCrew,
+} from "@/lib/server/label-failures";
 import { warnings } from "@/lib/server/warnings";
 
 const base = { github: {}, cfg: {}, services: [], domains: [], ticketsError: null, x: null, ai: [] } as any;
@@ -105,7 +112,7 @@ describe("a card label that did not save", () => {
     const check = { action: "check" as const };
     expect(retryAction([fail(1, check), fail(2, check)] as any)).toMatchObject({
       label: "Retry the waiting crew's check of 2 cards",
-      tip: "The crew checks them again on its next run.",
+      tip: "The crew checks them again right away.",
     });
     expect(retryAction([fail(1, check), fail(2)] as any)).toMatchObject({
       label: "Retry the waiting crew's check of 1 card and saving the label on 1 card",
@@ -121,6 +128,9 @@ describe("a card label that did not save", () => {
 });
 
 describe("Retry", () => {
+  const noStart = async () => {
+    throw new Error("nothing starts");
+  };
   const folder = () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-labels-"));
     fs.writeFileSync(path.join(dir, "beacon-55.json"), "{}");
@@ -134,7 +144,7 @@ describe("Retry", () => {
       calls.push(cmd.slice(1));
       return { ok: true, stdout: "", error: null };
     };
-    expect(await retryLabels([fail(55)], run as any, dir)).toEqual({ ok: true });
+    expect(await retryLabels([fail(55)], noStart, run as any, dir)).toEqual({ ok: true });
     expect(calls).toEqual([
       ["label", "beacon#55", "--add", "being-checked"],
       ["label", "beacon#55", "--remove", "being-checked"],
@@ -142,13 +152,49 @@ describe("Retry", () => {
     expect(fs.readdirSync(dir)).toEqual([]);
   });
 
-  it("only drops the failure of a check, so the job's next run takes the card", async () => {
+  it("drops the failure of a check, then starts the crew, so the run it starts takes the card", async () => {
     const dir = folder();
     const run = async () => {
       throw new Error("no command runs");
     };
-    expect(await retryLabels([fail(55, { action: "check" as const }) as any], run as any, dir)).toEqual({ ok: true });
-    expect(fs.readdirSync(dir)).toEqual([]);
+    const seen: string[][] = [];
+    const start = async () => {
+      seen.push(fs.readdirSync(dir));
+      return { ok: true as const };
+    };
+    const check = fail(55, { action: "check" as const }) as any;
+    expect(await retryLabels([check], start, run as any, dir)).toEqual({ ok: true });
+    expect(seen).toEqual([[]]);
+  });
+
+  it("puts the failure back and says why when the crew does not start", async () => {
+    const dir = folder();
+    const start = async () => ({ ok: false as const, why: "the waiting crew did not start: x" });
+    const check = fail(55, { action: "check" as const }) as any;
+    expect(await retryLabels([check], start, noStart as any, dir)).toEqual(await start());
+    expect(fs.readFileSync(path.join(dir, "beacon-55.json"), "utf8")).toBe("{}");
+  });
+
+  it("starts the waiting crew's launchd job once, and leaves one that is running alone", async () => {
+    const jobs = [
+      { id: "waiting-crew", scheduler: "cron" },
+      { id: "com.example.waiting-crew", scheduler: "launchd" },
+    ] as any;
+    const calls: string[][] = [];
+    const run = (error: string | null) =>
+      (async (cmd: string[]) => {
+        calls.push(cmd);
+        return { ok: !error, stdout: "", error };
+      }) as any;
+    expect(await startCrew(jobs, run(null), async () => "42", 501)).toEqual({ ok: true });
+    expect(calls).toEqual([]);
+    expect(await startCrew(jobs, run(null), async () => "", 501)).toEqual({ ok: true });
+    expect(calls).toEqual([["/bin/launchctl", "kickstart", "gui/501/com.example.waiting-crew"]]);
+    expect(await startCrew(jobs, run("no"), async () => "", 501)).toEqual({
+      ok: false,
+      why: "the waiting crew did not start: no",
+    });
+    expect(await startCrew([], run(null), async () => "", 501)).toMatchObject({ ok: false });
   });
 
   it("tries once, keeps the failure and says why when the label still does not save", async () => {
@@ -158,7 +204,10 @@ describe("Retry", () => {
       calls++;
       return { ok: false, stdout: "", error: "still down" };
     };
-    expect(await retryLabels([fail(55)], run as any, dir)).toEqual({ ok: false, why: "beacon#55: still down" });
+    expect(await retryLabels([fail(55)], noStart, run as any, dir)).toEqual({
+      ok: false,
+      why: "beacon#55: still down",
+    });
     expect(calls).toBe(1);
     expect(fs.readdirSync(dir)).toEqual(["beacon-55.json"]);
   });
