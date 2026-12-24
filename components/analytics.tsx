@@ -305,14 +305,17 @@ const sumOf = (values: (number | null | undefined)[]): number | null => {
   return known.length ? known.reduce((a, b) => a + b, 0) : null;
 };
 
+const REPO_HINT = "visitors: last 14 days, GitHub's own window · stars, forks, downloads: all-time";
+
 export function RepoTotals({ repos }: { repos: RepoStats[] }) {
+  const downloads = sumOf(repos.map((r) => r.downloads));
   return (
     <span className="sub repo-totals">
       <Num v={sumOf(repos.map((r) => r.views?.uniques))} one="visitor" many="visitors" />
       <Num v={sumOf(repos.map((r) => r.stars))} one="star" many="stars" />
       <Num v={sumOf(repos.map((r) => r.forks))} one="fork" many="forks" />
-      <Num v={sumOf(repos.map((r) => r.clones?.uniques))} one="cloner" many="cloners" />
-      <span className="wk-span">last 14 days, GitHub's own window</span>
+      {downloads ? <Num v={downloads} one="download" many="downloads" /> : null}
+      <span className="wk-span">{REPO_HINT}</span>
     </span>
   );
 }
@@ -337,9 +340,9 @@ function RepoCard({ repo }: { repo: RepoStats }) {
         <Num v={repo.views?.uniques ?? null} one="visitor" many="visitors" />
         <Num v={repo.stars} one="star" many="stars" />
         <Num v={repo.forks} one="fork" many="forks" />
-        <Num v={repo.clones?.uniques ?? null} one="cloner" many="cloners" />
+        {repo.downloads ? <Num v={repo.downloads} one="download" many="downloads" /> : null}
       </span>
-      <span className="an-card-hint">{repo.error ? repo.error : "last 14 days, GitHub's own window"}</span>
+      <span className="an-card-hint">{repo.error ? repo.error : REPO_HINT}</span>
     </>
   );
   return (

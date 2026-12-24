@@ -151,7 +151,7 @@ describe("the Analytics page splits the apps from the open source", () => {
       clones: { count: 849, uniques: 242 },
       daily: [{ day: "2026-11-20", views: 3, uniques: 1 }],
       referrers: [],
-      downloads: null,
+      downloads: 23,
     },
   ];
 
@@ -179,13 +179,23 @@ describe("the Analytics page splits the apps from the open source", () => {
       forks: 0,
       views: { count: 12, uniques: 9 },
       clones: { count: 70, uniques: 50 },
+      downloads: 0,
     };
     const html = renderToStaticMarkup(createElement(RepoTotals, { repos: [...REPOS, second] }));
     expect(html).toContain("<strong>123</strong> visitors");
     expect(html).toContain("<strong>28</strong> stars");
     expect(html).toContain("<strong>4</strong> forks");
-    expect(html).toContain("<strong>292</strong> cloners");
-    expect(html).toContain("last 14 days");
+    expect(html).toContain("<strong>23</strong> downloads");
+    expect(html).not.toContain("cloner");
+    expect(html).toContain("visitors: last 14 days, GitHub");
+    expect(html).toContain("stars, forks, downloads: all-time");
+  });
+
+  it("leaves downloads off the totals when every repo has none", () => {
+    const html = renderToStaticMarkup(
+      createElement(RepoTotals, { repos: REPOS.map((r) => ({ ...r, downloads: null })) }),
+    );
+    expect(html).not.toMatch(/<\/strong> downloads?\b/);
   });
 
   it("names each repo card by its repo name, not its title", () => {

@@ -88,7 +88,7 @@ describe("a repo's card on the Analytics page", () => {
       { day: "2026-11-30", views: 64, uniques: 63 },
     ],
     referrers: [],
-    downloads: 0,
+    downloads: 23,
   };
   const html = renderToStaticMarkup(createElement(RepoCards, { repos: [repo] }));
 
@@ -100,16 +100,31 @@ describe("a repo's card on the Analytics page", () => {
     expect(html).toMatch(/<svg class="gh-mark"[^>]*aria-label="GitHub repo"/);
   });
 
-  it("draws the views per day, and shows unique visitors, stars, forks and clones", () => {
+  it("draws the views per day, and shows unique visitors, stars, forks and downloads", () => {
     expect(html).toContain('class="spark-line"');
     expect(html).toContain("<strong>95</strong> visitors");
     expect(html).toContain("<strong>26</strong> stars");
     expect(html).toContain("<strong>4</strong> forks");
-    expect(html).toContain("<strong>224</strong> cloners");
+    expect(html).toContain("<strong>23</strong> downloads");
+    expect(html).not.toContain("cloner");
   });
 
-  it("says the window is GitHub's own 14 days", () => {
-    expect(html).toContain("last 14 days");
+  it("says one download, not one downloads", () => {
+    const one = renderToStaticMarkup(createElement(RepoCards, { repos: [{ ...repo, downloads: 1 }] }));
+    expect(one).toContain("<strong>1</strong> download");
+    expect(one).not.toContain("1</strong> downloads");
+  });
+
+  it("leaves downloads off a card when there are none", () => {
+    for (const downloads of [null, 0])
+      expect(renderToStaticMarkup(createElement(RepoCards, { repos: [{ ...repo, downloads }] }))).not.toMatch(
+        /<\/strong> downloads?\b/,
+      );
+  });
+
+  it("says the window is GitHub's own 14 days for visitors and all-time for the rest", () => {
+    expect(html).toContain("visitors: last 14 days, GitHub");
+    expect(html).toContain("stars, forks, downloads: all-time");
   });
 
   it("places the mark in the card's top right corner", () => {
