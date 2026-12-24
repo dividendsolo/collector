@@ -4,13 +4,23 @@ import { describe, expect, it, vi } from "vitest";
 import { isPublicRepo } from "@/lib/repo-icon";
 
 const state = vi.hoisted(() => ({ public: [] as string[] }));
+const hooks = vi.hoisted(() => ({ missing: false }));
 
 vi.mock("@/components/data", () => ({ useLive: () => ({ state: { public_repos: state.public } }) }));
+vi.mock("react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react")>();
+  const realState = actual.useState;
+  return {
+    ...actual,
+    useState: (initial: unknown) => (hooks.missing ? [true, () => {}] : realState(initial)),
+  };
+});
 
 const { RepoLetter, RepoMark } = await import("@/components/repo-mark");
 
-const mark = (repo: string, publicRepos: string[] = []) => {
+const mark = (repo: string, publicRepos: string[] = [], missing = false) => {
   state.public = publicRepos;
+  hooks.missing = missing;
   return renderToStaticMarkup(createElement(RepoMark, { repo }));
 };
 
@@ -33,6 +43,8 @@ describe("the mark itself", () => {
     expect(html).toContain('class="repo-mark github"');
     expect(html).toContain('data-tip-title="skillz"');
     expect(html).not.toContain("/api/repo-icon/skillz");
+    expect(html).not.toContain("repo-name");
+    expect(html.replace(/<[^>]+>/g, "")).toBe("");
   });
 
   it("keeps a private repo's own icon, which two repos can share, and names the repo on hover", () => {
@@ -41,6 +53,26 @@ describe("the mark itself", () => {
     expect(html).toContain("/api/repo-icon/field-log");
     expect(html).toContain('data-tip-title="field-log"');
     expect(html).not.toContain("repo-mark github");
+    expect(html).not.toContain("repo-name");
+    expect(html.replace(/<[^>]+>/g, "")).toBe("");
+  });
+
+  it("draws the letter badge for a no-icon repo instead of spelling its name", () => {
+    const html = mark("example-org/pointy");
+    expect(html).toContain('class="repo-mark initial"');
+    expect(html).toContain('data-tip-title="pointy"');
+    expect(html).not.toContain("repo-name");
+    expect(html).not.toContain(">pointy<");
+    expect(html.replace(/<[^>]+>/g, "")).toBe("P");
+  });
+
+  it("draws the letter badge when an icon fails to load, with the name only on hover", () => {
+    const html = mark("example-org/agent-stack", [], true);
+    expect(html).toContain('class="repo-mark initial"');
+    expect(html).toContain('data-tip-title="agent-stack"');
+    expect(html).not.toContain("repo-name");
+    expect(html).not.toContain(">agent-stack<");
+    expect(html.replace(/<[^>]+>/g, "")).toBe("A");
   });
 
   it("names the repo on the one letter a repo with no icon falls back to", () => {

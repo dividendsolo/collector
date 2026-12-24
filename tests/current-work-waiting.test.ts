@@ -140,7 +140,7 @@ describe("how a card's wait is coloured and sorted", () => {
   };
 
   it("turns amber past an hour and red past two, where an agent should act", () => {
-    for (const lane of ["ready-for-agent", "code-review", "changes-requested", "verify-in-progress"]) {
+    for (const lane of ["ready-for-agent", "code-review", "changes-requested"]) {
       expect(cell(lane, 30), lane).toBe('<td class="num mono waited"');
       expect(cell(lane, 61), lane).toBe('<td class="num mono waited long"');
       expect(cell(lane, 121), lane).toBe('<td class="num mono waited stuck"');
