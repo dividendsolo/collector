@@ -46,9 +46,17 @@ export interface StoreCard {
   subIssuesSummary?: SubIssuesSummary;
   subIssues?: CardLink[];
   blockedBy: CardLink[];
+  proposalBlockers?: ProposalBlocker[];
   notBefore: NotBefore | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ProposalBlocker {
+  id: string;
+  client: string;
+  title: string;
+  status: string;
 }
 
 export interface CardLink {

@@ -5,6 +5,7 @@ import type {
   CardNew,
   CardWrite,
   NotBefore,
+  ProposalBlocker,
   StoreAttachment,
   StoreCard,
   StoreComment,
@@ -119,6 +120,7 @@ const cardOf = (value: unknown): StoreCard | null => {
     labels: labelsOf(card.labels),
     attachments: filesOf(card.attachments),
     blockedBy: linksOf(card.blockedBy),
+    proposalBlockers: proposalsOf(card.proposalBlockers),
     notBefore: scheduleOf(card.notBefore),
     createdAt: text(card.createdAt),
     updatedAt: text(card.updatedAt),
@@ -129,6 +131,19 @@ export function storedCards(answer: unknown): StoreCard[] {
   const cards = (answer as { cards?: unknown } | null)?.cards;
   if (!Array.isArray(cards)) return [];
   return cards.map(cardOf).filter((card): card is StoreCard => card !== null);
+}
+
+function proposalsOf(value: unknown): ProposalBlocker[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (one): one is ProposalBlocker =>
+      !!one &&
+      typeof one === "object" &&
+      typeof (one as ProposalBlocker).id === "string" &&
+      typeof (one as ProposalBlocker).client === "string" &&
+      typeof (one as ProposalBlocker).title === "string" &&
+      typeof (one as ProposalBlocker).status === "string",
+  );
 }
 
 function linksOf(value: unknown): StoreCard["blockedBy"] {
@@ -201,12 +216,30 @@ async function listPage(store: StoreSource, offset: number): Promise<StoreCard[]
   return storedCards(await read<unknown>(listUrl(store, offset), storeKey(store), 1));
 }
 
+async function withProposalBlockers(store: StoreSource, cards: StoreCard[]): Promise<StoreCard[]> {
+  const key = storeKey(store);
+  await Promise.all(
+    cards
+      .filter((card) => card.status === "blocked")
+      .map(async (card) => {
+        const url = `${store.url}/v1/cards/${encodeURIComponent(card.repo)}/${card.number}/proposal-blockers`;
+        try {
+          const got = await read<{ blockers?: unknown }>(url, key, 1);
+          card.proposalBlockers = proposalsOf(got.blockers);
+        } catch {
+          card.proposalBlockers = [];
+        }
+      }),
+  );
+  return cards;
+}
+
 export async function readStoreCards(store: StoreSource): Promise<StoreCard[]> {
   const cards: StoreCard[] = [];
   for (let pageNo = 0; pageNo < STORE_MAX_PAGES; pageNo++) {
     const got = await listPage(store, pageNo * STORE_LIMIT);
     cards.push(...got);
-    if (got.length < STORE_LIMIT) return cards;
+    if (got.length < STORE_LIMIT) return withProposalBlockers(store, cards);
   }
   throw new CardStoreError(
     `the card store at ${store.url} kept answering full pages after ${STORE_MAX_PAGES} of them, so the board stops reading it`,
@@ -219,11 +252,18 @@ export function githubRepos(roster: string[], inStore: Set<string> | null): stri
 }
 
 export function storeBlockers(card: StoreCard): Blocker[] {
-  const all = card.blockedBy.map((b) => ({
-    ref: `${b.repo.split("/").pop()}#${b.number}`,
-    url: cardUrl(b.repo, b.number),
-    open: b.status !== "closed",
-  }));
+  const all: Blocker[] = [
+    ...card.blockedBy.map((b) => ({
+      ref: `${b.repo.split("/").pop()}#${b.number}`,
+      url: cardUrl(b.repo, b.number),
+      open: b.status !== "closed",
+    })),
+    ...(card.proposalBlockers ?? []).map((p) => ({
+      ref: `${p.client}'s proposal (${p.status})`,
+      url: "#/proposals",
+      open: p.status === "waiting",
+    })),
+  ];
   const open = all.filter((b) => b.open);
   return open.length ? open : all;
 }

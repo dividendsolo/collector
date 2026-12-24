@@ -295,13 +295,21 @@ function StoreCardPage({
           <div>
             <dt>Blocked by</dt>
             <dd>
-              {card.blockedBy?.length ? (
-                card.blockedBy.map((link, i) => (
-                  <span key={`${link.repo}#${link.number}`} title={link.title}>
-                    {i ? ", " : null}
-                    <RepoCard repo={link.repo} number={link.number} />
-                  </span>
-                ))
+              {card.blockedBy?.length || card.proposalBlockers?.length ? (
+                <>
+                  {card.blockedBy?.map((link, i) => (
+                    <span key={`${link.repo}#${link.number}`} title={link.title}>
+                      {i ? ", " : null}
+                      <RepoCard repo={link.repo} number={link.number} />
+                    </span>
+                  ))}
+                  {card.proposalBlockers?.map((p, i) => (
+                    <span key={p.id} title={p.title}>
+                      {i || card.blockedBy?.length ? ", " : null}
+                      {p.client}'s proposal ({p.status})
+                    </span>
+                  ))}
+                </>
               ) : (
                 <span className="sub">nothing</span>
               )}
