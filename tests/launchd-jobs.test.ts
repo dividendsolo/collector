@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const PYTHON = execFileSync("python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim();
+const PYTHON = execFileSync("python3", ["-S", "-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim();
 
 const plist = (args: string[]) =>
   [
@@ -33,7 +33,9 @@ const jobsIn = (plists: Record<string, string[] | string>) => {
     "collect.read_command = lambda cmd, timeout=10: ''",
     "print(json.dumps([[j['id'], j['script']] for j in collect.launchd_jobs()]))",
   ].join("\n");
-  return JSON.parse(execFileSync(PYTHON, ["-c", code], { encoding: "utf8", env: { ...process.env, HOME: home } }));
+  return JSON.parse(
+    execFileSync(PYTHON, ["-S", "-c", code], { encoding: "utf8", env: { ...process.env, HOME: home } }),
+  );
 };
 
 describe("launchd jobs on a Mac that holds a job with an empty last argument (Google Keystone, 2026-12-20)", () => {

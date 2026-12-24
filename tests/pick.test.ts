@@ -93,7 +93,7 @@ function screenOf(raw: string, cols: number, height = 1000): string[] {
 function pick(args: string[], keys: string, cols = 200, rows = 50) {
   const out = path.join(require("node:os").tmpdir(), `collector-pick-${process.pid}-${Math.random()}.txt`);
   const escaped = keys.split(String.fromCharCode(27)).join("\\x1b").split("\r").join("\\r");
-  const r = spawnSync("python3", ["-c", KEYS_IN_A_TERMINAL, escaped, out, BUN, PICK, ...args], {
+  const r = spawnSync("python3", ["-S", "-c", KEYS_IN_A_TERMINAL, escaped, out, BUN, PICK, ...args], {
     env: { ...process.env, PICK_COLS: String(cols), PICK_ROWS: String(rows) },
     encoding: "utf8",
     timeout: 20_000,

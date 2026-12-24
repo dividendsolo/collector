@@ -4,7 +4,7 @@ import { machineSnapshotSchema } from "@/lib/snapshot";
 import { machineSnapshot } from "./fixtures/machine-snapshot";
 
 const snapshot = JSON.parse(
-  execFileSync("python3", ["collect.py"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 15_000 }),
+  execFileSync("python3", ["-S", "collect.py"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 15_000 }),
 );
 
 const noProvider = {

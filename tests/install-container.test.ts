@@ -5,11 +5,16 @@ import { frameWorld, localCards, ROOT } from "./install-helpers";
 vi.setConfig({ testTimeout: 120_000 });
 
 describe("install.sh asks about a container and runs it in Kiri (collector#10)", () => {
-  it("builds the container with the commit it holds, so the login job does not rebuild it while the dashboard opens", () => {
+  it("builds the container with the commit it holds and installs the container job, not the serving job, when starting at login", () => {
     const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
     const w = frameWorld(["--container", "yes", "--start-at-login", "yes"], "\n");
     expect(w.code).toBe(0);
     expect(w.kiri).toContain(`commit=${head}`);
+    expect(w.kiri).toContain("args=compose --profile store up -d --build collector store");
+    expect(w.launchctl).toContain("com.example.collector-container.plist");
+    expect(w.launchctl).not.toContain("com.example.collector.plist ");
+    expect(w.stdout).toContain("[x] Run Collector in a container: yes (Kiri)");
+    expect(w.stdout).toContain("[x] Start Collector when you log in: yes");
   });
 
   it("with --container yes and Kiri running: answers with no prompt, builds and starts Collector in Kiri, and the summary says Kiri", () => {
@@ -22,16 +27,6 @@ describe("install.sh asks about a container and runs it in Kiri (collector#10)",
     expect(w.stdout).not.toContain("[Y/n]");
     expect(w.stdout).toContain("[x] Run Collector in a container: yes (Kiri)");
     expect(w.opened.trim()).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
-  });
-
-  it("with --start-at-login yes in Kiri: installs the container job, not the serving job", () => {
-    const w = frameWorld(["--container", "yes", "--start-at-login", "yes"], "\n");
-    expect(w.code).toBe(0);
-    expect(w.kiri).toContain("args=compose --profile store up -d --build collector store");
-    expect(w.launchctl).toContain("com.example.collector-container.plist");
-    expect(w.launchctl).not.toContain("com.example.collector.plist ");
-    expect(w.stdout).toContain("[x] Run Collector in a container: yes (Kiri)");
-    expect(w.stdout).toContain("[x] Start Collector when you log in: yes");
   });
 
   it("with --container yes and Kiri missing but Homebrew present: installs Kiri with Homebrew, then runs Collector in Kiri", () => {

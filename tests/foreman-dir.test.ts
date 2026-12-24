@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const PYTHON = execFileSync("python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim();
+const PYTHON = execFileSync("python3", ["-S", "-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim();
 
 const read = (cfg: object, home: string) => {
   const code = [
@@ -14,7 +14,9 @@ const read = (cfg: object, home: string) => {
     "import collect",
     "print(json.dumps({'crew': collect.crew_read([]), 'broken': collect.host_broken(), 'stuck': collect.stuck_reviews()}))",
   ].join("\n");
-  return JSON.parse(execFileSync(PYTHON, ["-c", code], { encoding: "utf8", env: { ...process.env, HOME: home } }));
+  return JSON.parse(
+    execFileSync(PYTHON, ["-S", "-c", code], { encoding: "utf8", env: { ...process.env, HOME: home } }),
+  );
 };
 
 const homeWithForeman = () => {

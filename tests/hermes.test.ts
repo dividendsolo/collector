@@ -31,7 +31,7 @@ const read = (spec: {
   etime?: string | null;
 }) =>
   JSON.parse(
-    execFileSync("python3", ["-c", DRIVER], { input: JSON.stringify(spec), encoding: "utf8" }),
+    execFileSync("python3", ["-S", "-c", DRIVER], { input: JSON.stringify(spec), encoding: "utf8" }),
   ) as Gateway | null;
 
 const RUNTIME = "com.example.hermes.runtime.";
@@ -50,7 +50,10 @@ print(json.dumps(collect.runtime_gateway_pid(read)))`;
 
 const runtimePid = (listed: string, jobs: Record<string, string>) =>
   JSON.parse(
-    execFileSync("python3", ["-c", RUNTIME_DRIVER], { input: JSON.stringify({ listed, jobs }), encoding: "utf8" }),
+    execFileSync("python3", ["-S", "-c", RUNTIME_DRIVER], {
+      input: JSON.stringify({ listed, jobs }),
+      encoding: "utf8",
+    }),
   ) as string | null;
 
 const launchd =
@@ -122,7 +125,9 @@ describe("collect.py's gateway read", () => {
     expect(read({ pid: "", etime: "03:07" })?.uptime_s).toBeNull();
   });
   it("is on this machine's snapshot, in the shape the page reads", () => {
-    const out = JSON.parse(execFileSync("python3", ["collect.py"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+    const out = JSON.parse(
+      execFileSync("python3", ["-S", "collect.py"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }),
+    );
     expect("hermes_gateway" in out).toBe(true);
     if (out.hermes_gateway)
       expect(Object.keys(out.hermes_gateway).sort()).toEqual([

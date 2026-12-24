@@ -5,7 +5,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
-const PYTHON = spawnSync("python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).stdout.trim();
+const PYTHON = spawnSync("python3", ["-S", "-c", "import sys; print(sys.executable)"], {
+  encoding: "utf8",
+}).stdout.trim();
 
 const JOB = {
   id: "job-1",
@@ -23,7 +25,7 @@ function snapshot(cfg: Record<string, unknown>, files: (home: string) => void) {
   fs.mkdirSync(home);
   fs.symlinkSync(PYTHON, path.join(bin, "python3"));
   files(home);
-  const run = spawnSync(PYTHON, [path.join(ROOT, "collect.py"), JSON.stringify(cfg)], {
+  const run = spawnSync(PYTHON, ["-S", path.join(ROOT, "collect.py"), JSON.stringify(cfg)], {
     cwd: ROOT,
     encoding: "utf8",
     env: { PATH: bin, HOME: home, NODE_ENV: "test" },

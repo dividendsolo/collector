@@ -14,7 +14,9 @@ vi.mock("@/components/data", () => ({
 }));
 
 const ROOT = process.cwd();
-const PYTHON = spawnSync("python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).stdout.trim();
+const PYTHON = spawnSync("python3", ["-S", "-c", "import sys; print(sys.executable)"], {
+  encoding: "utf8",
+}).stdout.trim();
 
 const JOB = {
   id: "job-weekly",
@@ -194,7 +196,7 @@ const machine = (listed: string | null) => {
   fs.symlinkSync(PYTHON, path.join(bin, "python3"));
   if (listed === null) fs.mkdirSync(path.join(cron, "jobs.json"));
   else fs.writeFileSync(path.join(cron, "jobs.json"), listed);
-  return spawnSync(PYTHON, [path.join(ROOT, "collect.py")], {
+  return spawnSync(PYTHON, ["-S", path.join(ROOT, "collect.py")], {
     cwd: ROOT,
     encoding: "utf8",
     env: { PATH: bin, HOME: path.join(base, "home"), NODE_ENV: "test" },

@@ -77,7 +77,7 @@ interface Row {
 function read(files: Record<string, { content: string }>, env?: NodeJS.ProcessEnv): Row[] {
   const owner = (env?.COLLECTOR_OWNER ?? "owner").trim().toLowerCase() || "owner";
   return JSON.parse(
-    execFileSync("python3", [path.join(ROOT, "tests", "snapshot-readers.driver.py")], {
+    execFileSync("python3", ["-S", path.join(ROOT, "tests", "snapshot-readers.driver.py")], {
       cwd: ROOT,
       input: JSON.stringify({ reader: "inbox", args: [textsOf(files), owner] }),
       encoding: "utf8",
@@ -164,7 +164,9 @@ describe("collect.py's inbox read", () => {
   });
 
   it("keeps the machine's key on a read with no inbox folder at all", () => {
-    const out = JSON.parse(execFileSync("python3", ["collect.py"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+    const out = JSON.parse(
+      execFileSync("python3", ["-S", "collect.py"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }),
+    );
     expect(Array.isArray(out.inbox)).toBe(true);
   });
 });

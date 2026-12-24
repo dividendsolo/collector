@@ -23,13 +23,15 @@ describe("install.sh asks about the Hermes cron jobs, profiles and crew (collect
     expect(w.stdout).toContain("[ ] Monitor the crew's build and review agents: no");
   });
 
-  it("answers yes with an empty reply, and the summary ticks both", () => {
+  it("answers yes with an empty reply, saves ~/.hermes/foreman when the config has no foreman_dir, and collect.py reads the crew", () => {
     const w = frameWorld(answers, "\n\n", undefined, withHermes);
     expect(w.code).toBe(0);
     expect(w.cfg().hermes).toBe("yes");
     expect(w.cfg().crew).toBe("yes");
+    expect(w.cfg().foreman_dir).toBe("~/.hermes/foreman");
     expect(w.stdout).toContain("[x] Monitor 12 Hermes cron jobs and 6 profiles: yes");
     expect(w.stdout).toContain("[x] Monitor the crew's build and review agents: yes");
+    expect(crewOf(w.home, w.cfg())).not.toBeNull();
   });
 
   it("with --hermes and --crew: answers both with no prompt", () => {
@@ -78,12 +80,14 @@ describe("install.sh asks about the Hermes cron jobs, profiles and crew (collect
     expect(w.cfg().crew).toBeUndefined();
   });
 
-  const PYTHON = spawnSync("python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).stdout.trim();
+  const PYTHON = spawnSync("python3", ["-S", "-c", "import sys; print(sys.executable)"], {
+    encoding: "utf8",
+  }).stdout.trim();
   const crewOf = (home: string, cfg: Record<string, unknown>) => {
     const bin = fs.mkdtempSync(path.join(os.tmpdir(), "collector-collect-bin-"));
     fs.symlinkSync(PYTHON, path.join(bin, "python3"));
     const remote = { foreman_dir: cfg.foreman_dir, hermes: cfg.hermes, crew: cfg.crew };
-    const run = spawnSync(PYTHON, [path.join(process.cwd(), "collect.py"), JSON.stringify(remote)], {
+    const run = spawnSync(PYTHON, ["-S", path.join(process.cwd(), "collect.py"), JSON.stringify(remote)], {
       encoding: "utf8",
       env: { PATH: bin, HOME: home, NODE_ENV: "test" },
     });
@@ -91,14 +95,6 @@ describe("install.sh asks about the Hermes cron jobs, profiles and crew (collect
     expect(run.status).toBe(0);
     return JSON.parse(run.stdout).crew;
   };
-
-  it("a crew yes with no foreman_dir in the config: saves ~/.hermes/foreman, and collect.py reads the crew", () => {
-    const w = frameWorld(answers, "\n\n", undefined, withHermes);
-    expect(w.code).toBe(0);
-    expect(w.cfg().crew).toBe("yes");
-    expect(w.cfg().foreman_dir).toBe("~/.hermes/foreman");
-    expect(crewOf(w.home, w.cfg())).not.toBeNull();
-  });
 
   it("a crew no: collect.py shows no crew", () => {
     const w = frameWorld(answers, "\nn\n", undefined, withHermes);

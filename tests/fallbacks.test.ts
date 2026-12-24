@@ -68,7 +68,7 @@ interface Answer {
 
 function write(dir: string, args: string[]): Answer {
   return JSON.parse(
-    execFileSync("python3", [path.join(ROOT, "fallbacks.py"), ...args], {
+    execFileSync("python3", ["-S", path.join(ROOT, "fallbacks.py"), ...args], {
       cwd: ROOT,
       encoding: "utf8",
       env: { ...process.env, HOME: dir },

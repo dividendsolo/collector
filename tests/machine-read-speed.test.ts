@@ -19,6 +19,7 @@ const python = (body: string, input: unknown = {}) =>
     execFileSync(
       "python3",
       [
+        "-S",
         "-c",
         `import json, os, sys\nsys.path.insert(0, os.getcwd())\nimport collect\nspec = json.load(sys.stdin)\n${body}`,
       ],

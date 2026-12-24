@@ -21,6 +21,7 @@ const crontabRows = (contained: boolean): unknown[] =>
     execFileSync(
       "python3",
       [
+        "-S",
         "-c",
         `import json, os, sys
 sys.path.insert(0, os.getcwd())
@@ -49,6 +50,7 @@ const dockerCalls = (config: object, missing: string[] = []): { rows: number; tr
     execFileSync(
       "python3",
       [
+        "-S",
         "-c",
         `import json, os, sys
 sys.path.insert(0, os.getcwd())

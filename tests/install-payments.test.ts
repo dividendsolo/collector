@@ -33,7 +33,7 @@ describe("install.sh asks about the money each product takes in (collector#21)",
     "octo-user/library": [{ provider: "polar", key: "LIBRARY_POLAR_TOKEN" }],
   };
 
-  it("asks whether a product takes payments, asks Stripe or Polar per product, and saves each key in .env", () => {
+  it("asks whether a product takes payments, asks Stripe or Polar per product, and saves each key in .env under the name its billing entry gives", () => {
     const w = frameWorld(answers, "\nstripe\nrk_live_example\npolar\npolar_live_token\n", undefined, world);
     expect(w.code).toBe(0);
     expect(w.stdout).toContain(
@@ -49,16 +49,6 @@ describe("install.sh asks about the money each product takes in (collector#21)",
     expect(w.env()).toContain("LIBRARY_POLAR_TOKEN=polar_live_token");
     expect(w.stdout).toContain("Read your products' money: octo-user/example (Stripe) and octo-user/library (Polar)");
     expect(badConfigValues(w.cfg())).toEqual([]);
-  });
-
-  it("writes the key to a .env only this account can read", () => {
-    const w = frameWorld(answers, "\nstripe\nrk_live_example\nnone\n", undefined, world);
-    expect(w.code).toBe(0);
-    expect(fs.statSync(w.envPath).mode & 0o777).toBe(0o600);
-  });
-
-  it("leaves each product's key in .env under the name its billing entry gives, for the Projects page to read", () => {
-    const w = frameWorld(answers, "\nstripe\nrk_live_example\npolar\npolar_live_token\n", undefined, world);
     const env = parseEnv(w.env());
     const entries = Object.entries(w.cfg().billing) as [string, { provider: string; key: string }[]][];
     expect(entries).toHaveLength(2);
@@ -70,9 +60,10 @@ describe("install.sh asks about the money each product takes in (collector#21)",
     }
   });
 
-  it("takes a product out of the question, and the summary counts only the product that answered", () => {
+  it("writes the key to a .env only this account can read, and takes a product out of the question with the summary counting only the product that answered", () => {
     const w = frameWorld(answers, "\nstripe\nrk_live_example\nnone\n", undefined, world);
     expect(w.code).toBe(0);
+    expect(fs.statSync(w.envPath).mode & 0o777).toBe(0o600);
     expect(w.cfg().billing).toEqual({ "octo-user/example": [{ provider: "stripe", key: "EXAMPLE_STRIPE_KEY" }] });
     expect(w.stdout).toContain("Read your products' money: octo-user/example (Stripe)");
   });

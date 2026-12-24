@@ -11,7 +11,7 @@ export interface Answer {
 }
 
 export function ask(reader: string, input: Record<string, unknown> = {}): Answer {
-  const out = execFileSync("python3", [path.join(ROOT, "tests", "snapshot-readers.driver.py")], {
+  const out = execFileSync("python3", ["-S", path.join(ROOT, "tests", "snapshot-readers.driver.py")], {
     cwd: ROOT,
     input: JSON.stringify({ reader, ...input }),
     encoding: "utf8",

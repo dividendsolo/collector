@@ -12,9 +12,11 @@ function snapshot() {
   const home = path.join(dir, "home");
   fs.mkdirSync(bin);
   fs.mkdirSync(home);
-  const python = spawnSync("python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).stdout.trim();
+  const python = spawnSync("python3", ["-S", "-c", "import sys; print(sys.executable)"], {
+    encoding: "utf8",
+  }).stdout.trim();
   fs.symlinkSync(python, path.join(bin, "python3"));
-  const run = spawnSync(python, [path.join(ROOT, "collect.py"), "{}"], {
+  const run = spawnSync(python, ["-S", path.join(ROOT, "collect.py"), "{}"], {
     cwd: ROOT,
     encoding: "utf8",
     env: { PATH: bin, HOME: home, NODE_ENV: "test" },

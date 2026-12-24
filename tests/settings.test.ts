@@ -6,7 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SettingAnswer } from "@/lib/settings";
 
 const ROOT = process.cwd();
-const PYTHON = spawnSync("python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).stdout.trim();
+const PYTHON = spawnSync("python3", ["-S", "-c", "import sys; print(sys.executable)"], {
+  encoding: "utf8",
+}).stdout.trim();
 const BUN = fs.realpathSync(spawnSync("which", ["bun"], { encoding: "utf8" }).stdout.trim());
 
 const configBefore = process.env.COLLECTOR_CONFIG;
@@ -178,7 +180,7 @@ describe("the install's answers on the Settings page (collector#23)", () => {
     fs.mkdirSync(bin, { recursive: true });
     fs.symlinkSync(PYTHON, path.join(bin, "python3"));
     const dashboard = () => {
-      const run = spawnSync(PYTHON, [path.join(ROOT, "collect.py"), readText(CONFIG)], {
+      const run = spawnSync(PYTHON, ["-S", path.join(ROOT, "collect.py"), readText(CONFIG)], {
         cwd: ROOT,
         encoding: "utf8",
         env: { PATH: bin, HOME: home, NODE_ENV: "test" },

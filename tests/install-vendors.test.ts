@@ -34,7 +34,7 @@ describe("install.sh asks which status pages to watch (collector#20)", () => {
     { name: "Cloudflare", url: "https://www.cloudflarestatus.com", attention: true, criticality: "critical" },
   ];
 
-  it("ticks the status page of every service already chosen, and saves them", () => {
+  it("ticks the status page of every service already chosen, saves them, and warns on an incident at every page it ticks", () => {
     const w = frameWorld(answers, "\n", undefined, world);
     expect(w.code).toBe(0);
     expect(w.stdout).toContain(
@@ -47,10 +47,6 @@ describe("install.sh asks which status pages to watch (collector#20)", () => {
     expect(w.stdout).toContain("Watch your services' status pages: 4 pages");
     expect(w.cfg().vendors).toEqual(chosen);
     expect(badConfigValues(w.cfg())).toEqual([]);
-  });
-
-  it("warns on an incident at every page it ticks", () => {
-    const w = frameWorld(answers, "\n", undefined, world);
     const cfg = w.cfg();
     const rows = (cfg.vendors || []).map((page: { name: string; url: string }) => ({
       name: page.name,

@@ -9,7 +9,7 @@ const read = (files: Record<string, string>) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-stuck-reviews-"));
   for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
   const code = `import json,sys; sys.path.insert(0, ${JSON.stringify(process.cwd())}); import collect; print(json.dumps(collect.stuck_reviews(${JSON.stringify(dir)})))`;
-  return JSON.parse(execFileSync("python3", ["-c", code], { encoding: "utf8" }));
+  return JSON.parse(execFileSync("python3", ["-S", "-c", code], { encoding: "utf8" }));
 };
 
 const base = {
