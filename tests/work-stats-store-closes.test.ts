@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/server/config", () => ({
   config: () => ({ store: { url: "http://127.0.0.1:4100", key: "CARD_STORE_KEY" } }),
+  enabled: () => true,
   projectRepos: () => [],
 }));
 

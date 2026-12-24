@@ -145,10 +145,18 @@ describe("hover tooltips on the Proposals page", () => {
     expect(groups[2].items[0][0]).toBe("What: A website");
   });
 
-  it("has an Inquiry received column before Notes, and a form field for it", () => {
-    const page = html();
-    expect(page.indexOf("<th>Inquiry received</th>")).toBeGreaterThan(-1);
-    expect(page.indexOf("<th>Inquiry received</th>")).toBeLessThan(page.indexOf("<th>Notes</th>"));
+  it("shows Inquiry received on a card's hover, and a form field for it", () => {
+    api.data = {
+      "/api/proposals": {
+        proposals: [{ ...row, inquiry_at: "2026-12-01" }],
+        pipeline: [],
+        kept: "proposals.json",
+      },
+    };
+    const page = renderToStaticMarkup(createElement(SideProvider, { side: "mac" }, createElement(ProposalsPage)));
+    expect(page).toContain('data-tip="2026-12-01"');
+    expect(page).toContain('data-tip-title="Inquiry received"');
+    expect(page).toContain("Inquiry received 2026-12-01");
     const form = renderToStaticMarkup(
       createElement(ProposalForm, {
         draft: { ...draftOf(""), inquiry_at: "2026-12-01" },
