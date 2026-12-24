@@ -187,7 +187,7 @@ const batchSeconds = (at: number | undefined, nowMs: number): number | undefined
 function batchNow(
   s: Crew["waiting"] | undefined,
   nowMs: number,
-): Pick<CrewRow, "now" | "card" | "elapsed" | "seconds" | "step" | "gate" | "batch"> | null {
+): Pick<CrewRow, "now" | "card" | "elapsed" | "seconds" | "step" | "gate" | "batch" | "batchSeconds"> | null {
   const gate = gateOf(s);
   const card = batchCard(s);
   if (!gate || !card) return null;
@@ -202,6 +202,7 @@ function batchNow(
     step: word,
     gate,
     batch: true,
+    ...(typeof s?.since === "number" ? { batchSeconds: batchSeconds(s.since, nowMs) } : {}),
   };
 }
 
@@ -225,6 +226,7 @@ export interface CrewRow {
   step?: string;
   gate?: GateProgress;
   batch?: boolean;
+  batchSeconds?: number;
   profile?: string;
   model?: string;
   provider?: string;

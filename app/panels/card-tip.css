@@ -38,6 +38,10 @@
     border-top: 1px solid var(--line-2);
     font-size: 14px;
   }
+  #card-tip .tip-title + .tip-facts {
+    padding-top: 0;
+    border-top: 0;
+  }
   #card-tip .tip-items {
     display: grid;
     gap: 10px;

@@ -210,7 +210,7 @@ describe("the card a blocked card waits on", () => {
 
   it("is a hover, not a link, with its status and how long it has waited", () => {
     const html = draw([blocked, card(146, "ready-for-human", 9)]);
-    const by = html.slice(html.indexOf(" by "), html.indexOf("#146</span>") + 30);
+    const by = html.slice(html.indexOf("by\u00a0"), html.indexOf("#146</span>") + 30);
     expect(by).not.toContain("<a ");
     expect(by).toContain('class="repo-mark"');
     expect(by).not.toContain(">dividend-solo#146<");
