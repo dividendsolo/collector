@@ -441,7 +441,11 @@ export function CrewPanel() {
                       }
                     >
                       {r.card ? (
-                        <span className={r.queued ? "crew-doing crew-queued" : "crew-doing"}>
+                        <span
+                          className={
+                            r.queued ? "crew-doing crew-queued" : r.batch ? "crew-doing crew-batch" : "crew-doing"
+                          }
+                        >
                           <span className="crew-lead">
                             {r.gate ? null : (
                               <span

@@ -404,3 +404,21 @@
 table.crew td.position svg.i.crew-pos-crew {
   transform: translateX(6px);
 }
+
+.crew-doing.crew-batch {
+  display: inline-flex;
+  align-items: center;
+  column-gap: 8px;
+}
+.crew-doing.crew-batch .crew-lead {
+  align-items: center;
+  min-width: 10ch;
+}
+.crew-doing.crew-batch .crew-card {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+table.crew td.position {
+  vertical-align: middle;
+}
