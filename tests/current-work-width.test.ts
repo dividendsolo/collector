@@ -95,6 +95,17 @@ describe("the Current work table's Status column (collector#99)", () => {
     expect(cell).toMatch(/<\/span><\/span><span>, <span class="plain card-tip/);
   });
 
+  it("centres the status, the blocker and the on deck pill on one line, with every other cell of the row", () => {
+    expect(onDeckCell(draw())).toMatch(/^<div class="work-state">/);
+    expect(rule("  .work-state {")).toMatch(/display: flex;[^}]*align-items: center;/);
+    expect(rule("  .work-state .plain.card-tip {")).toMatch(/display: inline-flex;[^}]*align-items: center;/);
+    expect(rule("#current-work tbody td {")).toMatch(/vertical-align: middle/);
+  });
+
+  it("draws no kind word behind an on deck pill, which reaches over it", () => {
+    expect(rule("#current-work tr:has(.pill.deck) > td.status::after {")).toMatch(/content: none/);
+  });
+
   it("leaves the panel's own scroll in place: the width is fixed, the scroll bar is not hidden", () => {
     expect(rule(".wrap {")).toMatch(/overflow-x:\s*auto/);
   });

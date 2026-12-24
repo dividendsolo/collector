@@ -18,6 +18,7 @@ import {
   sectionStates,
   tickingShort,
 } from "@/lib/crew";
+import { duration } from "@/lib/format";
 import { cardKey, kindClass } from "@/lib/kinds";
 import { providerMark } from "@/lib/provider-mark";
 import { shortRepo } from "@/lib/repo-icon";
@@ -171,12 +172,21 @@ function MarqueeStep({ label }: { label: string }) {
   );
 }
 
-const batchTip = (gate: GateProgress) => ({
-  "data-tip": "",
-  "data-tip-title": `The waiting crew's batch: ${Math.min(gate.at + 1, gate.checks.length)} of ${gate.checks.length}`,
-  "data-tip-items": JSON.stringify(gateItems(gate)),
-  tabIndex: 0,
-});
+const batchTip = (gate: GateProgress, seconds?: number) => {
+  const next = gate.checks[gate.at + 1];
+  const facts: [string, string][] = [
+    ["Done", `${gate.at}`],
+    ["Left after this one", `${Math.max(0, gate.checks.length - gate.at - 1)}`],
+    ...(next ? ([["Next", next]] as [string, string][]) : []),
+    ...(seconds === undefined ? [] : ([["Batch started", `${duration(seconds)} ago`]] as [string, string][])),
+  ];
+  return {
+    "data-tip": "",
+    "data-tip-title": `Triaging card ${Math.min(gate.at + 1, gate.checks.length)} of ${gate.checks.length}`,
+    "data-tip-facts": JSON.stringify(facts),
+    tabIndex: 0,
+  };
+};
 
 export function GateStep({ gate, title, label: fixed }: { gate: GateProgress; title?: string; label?: string }) {
   const [pulse, setPulse] = useState(0);
@@ -445,7 +455,7 @@ export function CrewPanel() {
                     >
                       {r.card ? (
                         <span className={r.queued ? "crew-doing crew-queued" : "crew-doing"}>
-                          <span className="crew-lead" {...(r.batch && r.gate ? batchTip(r.gate) : {})}>
+                          <span className="crew-lead" {...(r.batch && r.gate ? batchTip(r.gate, r.batchSeconds) : {})}>
                             {r.gate && !r.batch ? null : pulsesModel(r) ? (
                               <ProviderMarkIcon
                                 {...modelOf(r)}

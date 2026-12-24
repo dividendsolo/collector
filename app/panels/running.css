@@ -18,6 +18,37 @@
     max-width: 320px;
     white-space: normal;
   }
+  #current-work tbody td {
+    height: 41px;
+    padding-block: 8px;
+    vertical-align: middle;
+  }
+  #current-work .repo-card,
+  .work-state .card-tip {
+    vertical-align: middle;
+  }
+  .work-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+  }
+  .work-state .sub:not(:has(> span + span)) {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .work-state .plain.card-tip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .work-state .card-tip .repo-mark {
+    margin-right: 0;
+  }
+  #current-work tr:has(.pill.deck) > td.status::after {
+    content: none;
+  }
   #running td.task,
   #current-work td.task {
     max-width: 420px;
