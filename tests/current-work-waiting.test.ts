@@ -255,7 +255,8 @@ describe("the card a blocked card waits on", () => {
       ],
     });
     const html = draw([pr]);
-    const by = html.slice(html.indexOf(" by "), html.indexOf("</a>", html.indexOf(" by ")) + 4);
+    const start = html.indexOf("by\u00a0");
+    const by = html.slice(start, html.indexOf("</a>", start) + 4);
     expect(by).toContain('href="https://github.com/example-org/analytics/pull/4"');
     expect(by).toContain("PR #4");
     expect(by).toContain('aria-label="PR analytics#4"');
