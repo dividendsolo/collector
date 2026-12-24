@@ -39,11 +39,14 @@ afterAll(() => {
 
 import { walkKey, walkPrompt, walkSkill } from "@/lib/briefs";
 
-const panes = vi.hoisted(() => ({ opened: [] as { key: string; prompt: string; name: string }[], open: {} as any }));
+const panes = vi.hoisted(() => ({
+  opened: [] as { key: string; prompt: string; name: string; title: string }[],
+  open: {} as any,
+}));
 vi.mock("@/lib/server/debug-fix", async (real) => ({
   ...(await real<typeof import("@/lib/server/debug-fix")>()),
-  openFixPane: async (key: string, prompt: string, name: string) => {
-    panes.opened.push({ key, prompt, name });
+  openFixPane: async (key: string, prompt: string, name: string, title: string) => {
+    panes.opened.push({ key, prompt, name, title });
     return { ok: true, pane: "%9" };
   },
   openFixes: async () => panes.open,
@@ -135,7 +138,7 @@ describe("Walk it opens the brief's own skill on that brief (the owner, 2026-12-
     } finally {
       vi.unstubAllEnvs();
     }
-    expect(panes.opened.map((p) => p.name)).toEqual(["Release Watch · Dec 17", "Release Watch · Dec 18"]);
+    expect(panes.opened.map((p) => p.title)).toEqual(["Release Watch · Dec 17", "Release Watch · Dec 18"]);
   });
 
   it("opens one pane per brief, named for it", async () => {
@@ -147,6 +150,7 @@ describe("Walk it opens the brief's own skill on that brief (the owner, 2026-12-
         key: walkKey("buildbox", BRIEF),
         prompt: walkPrompt("release-watch", "buildbox", BRIEF),
         name: "Release Watch · Dec 2",
+        title: "Release Watch · Dec 2",
       },
     ]);
     vi.unstubAllEnvs();

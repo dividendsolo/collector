@@ -33,12 +33,8 @@ export const POST = write(
           day: "numeric",
         })
       : file;
-    const r = await openFixPane(
-      key,
-      walkPrompt(skill, machine, file, chosenAgent()),
-      `${body.brief} · ${day}`,
-      `${body.brief}: walk brief, ${day}`,
-    );
+    const name = `${body.brief} · ${day}`;
+    const r = await openFixPane(key, walkPrompt(skill, machine, file, chosenAgent()), name, name);
     return json(r, r.ok ? 200 : 409);
   },
   { body: walkWrite, phone: true },
