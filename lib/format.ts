@@ -73,7 +73,7 @@ export function schedule(raw: string | null | undefined, zone?: string, firstZon
   return raw;
 }
 
-export type JobStatus = "OK" | "Failed" | "Warning" | "Acknowledged" | "Paused" | "Done";
+export type JobStatus = "OK" | "Failed" | "Warning" | "Acknowledged" | "Fixed" | "Paused" | "Done";
 type JobLike = {
   enabled?: boolean;
   state?: string | null;
@@ -81,6 +81,7 @@ type JobLike = {
   machine?: string | null;
   name?: string | null;
   last_run_at?: string | null;
+  fixed?: boolean;
 };
 
 export const ackKey = (j: JobLike) => `${j.machine ?? ""}|${j.name ?? ""}|${j.last_run_at ?? ""}`;
@@ -88,6 +89,7 @@ export const ackKey = (j: JobLike) => `${j.machine ?? ""}|${j.name ?? ""}|${j.la
 export function status(j: JobLike, acks: string[] = []): JobStatus {
   if (!j.enabled) return j.state === "completed" ? "Done" : "Paused";
   if (!j.last_status || j.last_status.startsWith("ok")) return "OK";
+  if (j.fixed) return "Fixed";
   if (acks.includes(ackKey(j))) return "Acknowledged";
   if (j.last_status === "delivery_failed") return "Warning";
   return "Failed";
@@ -96,9 +98,10 @@ export const STATUS_RANK: Record<JobStatus, number> = {
   Failed: 0,
   Warning: 1,
   Acknowledged: 2,
-  OK: 3,
-  Paused: 4,
-  Done: 5,
+  Fixed: 3,
+  OK: 4,
+  Paused: 5,
+  Done: 6,
 };
 
 export const failingJobs = <T extends JobLike>(jobs: T[], acks: string[]): T[] =>

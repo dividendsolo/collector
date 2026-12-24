@@ -103,7 +103,9 @@ export function CronPage() {
                     <td>
                       {lastResult(j)}
                       {j.last_error ? <div className="err">{j.last_error.slice(0, 120)}</div> : null}
-                      {j.s === "Acknowledged" ? <div className="sub">Waiting for the next run.</div> : null}
+                      {j.s === "Acknowledged" || j.s === "Fixed" ? (
+                        <div className="sub">Waiting for the next run.</div>
+                      ) : null}
                     </td>
                   </tr>
                 ))

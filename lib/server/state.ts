@@ -8,6 +8,7 @@ import { config, crewModelOf } from "./config";
 import { openFixes } from "./debug-fix";
 import { lastDomains } from "./domains";
 import { firstSeen } from "./first-seen";
+import { fixedJobsOrNone, withFixedJobs } from "./fixed-jobs";
 import { snapshot } from "./machines";
 import { fileAgentReadyNotices } from "./notice-cards";
 import { online } from "./online";
@@ -51,7 +52,10 @@ export async function state() {
   ]);
   const cfg = config();
   const sessions = readCardSessions();
-  const machines = withCardSessions(structuredClone(pageMachines(snap.machines)), sessions, opens, snap.at);
+  const machines = withFixedJobs(
+    withCardSessions(structuredClone(pageMachines(snap.machines)), sessions, opens, snap.at),
+    fixedJobsOrNone(),
+  );
   if (step)
     for (const m of machines) {
       const crew = (m as { crew?: { waiting?: Record<string, unknown> } }).crew;

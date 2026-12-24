@@ -292,7 +292,9 @@ The Dashboard answers these questions at a glance:
    with the error itself in its hover (`lib/reasons.ts`): which job failed, which host cannot pass a repo's
    checks, which GitHub limit is nearly gone (the API limits, and GitHub Actions minutes at 90% of what the plan
    includes; that row carries the dollars billed this month on its right). The APIs page shows the same bar for Jog's
-   runner minutes beside them, and the Dashboard shows the Jog bar in its own panel.
+   runner minutes beside them, and the Dashboard shows the Jog bar in its own panel. A failed job's row leaves as soon
+   as its Fix session marks that run fixed (`POST /api/job-fixed`, kept in `fixed-jobs.json`), and returns only when a
+   later run fails; the Cron Jobs page then reads "Fixed" until the next run.
 2. **Crew:** beside Priority tasks, each foreman position on each machine (builder 1, builder 2, reviewer, the
    foreman itself, and the waiting crew where its Hermes profile exists; each builder's icon carries its slot number,
    the rows at work on a card first, and the waiting crew last while it idles), what fills

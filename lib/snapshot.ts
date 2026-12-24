@@ -65,6 +65,7 @@ const jobSchema = z.object({
   project: z.string().optional(),
   what: z.string().optional(),
   machine: z.string().optional(),
+  fixed: z.boolean().optional(),
 });
 
 export type JobRun = z.infer<typeof jobRunSchema>;

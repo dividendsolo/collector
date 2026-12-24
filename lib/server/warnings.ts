@@ -376,7 +376,7 @@ export function warnings(w: WarningInputs): Warning[] {
       j.what = what[String(j.name)] ?? (j.script || "");
       if (!j.enabled) continue;
       const why = providerLimit(j.last_error);
-      if (j.last_status && !j.last_status.startsWith("ok") && (why || !oneOff(j))) {
+      if (j.last_status && !j.last_status.startsWith("ok") && !j.fixed && (why || !oneOff(j))) {
         const act: PriorityAction | undefined =
           j.ssh_host && tailnetDown && m.local
             ? START_TAILSCALE

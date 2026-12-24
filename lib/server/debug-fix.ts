@@ -1,11 +1,12 @@
 import { homedir } from "node:os";
 import { DEBUG_STEPS_ENV, type DebugStep } from "../debug-phases";
 import { PHASE_OPTION, type Phase, phaseOf } from "../phase";
+import { serverPort } from "../restart";
 import { launchAgent, readAgentSetting } from "./agents";
 import { config, type FixSkills, fixSkillsOf } from "./config";
 import { debugSteps, debugStepsFile } from "./debug-steps";
 import { FIX_SESSIONS } from "./fix-step";
-import { hostSsh, onHostTmux } from "./host";
+import { hostSsh, onHostTmux, shellQuote } from "./host";
 import { expandHome } from "./paths";
 import { runText } from "./run";
 import { jobTitle } from "./thread-title";
@@ -89,6 +90,11 @@ export function leftoverPrompt(
   ].join(" ");
 }
 
+const fixedCommand = (m: DebugMachine, j: DebugJob) =>
+  `curl -sS http://localhost:${serverPort()}/api/job-fixed -H 'Content-Type: application/json' -d ${shellQuote(
+    JSON.stringify({ machine: m.machine, id: j.id, run: j.last_run_at }),
+  )}`;
+
 export function debugPrompt(m: DebugMachine, j: DebugJob, skills: FixSkills = fixSkillsOf(config())): string {
   const on = onMachine(m);
   return [
@@ -98,6 +104,9 @@ export function debugPrompt(m: DebugMachine, j: DebugJob, skills: FixSkills = fi
     j.script_path ? `Script: ${j.script_path}.` : "No script: an agent job.",
     j.profile ? `Hermes profile: ${j.profile}.` : "",
     `Runs: ${on(`hermes cron runs ${j.id}`)}. Rerun: ${on(`hermes cron run ${j.id}`)}.`,
+    j.last_run_at
+      ? `Once the cause is fixed, clear the failure from Collector, on this machine: \`${fixedCommand(m, j)}\`. Leave it if the cause is not fixed.`
+      : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -107,8 +116,6 @@ export const JOB_OPTION = "@collector_fix";
 const SEP = "|";
 
 export const FIX_MODEL = { provider: "claude-code", model: "claude-opus-5-5" } as const;
-
-const shellQuote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
 
 const envPrefix = (env?: Record<string, string>) =>
   Object.entries(env ?? {})

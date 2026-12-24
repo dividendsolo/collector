@@ -46,6 +46,7 @@ export const INBOX_PATH = path.join(STATE_DIR, "inbox.json");
 export const JOG_RUNS_PATH = path.join(STATE_DIR, "jog-runs.json");
 export const FULL_ROASTS_PATH = path.join(STATE_DIR, "full-roasts.json");
 export const FOCUS_PATH = path.join(STATE_DIR, "focus.json");
+export const FIXED_JOBS_PATH = path.join(STATE_DIR, "fixed-jobs.json");
 export const CARD_SESSIONS_PATH = path.join(STATE_DIR, "session-cards.json");
 export const ENV_PATH = process.env.COLLECTOR_ENV || path.join(ROOT, ".env");
 export const HERMES_HOME = path.join(HOME, ".hermes");
