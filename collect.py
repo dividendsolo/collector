@@ -1617,6 +1617,11 @@ def brief_file(name, directory=briefs.BRIEFS_DIR, limit=briefs.BRIEF_MAX_BODY):
     return briefs.read_one(name, directory, limit)[0]
 
 
+def brief_image(name, index, directory=briefs.BRIEFS_DIR, limit=briefs.BRIEF_MAX_IMAGE):
+    """One inline image of a brief, the read `readers/briefs.py` makes."""
+    return briefs.image_at(name, directory, index, limit)[0]
+
+
 ARCH_REVIEWS_DIR = os.path.join(HERMES, "arch-reviews")
 
 
@@ -1729,6 +1734,9 @@ def snapshot(now):
 def main():
     if len(sys.argv) > 2 and sys.argv[2] == "brief":
         print(json.dumps(brief_file(sys.argv[3] if len(sys.argv) > 3 else "")))
+        return
+    if len(sys.argv) > 4 and sys.argv[2] == "brief-image":
+        print(json.dumps(brief_image(sys.argv[3], int(float(sys.argv[4])))))
         return
     if len(sys.argv) > 4 and sys.argv[2] == "arch-review":
         print(json.dumps(arch_review(sys.argv[3], sys.argv[4])))

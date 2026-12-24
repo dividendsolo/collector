@@ -128,4 +128,44 @@ describe("the What Changed brief reads like its email (the owner, 2026-12-04)", 
     expect(html.match(/type="checkbox"/g)).toHaveLength(2);
     expect(html).not.toContain("wc-period");
   });
+
+  it("shows a before and after image pair under the bullet it belongs to, before first (collector#86)", () => {
+    const text =
+      "2026-12-03 to 2026-12-04, 1 app changed.\n\n## Situation\n\n**What you will notice:**\n- Buttons dip.\n  ![After](brief-image:1)\n  ![Before](brief-image:0)\n- Panels glide.\n  ![Before](brief-image:2)\n";
+    expect(parseWhatChanged(text)).toEqual({
+      period: "Dec 3 to Dec 4",
+      summary: "1 app changed",
+      apps: [
+        {
+          name: "Situation",
+          notice: ["Buttons dip.", "Panels glide."],
+          hood: "",
+          images: [
+            { item: 0, label: "Before", index: 0 },
+            { item: 0, label: "After", index: 1 },
+            { item: 1, label: "Before", index: 2 },
+          ],
+        },
+      ],
+      quiet: "",
+    });
+    const html = renderToStaticMarkup(createElement(WhatChanged, { text, machine: "buildbox", file: "what.md" }));
+    expect(html).toContain(
+      'href="/api/brief/image?machine=buildbox&amp;file=what.md&amp;n=0" target="_blank" rel="noopener noreferrer"',
+    );
+    expect(html).toContain(
+      '<img src="/api/brief/image?machine=buildbox&amp;file=what.md&amp;n=0" alt="Before" loading="lazy"',
+    );
+    expect(html).toContain('<span class="wc-shot-label">Before</span>');
+    expect(html).toContain('<span class="wc-shot-label">After</span>');
+    expect(html.indexOf('alt="Before"')).toBeLessThan(html.indexOf('alt="After"'));
+    expect(html.indexOf('alt="After"')).toBeLessThan(html.indexOf('alt="Before"', html.indexOf('alt="After"')));
+  });
+
+  it("says so on the page when a brief is cut off (collector#86)", () => {
+    const html = renderToStaticMarkup(createElement(WhatChanged, { text: BRIEF, truncated: true }));
+    expect(html).toContain("This brief is cut off before the end");
+    const whole = renderToStaticMarkup(createElement(WhatChanged, { text: BRIEF }));
+    expect(whole).not.toContain("cut off");
+  });
 });

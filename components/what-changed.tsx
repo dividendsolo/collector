@@ -1,13 +1,69 @@
 "use client";
 
-import { parseWhatChanged } from "@/lib/what-changed";
+import { briefImageUrl, type ChangedImage, parseWhatChanged } from "@/lib/what-changed";
 import { Markdown, type Ticks } from "./markdown";
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function WhatChanged({ text, ticks }: { text: string; ticks?: Ticks }) {
+function Shots({
+  images,
+  machine,
+  file,
+}: {
+  images: ChangedImage[] | undefined;
+  machine: string | undefined;
+  file: string | undefined;
+}) {
+  if (!images?.length) return null;
+  return (
+    <span className="wc-shots">
+      {images.map((image) => {
+        const src = briefImageUrl(machine, file, image.index);
+        return (
+          <a
+            className="wc-shot"
+            key={`${image.index}-${image.label}`}
+            href={src}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`${image.label} full size`}
+          >
+            <img src={src} alt={image.label} loading="lazy" decoding="async" />
+            <span className="wc-shot-label">{image.label}</span>
+          </a>
+        );
+      })}
+    </span>
+  );
+}
+
+const CutOff = () => (
+  <p className="wc-cutoff" role="status">
+    This brief is cut off before the end; the rest did not fit in one read.
+  </p>
+);
+
+export function WhatChanged({
+  text,
+  ticks,
+  truncated,
+  machine,
+  file,
+}: {
+  text: string;
+  ticks?: Ticks;
+  truncated?: boolean;
+  machine?: string;
+  file?: string;
+}) {
   const brief = parseWhatChanged(text);
-  if (!brief) return <Markdown text={text} ticks={ticks} />;
+  if (!brief)
+    return (
+      <>
+        <Markdown text={text} ticks={ticks} />
+        {truncated ? <CutOff /> : null}
+      </>
+    );
   return (
     <div className="wc">
       <header className="wc-head">
@@ -31,7 +87,14 @@ export function WhatChanged({ text, ticks }: { text: string; ticks?: Ticks }) {
           {app.notice.length ? (
             <ul>
               {app.notice.map((item, i) => (
-                <li key={i}>{item}</li>
+                <li key={i}>
+                  {item}
+                  <Shots
+                    images={(app.images || []).filter((image) => image.item === i)}
+                    machine={machine}
+                    file={file}
+                  />
+                </li>
               ))}
             </ul>
           ) : null}
@@ -52,13 +115,21 @@ export function WhatChanged({ text, ticks }: { text: string; ticks?: Ticks }) {
           {service.notice.length ? (
             <ul>
               {service.notice.map((item, i) => (
-                <li key={i}>{item}</li>
+                <li key={i}>
+                  {item}
+                  <Shots
+                    images={(service.images || []).filter((image) => image.item === i)}
+                    machine={machine}
+                    file={file}
+                  />
+                </li>
               ))}
             </ul>
           ) : null}
         </section>
       ))}
       {brief.quiet ? <p className="wc-quiet">No changes this week: {brief.quiet}.</p> : null}
+      {truncated ? <CutOff /> : null}
     </div>
   );
 }

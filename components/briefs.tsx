@@ -31,7 +31,7 @@ interface BriefsData {
 }
 
 interface BriefData {
-  brief?: Brief & { body: string; done?: number[] };
+  brief?: Brief & { body: string; done?: number[]; truncated?: boolean };
   why?: string;
 }
 
@@ -340,7 +340,13 @@ export function BriefPage({ machine, file }: { machine: string; file: string }) 
           </p>
         ) : null}
         {brief?.body ? (
-          <WhatChanged text={brief.body} ticks={{ done: shown, onTick }} />
+          <WhatChanged
+            text={brief.body}
+            ticks={{ done: shown, onTick }}
+            truncated={brief.truncated}
+            machine={machine}
+            file={file}
+          />
         ) : data || error ? null : (
           <BriefSkel />
         )}

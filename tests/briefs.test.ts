@@ -50,13 +50,15 @@ const ready = async () => {
 const fake = vi.hoisted(() => ({
   machines: [] as any[],
   brief: null as any,
+  image: null as any,
   asked: [] as string[],
 }));
 
 vi.mock("@/lib/server/machines", () => ({
   snapshot: { get: async () => ({ at: 1_763_000_000, machines: fake.machines }) },
-  collect: async (_machine: unknown, _cfg: unknown, [, file]: string[]) => {
-    fake.asked.push(file);
+  collect: async (_machine: unknown, _cfg: unknown, read: string[]) => {
+    if (read[0] === "brief-image") return [fake.image, null];
+    fake.asked.push(read[1] as string);
     return [fake.brief, null];
   },
 }));
@@ -64,6 +66,7 @@ vi.mock("@/lib/server/machines", () => ({
 type Handler = (req: Request) => Response | Promise<Response>;
 let list: Handler;
 let one: Handler;
+let picture: Handler;
 let save: Handler;
 
 const HOST = "127.0.0.1:4000";
@@ -105,12 +108,14 @@ beforeAll(async () => {
   list = route.GET;
   save = route.POST;
   one = (await import("@/app/api/brief/route")).GET;
+  picture = (await import("@/app/api/brief/image/route")).GET;
 });
 
 beforeEach(() => {
   fs.rmSync(STATE, { force: true });
   clearStore();
   fake.brief = null;
+  fake.image = null;
   fake.asked = [];
 });
 
@@ -264,6 +269,38 @@ describe("the briefs reader (collector#64)", () => {
     expect(briefsReader("read", [path.join(folder({}), "gone")]).value).toEqual([]);
   });
 
+  describe("a brief with inline images over 2 MB (collector#86)", () => {
+    const IMG = `data:image/png;base64,${"A".repeat(1_000_000)}`;
+    const IMG2 = `data:image/png;base64,${"B".repeat(1_000_000)}`;
+    const withImages = (body: string) => ({ [LEAD]: brief("---\nbrief: What Changed\n---\n", body) });
+
+    it("sends short image references, not the image data, and does not count them against the text limit", () => {
+      const body = `# What Changed\n\n- Changed\n  ![Before](${IMG})\n  ![After](${IMG2})\n`;
+      expect(Buffer.byteLength(body)).toBeGreaterThan(2_000_000);
+      const answer = briefsReader("read_one", [LEAD, folder(withImages(body))]);
+      expect(answer.value.truncated).toBeUndefined();
+      expect(answer.value.body).toContain("![Before](brief-image:0)");
+      expect(answer.value.body).toContain("![After](brief-image:1)");
+      expect(answer.value.body).not.toContain("data:image");
+    });
+
+    it("serves one image by its index and refuses one over the limit", () => {
+      const dir = folder(withImages(`- x\n  ![Before](${IMG})\n`));
+      expect(briefsReader("image_at", [LEAD, dir, 0]).value).toBe(IMG);
+      expect(briefsReader("image_at", [LEAD, dir, 1]).value).toBe(null);
+      const small = briefsReader("image_at", [LEAD, dir, 0, 1000]);
+      expect(small.value).toBe(null);
+      expect(small.reason).toBe("the image is over the limit");
+    });
+
+    it("marks a brief whose text is cut off so the page can say so", () => {
+      const dir = folder(withImages(`# Big\n\n${"x".repeat(500)}\n`));
+      const answer = briefsReader("read_one", [LEAD, dir, 100]);
+      expect(answer.value.truncated).toBe(true);
+      expect(answer.value.body).toHaveLength(100);
+    });
+  });
+
   it("reads a folder it was handed but cannot list as no briefs, and says why", () => {
     const notes = path.join(folder({ "notes.md": { content: "# Hi\n" } }), "notes.md");
     const answer = briefsReader("read", [notes]);
@@ -386,6 +423,25 @@ describe("opening one brief (collector#64)", () => {
     const r = await open("buildbox", LEAD);
     expect(r.status).toBe(404);
     expect((await r.json()).why).toBe(`buildbox has no brief ${LEAD}`);
+  });
+
+  it("serves one inline image of the brief by its index (collector#86)", async () => {
+    fake.image = "data:image/png;base64,iVBORw0KGgo=";
+    const r = await picture(
+      new Request(`http://${HOST}/api/brief/image?machine=buildbox&file=${encodeURIComponent(LEAD)}&n=0`, {
+        headers: { host: HOST },
+      }),
+    );
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toBe("image/png");
+    expect(Buffer.from(await r.arrayBuffer()).toString("base64")).toBe("iVBORw0KGgo=");
+    fake.image = null;
+    const gone = await picture(
+      new Request(`http://${HOST}/api/brief/image?machine=buildbox&file=${encodeURIComponent(LEAD)}&n=1`, {
+        headers: { host: HOST },
+      }),
+    );
+    expect(gone.status).toBe(404);
   });
 });
 
