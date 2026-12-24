@@ -246,6 +246,7 @@ function ProviderMarkIcon({
   reason,
   fallback,
   crewModel,
+  pulse,
 }: {
   model?: string;
   provider?: string;
@@ -253,6 +254,7 @@ function ProviderMarkIcon({
   reason?: string;
   fallback?: ModelFallback;
   crewModel?: string;
+  pulse?: string;
 }) {
   const row = useId();
   const mark = providerMark(model, provider);
@@ -264,7 +266,8 @@ function ProviderMarkIcon({
   if (why) facts.push(["Why this model", why]);
   return (
     <span
-      className="provider-mark"
+      className={pulse ? "provider-mark crew-model" : "provider-mark"}
+      style={pulse ? { animationDelay: pulse } : undefined}
       role="img"
       data-tip=""
       data-tip-title={mark.name}
@@ -301,6 +304,16 @@ function ProviderMarkIcon({
     </span>
   );
 }
+
+const modelOf = (r: CrewRow) => ({
+  model: r.model,
+  provider: r.provider,
+  profile: r.profile,
+  reason: r.modelReason,
+  fallback: r.modelFallback,
+});
+
+const pulsesModel = (r: CrewRow) => Boolean(r.card && (!r.gate || r.batch) && providerMark(r.model, r.provider));
 
 function QueuedGates({ queued, since }: { queued: QueuedGate[]; since: number }) {
   return (
@@ -421,14 +434,7 @@ export function CrewPanel() {
                             {r.number}
                           </span>
                         ) : null}
-                        <ProviderMarkIcon
-                          model={r.model}
-                          provider={r.provider}
-                          profile={r.profile}
-                          reason={r.modelReason}
-                          fallback={r.modelFallback}
-                          crewModel={crewModel}
-                        />
+                        {pulsesModel(r) ? null : <ProviderMarkIcon {...modelOf(r)} crewModel={crewModel} />}
                       </span>
                     </td>
                     <td
@@ -440,7 +446,13 @@ export function CrewPanel() {
                       {r.card ? (
                         <span className={r.queued ? "crew-doing crew-queued" : "crew-doing"}>
                           <span className="crew-lead" {...(r.batch && r.gate ? batchTip(r.gate) : {})}>
-                            {r.gate && !r.batch ? null : (
+                            {r.gate && !r.batch ? null : pulsesModel(r) ? (
+                              <ProviderMarkIcon
+                                {...modelOf(r)}
+                                crewModel={crewModel}
+                                pulse={livePhase(r.card.repo, r.card.number)}
+                              />
+                            ) : (
                               <span
                                 className="crew-live"
                                 style={{ animationDelay: livePhase(r.card.repo, r.card.number) }}

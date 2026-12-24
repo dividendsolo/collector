@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { type CrewMachine, crewRows, type ModelFallback, type ModelSwitch } from "@/lib/crew";
 import { providerMark } from "@/lib/provider-mark";
+import { PAGE_CSS } from "./page-css";
 
 const PINNED_MODEL = "deepseek/deepseek-v4.1-flash-1214";
 const live: { machines: object[]; crewModel?: string } = { machines: [], crewModel: PINNED_MODEL };
@@ -168,7 +169,7 @@ describe("the crew default model comes from config, not the source (collector-pr
   });
 });
 
-describe("Crew shows the agent icon, then the number, then the model's mark (the owner, 2026-12-23)", () => {
+describe("Crew pulses the model's mark where the live dot was (the owner, 2026-12-23)", () => {
   it("carries the slot's model and provider onto its row", () => {
     const [row] = crewRows(
       [building({ model: "claude-opus-5-5", provider: "anthropic" })] as unknown as CrewMachine[],
@@ -178,14 +179,16 @@ describe("Crew shows the agent icon, then the number, then the model's mark (the
     expect(row.provider).toBe("anthropic");
   });
 
-  it("draws the agent icon first in the Agent cell so the icons line up, with the model and the provider in its hover", async () => {
+  it("draws the mark once, in Doing now before the step, in place of the dot, with the model and the provider in its hover", async () => {
     const { CrewPanel } = await import("@/components/crew");
     live.machines = [building({ model: "claude-opus-5-5", provider: "anthropic" })];
     const html = renderToStaticMarkup(createElement(CrewPanel));
-    const agent = html.slice(html.indexOf('class="crew-agent"'));
-    expect(agent.indexOf('class="provider-mark"')).toBeGreaterThan(-1);
-    expect(agent.indexOf('class="provider-mark"')).toBeGreaterThan(agent.indexOf("#i-builder"));
-    expect(agent.indexOf('class="provider-mark"')).toBeGreaterThan(agent.indexOf('class="crew-number"'));
+    expect(html.match(/class="provider-mark/g)).toHaveLength(1);
+    expect(html).toMatch(
+      /<span class="crew-lead"><span class="provider-mark crew-model" style="animation-delay:-\d+ms"/,
+    );
+    expect(html.indexOf("crew-model")).toBeLessThan(html.indexOf('class="crew-step"'));
+    expect(html).not.toContain('class="crew-live"');
     expect(html).toContain('fill="#D97757"');
     expect(html).toContain('data-tip-title="Anthropic"');
     expect(html).toMatch(/data-tip-facts="[^"]*Model[^"]*claude-opus-5-5[^"]*Provider[^"]*anthropic/);
@@ -218,6 +221,22 @@ describe("Crew shows the agent icon, then the number, then the model's mark (the
     expect(html).toContain(`fill="url(#${id})"`);
   });
 
+  it("keeps the dot on a working row whose model is not known", async () => {
+    const { CrewPanel } = await import("@/components/crew");
+    live.machines = [building({})];
+    const html = renderToStaticMarkup(createElement(CrewPanel));
+    expect(html).toContain('class="crew-live"');
+    expect(html).not.toContain("provider-mark");
+  });
+
+  it("grows and shrinks the mark slowly, and holds it still for a reader who asked for less motion", () => {
+    expect(PAGE_CSS).toMatch(/\.crew-model \{[^}]*animation: crew-model var\(--duration-live\) ease-in-out infinite;/);
+    expect(PAGE_CSS).toMatch(/@keyframes crew-model \{[^@]*scale\(0\.8\)[^@]*50% \{\s*transform: scale\(1\.15\)/);
+    expect(PAGE_CSS).toMatch(
+      /prefers-reduced-motion: reduce\) \{\s*\.crew-live \{[^}]*\}\s*\.crew-model \{\s*animation: none;/,
+    );
+  });
+
   it("draws no mark on a free slot", async () => {
     const { CrewPanel } = await import("@/components/crew");
     live.machines = [
@@ -227,7 +246,7 @@ describe("Crew shows the agent icon, then the number, then the model's mark (the
         crew: { paused: false, slots: [{ slot: "build-1", role: "build", state: "free" }] },
       },
     ];
-    expect(renderToStaticMarkup(createElement(CrewPanel))).not.toContain('class="provider-mark"');
+    expect(renderToStaticMarkup(createElement(CrewPanel))).not.toContain("provider-mark");
   });
 });
 

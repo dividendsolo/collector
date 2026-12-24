@@ -586,6 +586,10 @@ function machineRows(m: CrewMachine, nowMs: number): CrewRow[] {
             : lastNext(waiting),
         },
       ),
+      ...(batch && waitingProfile ? { profile: waitingProfile } : {}),
+      ...(batch && crew?.waiting?.model ? { model: crew.waiting.model } : {}),
+      ...(batch && crew?.waiting?.provider ? { provider: crew.waiting.provider } : {}),
+      ...(batch && crew?.waiting?.modelReason ? { modelReason: crew.waiting.modelReason } : {}),
       ...(batch || run ? {} : times(waiting)),
     });
   }
