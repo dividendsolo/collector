@@ -581,7 +581,9 @@ function machineRows(m: CrewMachine, nowMs: number): CrewRow[] {
         filled(waiting),
         down ? "unreachable" : active ? "working" : "idle",
         batch ?? {
-          now: active ? `checking the waiting cards${elapsed ? ` | ${elapsed}` : ""}` : lastNext(waiting),
+          now: active
+            ? `${typeof crew?.waiting?.doing === "string" && crew.waiting.doing ? crew.waiting.doing : "checking the waiting cards"}${elapsed ? ` | ${elapsed}` : ""}`
+            : lastNext(waiting),
         },
       ),
       ...(batch || run ? {} : times(waiting)),
