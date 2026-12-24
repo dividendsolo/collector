@@ -276,6 +276,7 @@ const WAITING_FILTER = "lane";
 
 function chainTip(x: PriorityRow): { repo: string; number: number } | null {
   const blockers = x.blockers ?? [];
+  if (x.group === "p0" && x.cardRef) return x.cardRef;
   if (!blockers.length || (blockers.length > 1 && !x.chained)) return null;
   const end = blockers[blockers.length - 1];
   return { repo: end.repo, number: end.number };
