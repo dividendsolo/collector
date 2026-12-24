@@ -3,7 +3,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Brief } from "@/lib/briefs";
+import { type Brief, briefAfter, filterInbox } from "@/lib/briefs";
 import { INSET, ref } from "@/lib/motion";
 import { PAGE_CSS } from "./page-css";
 
@@ -199,10 +199,10 @@ describe("the Briefs dot on the closed sidebar (the owner, 2026-11-10)", () => {
   });
 });
 
-describe("Archive goes back to the Inbox (the owner, 2026-11-10)", () => {
+describe("Archive opens the next brief, as Gmail does (the owner, 2026-12-24)", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("sets the hash to the Inbox once the archive is saved", async () => {
+  it("goes back to the Inbox after the last brief", async () => {
     const { archiveBrief } = await import("@/components/briefs");
     const loc = { hash: "#/briefs/buildbox/a.md" };
     vi.stubGlobal("location", loc);
@@ -210,8 +210,44 @@ describe("Archive goes back to the Inbox (the owner, 2026-11-10)", () => {
       "fetch",
       vi.fn(async () => new Response(JSON.stringify({ at: 1, inbox: [], archived: [] }), { status: 200 })),
     );
-    expect(await archiveBrief("buildbox", "a.md")).toEqual({ ok: true });
+    expect(await archiveBrief("buildbox", "a.md", null)).toEqual({ ok: true });
     expect(loc.hash).toBe("#/briefs");
+  });
+
+  it("opens the next brief once the archive is saved", async () => {
+    const { archiveBrief } = await import("@/components/briefs");
+    const loc = { hash: "#/briefs/buildbox/a.md" };
+    vi.stubGlobal("location", loc);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 200 })),
+    );
+    await archiveBrief("buildbox", "a.md", brief("b.md", false));
+    expect(loc.hash).toBe("#/briefs/buildbox/b.md");
+  });
+
+  it("leaves the owner where he went while the archive was saving", async () => {
+    const { archiveBrief } = await import("@/components/briefs");
+    const loc = { hash: "#/briefs/buildbox/a.md" };
+    vi.stubGlobal("location", loc);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        loc.hash = "#/work";
+        return new Response("{}", { status: 200 });
+      }),
+    );
+    await archiveBrief("buildbox", "a.md", brief("b.md", false));
+    expect(loc.hash).toBe("#/work");
+  });
+
+  it("takes the next row of the list as shown, filter included", () => {
+    const named = (file: string, name: string) => ({ ...brief(file, true), brief: name });
+    const all = [named("a.md", "One"), named("b.md", "Two"), named("c.md", "One")];
+    expect(briefAfter(filterInbox(all, "all"), all[0])?.file).toBe("b.md");
+    expect(briefAfter(filterInbox(all, "One"), all[2])?.file).toBe("a.md");
+    expect(briefAfter(filterInbox(all, "One"), all[0])).toBeNull();
+    expect(briefAfter(filterInbox(all, "One"), all[1])).toBeNull();
   });
 
   it("stays on the brief when the archive is refused", async () => {
@@ -222,7 +258,7 @@ describe("Archive goes back to the Inbox (the owner, 2026-11-10)", () => {
       "fetch",
       vi.fn(async () => new Response(JSON.stringify({ why: "no" }), { status: 409 })),
     );
-    expect(await archiveBrief("buildbox", "a.md")).toEqual({ ok: false, why: "no" });
+    expect(await archiveBrief("buildbox", "a.md", brief("b.md", false))).toEqual({ ok: false, why: "no" });
     expect(loc.hash).toBe("#/briefs/buildbox/a.md");
   });
 });
@@ -255,6 +291,7 @@ describe("the brief's keys: E archives, Esc goes back (the owner, 2026-11-10)", 
     const { briefKey } = await import("@/components/briefs");
     expect(briefKey({ key: "e" })).toBe("archive");
     expect(briefKey({ key: "E" })).toBe("archive");
+    expect(briefKey({ key: "e", repeat: true })).toBeNull();
     expect(briefKey({ key: "Escape" })).toBe("inbox");
   });
 
@@ -271,7 +308,7 @@ describe("the brief's keys: E archives, Esc goes back (the owner, 2026-11-10)", 
     const { BriefPage } = await import("@/components/briefs");
     swr.data = { brief: brief("a.md", true), markdown: "# Hi" };
     const html = renderToStaticMarkup(createElement(BriefPage, { machine: "buildbox", file: "a.md" }));
-    expect(html).toMatch(/title="Archive \(E\)"/);
+    expect(html).toMatch(/title="Archive and open the next brief \(E\)"/);
     expect(html).toMatch(/title="Back to the inbox \(Esc\)"/);
   });
 });

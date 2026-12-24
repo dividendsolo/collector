@@ -101,6 +101,11 @@ export const filterInbox = (briefs: Brief[], filter: BriefFilter): Brief[] =>
 export const filterCounts = (briefs: Brief[], filters: BriefFilterOption[]): Record<string, number> =>
   Object.fromEntries(filters.map((f) => [f.key, filterInbox(briefs, f.key).length]));
 
+export const briefAfter = (shown: Brief[], open: Pick<Brief, "machine" | "file">): Brief | null => {
+  const at = shown.findIndex((b) => keyOf(b) === keyOf(open));
+  return at < 0 ? null : (shown[at + 1] ?? null);
+};
+
 const FILTER_KEY = "collector.briefs.filter";
 
 type KeyStore = Pick<Storage, "getItem" | "setItem">;

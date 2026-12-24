@@ -7,6 +7,7 @@ import {
   type Brief,
   type BriefFilter,
   type BriefFilterOption,
+  briefAfter,
   briefFilters,
   filterCounts,
   filterInbox,
@@ -66,10 +67,17 @@ export async function tickItem(machine: string, file: string, item: number, done
     : { ok: false as const, why: (d.why as string) || `HTTP ${r.status}` };
 }
 
-type KeyLike = { key: string; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; target?: unknown };
+type KeyLike = {
+  key: string;
+  repeat?: boolean;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+  altKey?: boolean;
+  target?: unknown;
+};
 
 export function briefKey(e: KeyLike): "archive" | "inbox" | null {
-  if (e.metaKey || e.ctrlKey || e.altKey) return null;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return null;
   const tag = (e.target as { tagName?: string } | undefined)?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return null;
   if (e.key === "e" || e.key === "E") return "archive";
@@ -77,9 +85,12 @@ export function briefKey(e: KeyLike): "archive" | "inbox" | null {
   return null;
 }
 
-export async function archiveBrief(machine: string, file: string) {
+const href = (b: Brief) => `#/briefs/${encodeURIComponent(b.machine)}/${encodeURIComponent(b.file)}`;
+
+export async function archiveBrief(machine: string, file: string, next: Brief | null) {
+  const from = location.hash;
   const r = await postBrief(machine, file, { archived: true });
-  if (r.ok) location.hash = "#/briefs";
+  if (r.ok && location.hash === from) location.hash = next ? href(next) : "#/briefs";
   return r;
 }
 
@@ -112,8 +123,6 @@ export function WalkButton({
     </button>
   );
 }
-
-const href = (b: Brief) => `#/briefs/${encodeURIComponent(b.machine)}/${encodeURIComponent(b.file)}`;
 
 export const BriefRow = ({ b, archived = false }: { b: Brief; archived?: boolean }) => (
   <tr
@@ -268,7 +277,11 @@ export function BriefPage({ machine, file }: { machine: string; file: string }) 
   }, [brief, machine, file]);
   const isArchived = archived || Boolean(brief?.archived);
   const archive = async () => {
-    const r = await archiveBrief(machine, file);
+    const r = await archiveBrief(
+      machine,
+      file,
+      briefAfter(filterInbox(list?.inbox || [], savedFilter(sessionStorage, list?.filters ?? [])), { machine, file }),
+    );
     if (r.ok) setArchived(true);
     else alert(r.why);
   };
@@ -293,7 +306,13 @@ export function BriefPage({ machine, file }: { machine: string; file: string }) 
             </a>
             {mac && head ? <WalkButton walk={head.walk} brief={head.brief} machine={machine} file={file} /> : null}
             {mac ? (
-              <button className="btn" type="button" disabled={isArchived} onClick={archive} title="Archive (E)">
+              <button
+                className="btn"
+                type="button"
+                disabled={isArchived}
+                onClick={archive}
+                title="Archive and open the next brief (E)"
+              >
                 {isArchived ? "Archived" : "Archive"}
               </button>
             ) : null}
