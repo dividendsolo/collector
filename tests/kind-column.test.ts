@@ -58,7 +58,9 @@ describe("The owner, 2026-12-07: each Crew pulse dot keeps its own beat", () => 
 
 describe("The owner, 2026-12-07: in Doing now, every card and every time line up", () => {
   it("lays a working row out in fixed tracks: dot, step, card, time", () => {
-    expect(crew).toMatch(/className=\{r\.queued \? "crew-doing crew-queued" : "crew-doing"\}/);
+    expect(crew).toMatch(
+      /className=\{\s*r\.queued \? "crew-doing crew-queued" : r\.batch \? "crew-doing crew-batch" : "crew-doing"\s*\}/,
+    );
     expect(crew).toMatch(/<span className="crew-card">\s*<RepoCard/);
     expect(crew).toMatch(/className="crew-time"/);
     expect(crew).not.toContain("{` | ${");
