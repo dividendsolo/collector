@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const PYTHON = execFileSync("python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim();
+const PYTHON = execFileSync("python3", ["-S", "-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim();
 
 const ENDED = Date.parse("2026-12-09T13:39:50Z") / 1000;
 
@@ -21,7 +21,7 @@ const times = (log: string | null, interval: number | null, running = false) => 
     "import collect",
     `print(json.dumps(collect.launchd_times([${JSON.stringify(file)}], ${interval ?? "None"}, ${running ? "True" : "False"})))`,
   ].join("\n");
-  return JSON.parse(execFileSync(PYTHON, ["-c", code], { encoding: "utf8" }));
+  return JSON.parse(execFileSync(PYTHON, ["-S", "-c", code], { encoding: "utf8" }));
 };
 
 describe("a launchd job's last and next run, read from the start line its log writes (the owner, 2026-12-09)", () => {

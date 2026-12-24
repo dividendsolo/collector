@@ -5,7 +5,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
-const PYTHON = spawnSync("python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).stdout.trim();
+const PYTHON = spawnSync("python3", ["-S", "-c", "import sys; print(sys.executable)"], {
+  encoding: "utf8",
+}).stdout.trim();
 
 const CRON = "0 3 * * * /bin/nightly-backup\n";
 const CRON_JOB = "cron";
@@ -51,7 +53,7 @@ from datetime import datetime, timezone
 collect.platform = types.SimpleNamespace(system=lambda: "Darwin")
 collect.in_container = lambda: False
 print(json.dumps(collect.scheduled_jobs(datetime.now(timezone.utc).astimezone()), default=str))`;
-  const run = spawnSync(PYTHON, ["-c", read], {
+  const run = spawnSync(PYTHON, ["-S", "-c", read], {
     cwd: ROOT,
     encoding: "utf8",
     env: { PATH: `${bin}:/usr/bin:/bin`, HOME: home, NODE_ENV: "test" },

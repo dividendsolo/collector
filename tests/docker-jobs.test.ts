@@ -20,7 +20,7 @@ const NOW = "2026-12-08T09:30:00-05:00";
 
 function call(fn: string, ...args: unknown[]): any {
   return JSON.parse(
-    execFileSync("python3", ["-c", DRIVER], {
+    execFileSync("python3", ["-S", "-c", DRIVER], {
       cwd: process.cwd(),
       input: JSON.stringify({ fn, args, now: NOW }),
       encoding: "utf8",
@@ -30,7 +30,7 @@ function call(fn: string, ...args: unknown[]): any {
 
 function callWithSkip(fn: string, skip: string[], ...args: unknown[]): any {
   return JSON.parse(
-    execFileSync("python3", ["-c", DRIVER], {
+    execFileSync("python3", ["-S", "-c", DRIVER], {
       cwd: process.cwd(),
       input: JSON.stringify({ fn, args, now: NOW, skip_labels: skip }),
       encoding: "utf8",

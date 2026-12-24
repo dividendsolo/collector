@@ -93,7 +93,9 @@ describe("collect.py's notices read", () => {
   });
 
   it("keeps the machine's key on a read with no notices files at all", () => {
-    const out = JSON.parse(execFileSync("python3", ["collect.py"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+    const out = JSON.parse(
+      execFileSync("python3", ["-S", "collect.py"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }),
+    );
     expect(Array.isArray(out.notices)).toBe(true);
   });
 });

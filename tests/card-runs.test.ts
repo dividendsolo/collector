@@ -68,9 +68,11 @@ function foremanHome(logs: { name: string; wall: string; ended: number }[], fore
 }
 
 function cardRuns(home: string) {
-  const python = spawnSync("python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).stdout.trim();
+  const python = spawnSync("python3", ["-S", "-c", "import sys; print(sys.executable)"], {
+    encoding: "utf8",
+  }).stdout.trim();
   const config = JSON.stringify({ foreman_dir: path.join(home, ".hermes", "foreman") });
-  const run = spawnSync(python, [path.join(ROOT, "collect.py"), config, "card-runs"], {
+  const run = spawnSync(python, ["-S", path.join(ROOT, "collect.py"), config, "card-runs"], {
     cwd: ROOT,
     encoding: "utf8",
     env: { PATH: process.env.PATH, HOME: home, NODE_ENV: "test" },

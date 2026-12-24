@@ -21,7 +21,7 @@ const REVIEWER = {
   name: "collector-reviewer",
   seconds: 360,
 };
-const PYTHON = execFileSync("python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim();
+const PYTHON = execFileSync("python3", ["-S", "-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim();
 const SESSION = { repo: "collector", kind: "session", card: 12, type: "agent", name: "Claude Code", seconds: 9000 };
 
 function read({
@@ -91,7 +91,7 @@ function read({
     `print(json.dumps(collect.crew_read(json.loads(${JSON.stringify(JSON.stringify(running))}), steps=out, scratch=foreman, pause_file=${JSON.stringify(pause)}, gh_file=${JSON.stringify(path.join(dir, "gh-backoff.json"))}, waiting_file=${JSON.stringify(waitingFile)})))`,
     "[p.kill() for p in procs]",
   ].join("\n");
-  return JSON.parse(execFileSync(PYTHON, ["-c", code], { encoding: "utf8", env })) as Crew;
+  return JSON.parse(execFileSync(PYTHON, ["-S", "-c", code], { encoding: "utf8", env })) as Crew;
 }
 
 const stepOf = (row: { repo: string; card: number }, step: string, lock: string) => ({
@@ -111,7 +111,7 @@ describe("collect.py's foreman folder (collector-private#589)", () => {
       "import collect",
       "print(json.dumps({'foreman': collect.FOREMAN, 'doing': (collect.crew_read([]) or {}).get('foreman', {}).get('doing')}))",
     ].join("\n");
-    return JSON.parse(execFileSync(PYTHON, ["-c", code], { encoding: "utf8" }));
+    return JSON.parse(execFileSync(PYTHON, ["-S", "-c", code], { encoding: "utf8" }));
   };
 
   it("reads foreman_dir from config and reads crew_read from that folder", () => {
@@ -142,7 +142,7 @@ describe("collect.py's foreman folder (collector-private#589)", () => {
       "print(json.dumps({'crew': collect.crew_read([]), 'broken': collect.host_broken(), 'stuck': collect.stuck_reviews()}))",
     ].join("\n");
     const out = JSON.parse(
-      execFileSync(PYTHON, ["-c", code], { encoding: "utf8", cwd: foreman, env: { ...process.env, HOME: home } }),
+      execFileSync(PYTHON, ["-S", "-c", code], { encoding: "utf8", cwd: foreman, env: { ...process.env, HOME: home } }),
     );
     expect(out).toEqual({ crew: null, broken: [], stuck: [] });
   });
@@ -183,14 +183,16 @@ describe("collect.py's crew reading (collector#231)", () => {
       `print(json.dumps(collect.crew_read([], scratch=${JSON.stringify(foreman)}, pause_file=${JSON.stringify(path.join(foreman, "pause"))}, gh_file=${JSON.stringify(path.join(foreman, "gh.json"))}, waiting_file=${JSON.stringify(path.join(foreman, "waiting.json"))})))`,
       "p.kill()",
     ].join("\n");
-    const crew = JSON.parse(execFileSync(PYTHON, ["-c", code], { encoding: "utf8" }));
+    const crew = JSON.parse(execFileSync(PYTHON, ["-S", "-c", code], { encoding: "utf8" }));
     expect(crew.slots[0]).toEqual({ slot: "build-1", role: "build", state: "free" });
   });
 
   it("drops a gate whose owner process is gone, so the row goes when the gate ends", () => {
     const foreman = fs.mkdtempSync(path.join(os.tmpdir(), "collector-gate-gone-"));
     fs.mkdirSync(path.join(foreman, "gate-running"));
-    const gone = Number(execFileSync(PYTHON, ["-c", "import os; print(os.getpid())"], { encoding: "utf8" }).trim());
+    const gone = Number(
+      execFileSync(PYTHON, ["-S", "-c", "import os; print(os.getpid())"], { encoding: "utf8" }).trim(),
+    );
     const owner = `${gone}-1`;
     fs.writeFileSync(
       path.join(foreman, "gate-running", `${owner}.json`),
@@ -202,7 +204,7 @@ describe("collect.py's crew reading (collector#231)", () => {
       "import collect",
       `print(json.dumps(collect.crew_read([], scratch=${JSON.stringify(foreman)}, pause_file=${JSON.stringify(path.join(foreman, "pause"))}, gh_file=${JSON.stringify(path.join(foreman, "gh.json"))}, waiting_file=${JSON.stringify(path.join(foreman, "waiting.json"))})))`,
     ].join("\n");
-    const crew = JSON.parse(execFileSync(PYTHON, ["-c", code], { encoding: "utf8" }));
+    const crew = JSON.parse(execFileSync(PYTHON, ["-S", "-c", code], { encoding: "utf8" }));
     expect(crew.gates).toBeUndefined();
   });
 
@@ -537,7 +539,7 @@ describe("the foreman's slots from capacity.json (collector#56)", () => {
       )}, gh_file=${JSON.stringify(path.join(dir, "gh.json"))}, waiting_file=${JSON.stringify(path.join(dir, "waiting.json"))})))`,
       "[p.kill() for p in procs]",
     ].join("\n");
-    return JSON.parse(execFileSync(PYTHON, ["-c", code], { encoding: "utf8" })) as Crew;
+    return JSON.parse(execFileSync(PYTHON, ["-S", "-c", code], { encoding: "utf8" })) as Crew;
   };
 
   it("reads a running build and review from capacity.json, with their repo and card", () => {
@@ -860,7 +862,14 @@ describe("the waiting crew's step file in collect.py's read (collector#568)", ()
       "con.executemany(\"INSERT INTO session_model_usage VALUES (?, '', ?, ?, 1)\", json.loads(sys.argv[3]))",
       "con.commit()",
     ].join("\n");
-    execFileSync(PYTHON, ["-c", code, path.join(home, "state.db"), JSON.stringify(sessions), JSON.stringify(used)]);
+    execFileSync(PYTHON, [
+      "-S",
+      "-c",
+      code,
+      path.join(home, "state.db"),
+      JSON.stringify(sessions),
+      JSON.stringify(used),
+    ]);
     return hermes;
   };
   const DEEPSEEK = "deepseek/deepseek-v4.1-flash";
@@ -890,7 +899,9 @@ describe("the waiting crew's step file in collect.py's read (collector#568)", ()
   });
 
   it("reads nothing from a file a run left behind, whose process is gone", () => {
-    const gone = Number(execFileSync(PYTHON, ["-c", "import os; print(os.getpid())"], { encoding: "utf8" }).trim());
+    const gone = Number(
+      execFileSync(PYTHON, ["-S", "-c", "import os; print(os.getpid())"], { encoding: "utf8" }).trim(),
+    );
     expect(read({ waiting: { ...step, pid: gone } }).waiting).toBeUndefined();
   });
 
@@ -919,7 +930,7 @@ describe("collect.py's read of the gh wrapper's pause", () => {
       "import collect",
       `print(json.dumps(collect.gh_pause(${JSON.stringify(file)}, ${now})))`,
     ].join("\n");
-    return JSON.parse(execFileSync(PYTHON, ["-c", code], { encoding: "utf8" }));
+    return JSON.parse(execFileSync(PYTHON, ["-S", "-c", code], { encoding: "utf8" }));
   };
 
   it("lists each kind of call that is paused now, with why and until when", () => {

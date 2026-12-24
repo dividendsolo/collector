@@ -86,14 +86,10 @@ describe("install.sh asks about the AI providers it can read (collector#16)", ()
     expect(w.cfg().aiProviders).toEqual(["openai", "minimax"]);
   });
 
-  it("offers exactly the providers Collector has a reader for", () => {
+  it("offers exactly the providers Collector has a reader for, and saves a config Collector keeps", () => {
     const w = frameWorld(answers, "\n", undefined, everyProvider);
     expect(w.code).toBe(0);
     expect([...(w.cfg().aiProviders ?? [])].sort()).toEqual([...readableProviders()].sort());
-  });
-
-  it("saves a config Collector keeps", () => {
-    const w = frameWorld(answers, "\n", undefined, everyProvider);
     expect(badConfigValues(w.cfg())).toEqual([]);
   });
 

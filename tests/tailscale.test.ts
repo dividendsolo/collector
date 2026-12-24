@@ -11,7 +11,7 @@ print(json.dumps(collect.tailnet_reasons(*spec["args"])))`;
 
 const reasons = (jobs: any[], state: string | null) =>
   JSON.parse(
-    execFileSync("python3", ["-c", DRIVER], { input: JSON.stringify({ args: [jobs, state] }), encoding: "utf8" }),
+    execFileSync("python3", ["-S", "-c", DRIVER], { input: JSON.stringify({ args: [jobs, state] }), encoding: "utf8" }),
   );
 
 const tunnel = { name: "signal-tunnel", enabled: true, ssh_host: "buildbox", last_status: "exit 255", last_error: "" };

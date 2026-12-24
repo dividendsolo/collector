@@ -120,7 +120,7 @@ describe("collect.py", () => {
     fs.writeFileSync(path.join(dir, "broken.json"), "{");
     fs.writeFileSync(path.join(dir, "beacon-56.json"), JSON.stringify({ ...fail(56), action: "check" }));
     const code = `import json,sys; sys.path.insert(0, ${JSON.stringify(process.cwd())}); import collect; print(json.dumps(collect.label_failures(${JSON.stringify(dir)})))`;
-    expect(JSON.parse(execFileSync("python3", ["-c", code], { encoding: "utf8" }))).toEqual([
+    expect(JSON.parse(execFileSync("python3", ["-S", "-c", code], { encoding: "utf8" }))).toEqual([
       fail(55),
       fail(56, { action: "check" }),
     ]);

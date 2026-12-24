@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
+import { type SpawnSyncOptionsWithStringEncoding, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -19,6 +19,7 @@ export const localCards = {
 };
 const free = (port: number) =>
   spawnSync("python3", [
+    "-S",
     "-c",
     "import socket,sys; s=socket.socket(); sys.exit(0 if s.connect_ex(('127.0.0.1', int(sys.argv[1]))) else 1)",
     String(port),
@@ -29,7 +30,20 @@ export const firstFreePort = () => {
   return port;
 };
 
-export const BUN = fs.realpathSync(spawnSync("which", ["bun"], { encoding: "utf8" }).stdout.trim());
+const onPath = (name: string) => {
+  for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
+    const file = path.join(dir, name);
+    try {
+      fs.accessSync(file, fs.constants.X_OK);
+      if (fs.statSync(file).isFile()) return file;
+    } catch {}
+  }
+  throw new Error(`no ${name} on PATH`);
+};
+export const BUN = fs.realpathSync(onPath("bun"));
+const PYTHON3 = onPath("python3");
+
+export const NO_TERMINAL = "import os, sys\nos.setsid()\nos.execvp(sys.argv[1], sys.argv[1:])";
 
 export const IN_A_TERMINAL = [
   "import json, os, pty, select, sys",
@@ -186,6 +200,7 @@ esac
 exit 0
 `,
   );
+  script("python3", `exec ${PYTHON3} -S "$@"\n`);
   script("launchctl", `printf '%s\\n' "$*" >> ${launchctlLog}\n`);
   const cronLines = Array.from(
     { length: tools.scheduled?.cron ?? 0 },
@@ -292,27 +307,27 @@ exit 1
     ...(answersPayments ? [] : ["--payments", "none"]),
     ...(answersName ? [] : ["--name", "ada"]),
   ];
-  const NO_TERMINAL = "import os, sys\nos.setsid()\nos.execvp(sys.argv[1], sys.argv[1:])";
-  const [program, ...argv] = tools.tty
-    ? ["python3", "-c", IN_A_TERMINAL, ...command]
-    : ["python3", "-c", NO_TERMINAL, ...command];
-  const r = spawnSync(program, argv, {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    COLLECTOR_WAIT_TRIES: "1",
+    HOME: home,
+    COLLECTOR_CONFIG: config,
+    COLLECTOR_ENV: envPath,
+    PATH: `${bin}:/usr/bin:/bin`,
+    TERMINAL_STEPS: JSON.stringify(tools.steps ?? []),
+  };
+  if (!tools.menu) env.COLLECTOR_NO_MENU = "1";
+  const opts: SpawnSyncOptionsWithStringEncoding = {
     cwd: ROOT,
     encoding: "utf8",
-    ...(tools.noInput ? { stdio: ["ignore", "pipe", "pipe"] as const } : { input }),
+    ...(tools.noInput ? { stdio: ["ignore", "pipe", "pipe"] } : { input }),
     timeout: tools.timeout ?? 120_000,
     killSignal: "SIGKILL",
-    env: {
-      ...process.env,
-      COLLECTOR_WAIT_TRIES: "1",
-      HOME: home,
-      COLLECTOR_CONFIG: config,
-      COLLECTOR_ENV: envPath,
-      PATH: `${bin}:/usr/bin:/bin`,
-      TERMINAL_STEPS: JSON.stringify(tools.steps ?? []),
-      ...(tools.menu ? {} : { COLLECTOR_NO_MENU: "1" }),
-    },
-  });
+    env,
+  };
+  const r = tools.tty
+    ? spawnSync(PYTHON3, ["-S", "-c", IN_A_TERMINAL, ...command], opts)
+    : spawnSync(PYTHON3, ["-S", "-c", NO_TERMINAL, ...command], opts);
   if (r.error || r.signal === "SIGKILL")
     throw new Error(
       `install.sh did not finish: status ${r.status}, signal ${r.signal}, error ${r.error?.message ?? "none"}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`,

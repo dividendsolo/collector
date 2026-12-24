@@ -9,7 +9,7 @@ const read = (state: unknown) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-pull-deploy-"));
   fs.writeFileSync(path.join(dir, "state.json"), JSON.stringify(state));
   const code = `import json,sys; sys.path.insert(0, ${JSON.stringify(process.cwd())}); import collect; print(json.dumps(collect.pull_deploys(${JSON.stringify(path.join(dir, "state.json"))})))`;
-  return JSON.parse(execFileSync("python3", ["-c", code], { encoding: "utf8" }));
+  return JSON.parse(execFileSync("python3", ["-S", "-c", code], { encoding: "utf8" }));
 };
 
 describe("collect.py's pull-deploy reader", () => {
@@ -41,7 +41,7 @@ describe("collect.py's pull-deploy reader", () => {
 
   it("reads no file as no deploys", () => {
     const code = `import json,sys; sys.path.insert(0, ${JSON.stringify(process.cwd())}); import collect; print(json.dumps(collect.pull_deploys("/nonexistent/state.json")))`;
-    expect(JSON.parse(execFileSync("python3", ["-c", code], { encoding: "utf8" }))).toEqual([]);
+    expect(JSON.parse(execFileSync("python3", ["-S", "-c", code], { encoding: "utf8" }))).toEqual([]);
   });
 });
 

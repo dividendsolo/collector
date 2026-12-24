@@ -57,7 +57,7 @@ describe("install.sh", () => {
     for (const file of ["package.json", "collect.py"]) fs.writeFileSync(path.join(dir, file), "{}");
     const bin = path.join(dir, "bin");
     fs.mkdirSync(bin);
-    const python = spawnSync("python3", ["-c", "import sys; print(sys.executable)"], {
+    const python = spawnSync("python3", ["-S", "-c", "import sys; print(sys.executable)"], {
       encoding: "utf8",
     }).stdout.trim();
     fs.symlinkSync(python, path.join(bin, "python3"));

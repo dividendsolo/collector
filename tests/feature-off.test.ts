@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 import type { Config } from "@/lib/server/config";
 
 const ROOT = process.cwd();
-const PYTHON = spawnSync("python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).stdout.trim();
+const PYTHON = spawnSync("python3", ["-S", "-c", "import sys; print(sys.executable)"], {
+  encoding: "utf8",
+}).stdout.trim();
 const FOREMAN_DIR = "~/.hermes/foreman";
 
 const writeScript = (file: string, body: string) => {
@@ -99,7 +101,7 @@ function fixture() {
   const read = (cfg: Record<string, unknown>, args: string[]) => {
     const run = spawnSync(
       PYTHON,
-      [path.join(ROOT, "collect.py"), JSON.stringify({ foreman_dir: FOREMAN_DIR, ...cfg }), ...args],
+      ["-S", path.join(ROOT, "collect.py"), JSON.stringify({ foreman_dir: FOREMAN_DIR, ...cfg }), ...args],
       {
         cwd: ROOT,
         encoding: "utf8",

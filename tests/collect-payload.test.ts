@@ -33,7 +33,7 @@ describe("the payload a remote host runs", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-payload-"));
     try {
       expect(fs.existsSync(path.join(dir, "readers"))).toBe(false);
-      const out = execFileSync("python3", ["-", "{}"], {
+      const out = execFileSync("python3", ["-S", "-", "{}"], {
         cwd: dir,
         input: pythonPayload(COLLECT),
         encoding: "utf8",

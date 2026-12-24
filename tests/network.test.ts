@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = process.cwd();
 
 function ask(reader: string, probe: Record<string, unknown> = {}): { value: any; reason: string | null } {
-  const out = execFileSync("python3", [path.join(ROOT, "tests", "snapshot-readers.driver.py")], {
+  const out = execFileSync("python3", ["-S", path.join(ROOT, "tests", "snapshot-readers.driver.py")], {
     cwd: ROOT,
     input: JSON.stringify({ reader, ...probe }),
     encoding: "utf8",

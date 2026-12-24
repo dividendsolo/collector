@@ -372,7 +372,9 @@ describe("a watch that is not a list, on the snapshot path", () => {
 
 describe("collect.py's snapshot with no watch configured", () => {
   it("carries the key on every machine's read, and no rows", () => {
-    const out = JSON.parse(execFileSync("python3", ["collect.py"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+    const out = JSON.parse(
+      execFileSync("python3", ["-S", "collect.py"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }),
+    );
     expect(out.watch).toEqual([]);
   });
 });
