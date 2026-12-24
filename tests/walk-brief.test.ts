@@ -130,6 +130,14 @@ describe("Walk it opens the brief's own skill on that brief (the owner, 2026-12-
     expect(walkPrompt("release-watch", "buildbox", BRIEF, "codex").startsWith("/skill:release-watch ")).toBe(true);
   });
 
+  it("shortens YouTube to YT in the thread's title, so the date fits, and still finds the skill", async () => {
+    writeConfig({ briefs: [{ name: "Weekly YouTube Review", skill: "release-watch" }] });
+    const file = "2026-12-21T121218Z-weekly-youtube-review-66cfc7.md";
+    expect((await send({ brief: "Weekly YouTube Review", machine: "buildbox", file })).status).toBe(200);
+    expect(panes.opened[0].title).toBe("Weekly YT Review · Dec 21");
+    expect(panes.opened[0].prompt).toContain(`file=${file}`);
+  });
+
   it("dates the thread by the owner's clock, so an evening brief keeps the day in its title", async () => {
     vi.stubEnv("TZ", "America/New_York");
     try {

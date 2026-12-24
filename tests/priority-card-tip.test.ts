@@ -94,3 +94,21 @@ describe("the repo the tooltip asks the card API for", () => {
     expect(html).not.toContain('data-repo="example-org/beacon"');
   });
 });
+
+describe("a P0 card's row", () => {
+  it("opens the card's tooltip from anywhere on its text, and keeps the row's words as they are", async () => {
+    const { PriorityTasksPanel } = await import("@/components/priority-tasks");
+    const p0 = {
+      view: "row-p0",
+      level: "error",
+      group: "p0",
+      text: "P0: beacon: main fails its checks",
+      cardRef: { repo: "beacon", number: 178, lane: "needs-info" },
+    };
+    const html = renderToStaticMarkup(
+      createElement(PriorityTasksPanel, { rows: [p0] as never, acknowledged: [], ready: true }),
+    );
+    expect(html).toMatch(/class="row-copy card-tip"[^>]*data-repo="beacon"[^>]*data-card="178"/);
+    expect(html).toContain("P0: beacon: main fails its checks");
+  });
+});
