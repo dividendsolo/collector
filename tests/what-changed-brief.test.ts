@@ -53,6 +53,71 @@ describe("the What Changed brief reads like its email (the owner, 2026-12-04)", 
     expect(html).not.toContain("What you will notice");
   });
 
+  it("splits a linked app title into a name and an http address", () => {
+    const text =
+      "2026-12-03 to 2026-12-04, 1 app changed.\n\n## [ZeroPhase](https://zerophase.app)\n\n**What you will notice:**\n- New dashboard.\n";
+    expect(parseWhatChanged(text)).toEqual({
+      period: "Dec 3 to Dec 4",
+      summary: "1 app changed",
+      apps: [{ name: "ZeroPhase", url: "https://zerophase.app", notice: ["New dashboard."], hood: "" }],
+      quiet: "",
+    });
+    const html = renderToStaticMarkup(createElement(WhatChanged, { text }));
+    expect(html).toContain(
+      '<h3><a href="https://zerophase.app" target="_blank" rel="noopener noreferrer">ZeroPhase</a></h3>',
+    );
+    expect(html).not.toContain("[ZeroPhase]");
+    expect(html).not.toContain("(https://zerophase.app)");
+  });
+
+  it("shows an unlinked title as plain text", () => {
+    const text =
+      "2026-12-03 to 2026-12-04, 1 app changed.\n\n## Darndest\n\n**What you will notice:**\n- Text links dim.\n";
+    const html = renderToStaticMarkup(createElement(WhatChanged, { text }));
+    expect(html).toContain("<h3>Darndest</h3>");
+    expect(html).not.toContain("<a href");
+  });
+
+  it("shows the name alone when the address is not http or https", () => {
+    const text =
+      "2026-12-03 to 2026-12-04, 1 app changed.\n\n## [ZeroPhase](javascript:alert(1))\n\n**What you will notice:**\n- New dashboard.\n";
+    expect(parseWhatChanged(text)).toEqual({
+      period: "Dec 3 to Dec 4",
+      summary: "1 app changed",
+      apps: [{ name: "ZeroPhase", notice: ["New dashboard."], hood: "" }],
+      quiet: "",
+    });
+    const html = renderToStaticMarkup(createElement(WhatChanged, { text }));
+    expect(html).toContain("<h3>ZeroPhase</h3>");
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("<a href");
+  });
+
+  it("shows each service under its own linked name with its own items", () => {
+    const text =
+      "2026-12-03 to 2026-12-04, 2 services changed.\n\n## Services\n\n### [Dog Walking](https://dogs.example.com)\n- Book a walk.\n\n### [Grooming](https://groom.example.com)\n- Pick a date.\n";
+    expect(parseWhatChanged(text)).toEqual({
+      period: "Dec 3 to Dec 4",
+      summary: "2 services changed",
+      apps: [],
+      services: [
+        { name: "Dog Walking", url: "https://dogs.example.com", notice: ["Book a walk."] },
+        { name: "Grooming", url: "https://groom.example.com", notice: ["Pick a date."] },
+      ],
+      quiet: "",
+    });
+    const html = renderToStaticMarkup(createElement(WhatChanged, { text }));
+    expect(html).toContain(
+      '<a href="https://dogs.example.com" target="_blank" rel="noopener noreferrer">Dog Walking</a>',
+    );
+    expect(html).toContain(
+      '<a href="https://groom.example.com" target="_blank" rel="noopener noreferrer">Grooming</a>',
+    );
+    expect(html).toContain("<li>Book a walk.</li>");
+    expect(html).toContain("<li>Pick a date.</li>");
+    expect(html).not.toContain("Services");
+  });
+
   it("is not a What Changed brief when the text has no period line", () => {
     expect(parseWhatChanged("# Lead Watch\n\n1. a lead")).toBeNull();
   });

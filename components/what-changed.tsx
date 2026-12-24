@@ -19,7 +19,15 @@ export function WhatChanged({ text, ticks }: { text: string; ticks?: Ticks }) {
       </header>
       {brief.apps.map((app) => (
         <section className="wc-app" key={app.name}>
-          <h3>{app.name}</h3>
+          <h3>
+            {app.url ? (
+              <a href={app.url} target="_blank" rel="noopener noreferrer">
+                {app.name}
+              </a>
+            ) : (
+              app.name
+            )}
+          </h3>
           {app.notice.length ? (
             <ul>
               {app.notice.map((item, i) => (
@@ -28,6 +36,26 @@ export function WhatChanged({ text, ticks }: { text: string; ticks?: Ticks }) {
             </ul>
           ) : null}
           {app.hood ? <p className="wc-hood">Fixes and upkeep: {app.hood}</p> : null}
+        </section>
+      ))}
+      {brief.services?.map((service) => (
+        <section className="wc-app wc-service" key={service.name}>
+          <h3>
+            {service.url ? (
+              <a href={service.url} target="_blank" rel="noopener noreferrer">
+                {service.name}
+              </a>
+            ) : (
+              service.name
+            )}
+          </h3>
+          {service.notice.length ? (
+            <ul>
+              {service.notice.map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
+            </ul>
+          ) : null}
         </section>
       ))}
       {brief.quiet ? <p className="wc-quiet">No changes this week: {brief.quiet}.</p> : null}
