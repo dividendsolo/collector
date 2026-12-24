@@ -360,7 +360,7 @@ needs-info since 14:39, because …". The journey page carries the link to the c
 timeline and never moves a card.
 
 Cards are drawn as their repo's mark and `#number`: the repo's favicon when it has one, the GitHub mark for a public
-repo, and the repo's name only when there is no mark. Cards in the card store are numbered in one sequence across
+repo, and the repo's initial when there is no mark. Cards in the card store are numbered in one sequence across
 every repo: a new card takes the next number after the store's highest number. A card that was renumbered when the
 store moved to one sequence still opens from its old `#/card/<repo>/<n>` link, and the page shows its current number.
 Cards that stay on GitHub keep GitHub's per-repo numbering.
