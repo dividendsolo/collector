@@ -156,10 +156,15 @@ describe("Needs attention with the Hermes gateway", () => {
   });
   it("names a ticker that stopped, with its age", () => {
     expect(warnings({ ...base, machines: [machine({ hermes_gateway: gw({ ticker_age_s: 900 }) })] })).toEqual([
-      { group: "cant-work", level: "warn", text: "Hermes cron ticker stopped 15 min ago on workmac", act: START },
+      {
+        group: "cant-work",
+        level: "warn",
+        text: "Hermes jobs stopped on workmac: the scheduler last ran 15 min ago",
+        act: START,
+      },
     ]);
     expect(warnings({ ...base, machines: [machine({ hermes_gateway: gw({ ticker_age_s: 4 * 3600 }) })] })[0].text).toBe(
-      "Hermes cron ticker stopped 4 h ago on workmac",
+      "Hermes jobs stopped on workmac: the scheduler last ran 4 h ago",
     );
   });
   it("says Hermes is starting, with no button, while a restarted gateway is younger than 15 minutes", () => {
@@ -169,19 +174,24 @@ describe("Needs attention with the Hermes gateway", () => {
       {
         group: "cant-work",
         level: "warn",
-        text: "Hermes restarted 3 min ago on workmac; cron starts in about 7 min",
+        text: "Hermes jobs are paused on workmac: it restarted 3 min ago, and they start in about 7 min",
       },
     ]);
     expect(
       warnings({ ...base, machines: [machine({ hermes_gateway: gw({ ticker_age_s: 4 * 3600, uptime_s: 800 }) })] })[0]
         .text,
-    ).toBe("Hermes restarted 13 min ago on workmac; cron starts in about 1 min");
+    ).toBe("Hermes jobs are paused on workmac: it restarted 13 min ago, and they start in about 1 min");
   });
   it("offers Start Hermes again once the gateway is 15 minutes old and the ticker is still stale", () => {
     expect(
       warnings({ ...base, machines: [machine({ hermes_gateway: gw({ ticker_age_s: 4 * 3600, uptime_s: 1200 }) })] }),
     ).toEqual([
-      { group: "cant-work", level: "warn", text: "Hermes cron ticker stopped 4 h ago on workmac", act: START },
+      {
+        group: "cant-work",
+        level: "warn",
+        text: "Hermes jobs stopped on workmac: the scheduler last ran 4 h ago",
+        act: START,
+      },
     ]);
   });
   it("says nothing about a fresh ticker, however young the gateway", () => {

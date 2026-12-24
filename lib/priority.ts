@@ -3,6 +3,7 @@ import { jumpHref } from "./jump";
 import { localDay } from "./proposal-checks";
 import { type Proposal, proposalRowId } from "./proposals";
 import { queueKey, queuePositions } from "./queue";
+import { plainTitle } from "./reasons";
 import type { CardRun } from "./runs";
 import { CREW_CHECKED_LABEL } from "./statuses";
 
@@ -192,7 +193,7 @@ export function p0Rows(
     .map((t) => ({
       level: "error" as const,
       group: "p0" as const,
-      text: `P0: ${t.title}`,
+      text: `P0: ${plainTitle(t.title)}`,
       url: t.url,
       ...(t.repo && t.number
         ? { cardRef: { repo: String(t.repo).split("/").pop() ?? "", number: Number(t.number), lane: t.lane } }

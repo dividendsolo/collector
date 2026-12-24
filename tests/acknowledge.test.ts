@@ -43,9 +43,11 @@ describe("Acknowledge clears the Cron Jobs icon", () => {
   });
 });
 
-describe("the Could not list tickets row", () => {
+describe("the row for cards Collector can't read", () => {
   const find = (error: string | null) =>
-    warnings({ ...base, machines: [], ticketsError: error }).find((x) => x.text.startsWith("Could not list tickets"));
+    warnings({ ...base, machines: [], ticketsError: error }).find((x) =>
+      x.text.startsWith("Collector can't read the cards"),
+    );
   const row = (error: string) => {
     const found = find(error);
     if (!found) throw new Error(`no tickets row for: ${error}`);

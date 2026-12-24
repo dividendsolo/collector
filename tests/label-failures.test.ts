@@ -68,6 +68,10 @@ describe("a card label that did not save", () => {
       `Waiting crew stopped: Hermes usage ran out, back at ${back}. 2 cards not checked`,
     ]);
     expect(labelFailureRows(machines, reset + 1)[0].text).toContain(`ran out, reset at ${back}.`);
+    expect(labelFailureRows(machines, reset - 1, true)[0].text).toBe(
+      "Waiting crew stopped: Hermes usage ran out. It is back, press Retry. 2 cards not checked",
+    );
+    expect(labelFailureRows([{ ...machines[0], local: false }], reset - 1, true)[0].text).not.toContain("Retry");
     expect(rows[0].tip).toEqual({ title: rows[0].text, text: said, facts: [["Cards", "beacon#55, beacon#56"]] });
   });
 

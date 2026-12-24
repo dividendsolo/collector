@@ -25,10 +25,9 @@ describe("the row names what failed, not that main is broken (the owner, 2026-12
       },
       "buildbox",
     );
-    expect(row.text).toBe("agent-stack: 2 tests fail on main on buildbox, so buildbox can't build agent-stack cards");
-    expect(row.tip?.title).toBe("agent-stack: main's tests fail on buildbox");
+    expect(row.text).toBe("buildbox can't build agent-stack cards: 2 tests fail on main");
+    expect(row.tip?.title).toBe("buildbox can't build agent-stack cards: main's tests fail");
     expect(row.tip?.facts).toEqual([
-      ["Suite", "`pytest -q foreman vps/scripts vps/hooks tools`"],
       ["Result", "2 failed, 3780 passed"],
       ["Failed", "foreman/test_claim.py::test_a_held_card_is_left_alone"],
       ["Failed", "vps/scripts/test_status.py::test_move"],
@@ -38,20 +37,18 @@ describe("the row names what failed, not that main is broken (the owner, 2026-12
 
   it("says main's build fails when the build step failed", () => {
     const [row] = at({ repo: "collector", line: "bun run build: base 7f3a2b1" });
-    expect(row.text).toBe("collector: main's build fails on workmac, so workmac can't build collector cards");
+    expect(row.text).toBe("workmac can't build collector cards: main's build fails");
   });
 
   it("says the machine is missing a tool when the preflight failed: main is fine", () => {
     const [row] = at({ repo: "northwind", line: "preflight: missing bun; env key RESEND_API_KEY" });
-    expect(row.text).toBe(
-      "northwind: workmac is missing bun and env key RESEND_API_KEY, so it can't build northwind cards",
-    );
+    expect(row.text).toBe("workmac can't build northwind cards: it is missing bun and env key RESEND_API_KEY");
     expect(row.tip?.title).toBe("workmac is missing what northwind needs");
   });
 
   it("says main's lint fails when the lint step failed", () => {
     const [row] = at({ repo: "collector", line: "bun run lint: base 7f3a2b1" });
-    expect(row.text).toBe("collector: main's lint fails on workmac, so workmac can't build collector cards");
+    expect(row.text).toBe("workmac can't build collector cards: main's lint fails");
   });
 });
 
@@ -64,13 +61,13 @@ describe("the row for a main that fails its checks", () => {
 
   it("says in one plain line what is broken and what it stops", () => {
     const [row] = at(real);
-    expect(row.text).toBe("omarchy4mac: main's tests fail on workmac, so workmac can't build omarchy4mac cards");
+    expect(row.text).toBe("workmac can't build omarchy4mac cards: main's tests fail");
   });
 
   it("keeps the detail for the hover: the suite, the commit and the error", () => {
     const [row] = at(real);
     expect(row.tip).toEqual({
-      title: "omarchy4mac: main's tests fail on workmac",
+      title: "workmac can't build omarchy4mac cards: main's tests fail",
       text: "Before workmac builds a card, it runs main's checks. They fail, so workmac builds no omarchy4mac cards until they pass again.",
       facts: [
         ["Suite", "the unit tests in GitHub Actions (ci.yml)"],
@@ -100,9 +97,9 @@ describe("the row for a main that fails its checks", () => {
     expect(at(real)[0].act).toEqual({ kind: "debug", debug: { fixMain: { machine: "workmac", repo: "omarchy4mac" } } });
   });
 
-  it("names a local step as the command it ran", () => {
+  it("shows no command line for a local step", () => {
     const [row] = at({ repo: "omarchy4mac", line: "bun run build: base 7f3a2b1" });
-    expect(row.tip?.facts).toContainEqual(["Suite", "`bun run build`"]);
+    expect(JSON.stringify([row.text, row.tip])).not.toContain("bun run");
     expect(row.url).toBeUndefined();
   });
 

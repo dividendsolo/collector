@@ -382,8 +382,8 @@ describe("warnings", () => {
       ai: [],
     });
     expect(w.map((x) => x.group)).toEqual(["cant-work", "cant-work", "cant-work", "jobs", "money", "money"]);
-    expect(w.find((x) => x.group === "jobs")?.text).toBe("Does A on m1: last run error (boom)");
-    expect(w.some((x) => x.text.startsWith("The same script (x.py) starts from 2 jobs on m1"))).toBe(true);
+    expect(w.find((x) => x.group === "jobs")?.text).toBe("A failed on m1: hover for the error");
+    expect(w.some((x) => x.text.startsWith("2 jobs on m1 start the same script: A, B"))).toBe(true);
     expect(machines[0].jobs[0]).toMatchObject({ machine: "m1", what: "Does A" });
   });
   it("does not call two container services the same script, because one image can run both", () => {
@@ -434,9 +434,7 @@ describe("warnings", () => {
         ai: [],
       } as never).filter((x) => x.group === "jobs");
     expect(at(1)).toEqual([]);
-    expect(at(2).map((x) => x.text)).toEqual([
-      "analytics-gsc-inspect on buildbox: last run error (Script timed out after 3600s)",
-    ]);
+    expect(at(2).map((x) => x.text)).toEqual(["Analytics GSC inspect failed on buildbox: it timed out"]);
   });
   it("raises the GitHub REST limit in Needs attention, as it does GraphQL", () => {
     const w = warnings({
@@ -493,14 +491,11 @@ describe("warnings", () => {
       {
         group: "cant-work",
         level: "error",
-        text: "collector: main's build fails on laptop, so laptop can't build collector cards",
+        text: "laptop can't build collector cards: main's build fails",
         tip: {
-          title: "collector: main's build fails on laptop",
+          title: "laptop can't build collector cards: main's build fails",
           text: "Before laptop builds a card, it runs main's checks. They fail, so laptop builds no collector cards until they pass again.",
-          facts: [
-            ["Suite", "`bun run build`"],
-            ["Commit", "7f3a2b1"],
-          ],
+          facts: [["Commit", "7f3a2b1"]],
         },
         act: { kind: "debug", debug: { fixMain: { machine: "laptop", repo: "collector" } } },
       },
@@ -528,10 +523,7 @@ describe("warnings", () => {
       x: null,
       ai: [],
     });
-    expect(w[0].tip?.facts).toContainEqual([
-      "Error",
-      "Error: Cannot find module '/home/user/code/quarry/.worktrees/base-37f16da67b6a/test'",
-    ]);
+    expect(w[0].tip?.facts).toContainEqual(["Error", "Error: Cannot find module 'test'"]);
   });
   it("shows no host-broken row without a marker", () => {
     const w = warnings({

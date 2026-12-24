@@ -44,11 +44,7 @@ describe("providerLimit reads the provider's own refusal", () => {
       "RuntimeError: HTTP 402: Your included Hermes usage for this week is used up and your credits can't cover this request. It resets at Nov 30,";
     expect(providerLimit(error)).toBe("the account's usage limit is reached until Nov 30");
     const r = row({ ...demandWatch, name: "SEO Checklist", last_error: error });
-    expect(
-      r.text.startsWith(
-        "SEO Checklist on buildbox: the AI provider refused the run, because the account's usage limit is reached until Nov 30.",
-      ),
-    ).toBe(true);
+    expect(r.text).toBe("SEO Checklist stopped on buildbox: the account's usage limit is reached until Nov 30");
     expect(r.ack).toBeDefined();
     expect(r.act).toBeUndefined();
     expect(r.level).toBe("warn");
@@ -93,14 +89,12 @@ describe("providerLimit reads the provider's own refusal", () => {
 describe("a job the AI provider refused", () => {
   const r = row(demandWatch);
 
-  it("says the provider refused it, not that the job erred", () => {
-    expect(r.text).toContain("the AI provider refused the run");
-    expect(r.text).toContain("its rate limit is used up");
-    expect(r.text).toContain("Nothing in our code to fix");
+  it("says the job stopped and which limit stopped it", () => {
+    expect(r.text).toBe("Demand Watch stopped on buildbox: its rate limit is used up");
   });
 
-  it("still shows the provider's own words", () => {
-    expect(r.text).toContain("would exceed your account's rate limit");
+  it("still shows the provider's own words in the hover", () => {
+    expect(r.tip?.text).toContain("would exceed your account's rate limit");
   });
 
   it("offers Acknowledge, not Debug and fix", () => {

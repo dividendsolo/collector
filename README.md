@@ -288,7 +288,8 @@ wrote, and `bun scripts/launchd.ts` removes that job.
 
 The Dashboard answers these questions at a glance:
 
-1. **Priority tasks:** which job failed, which host cannot pass a repo's
+1. **Priority tasks:** each row says who, what and why in plain words ("Lead Watch failed on buildbox: it timed out"),
+   with the error itself in its hover (`lib/reasons.ts`): which job failed, which host cannot pass a repo's
    checks, which GitHub limit is nearly gone (the API limits, and GitHub Actions minutes at 90% of what the plan
    includes; that row carries the dollars billed this month on its right). The APIs page shows the same bar for Jog's
    runner minutes beside them, and the Dashboard shows the Jog bar in its own panel.
@@ -575,8 +576,8 @@ never read, so a typo cannot hide.
   `/api/board` shows the reads and the GraphQL points they used in the last hour.
 - **Host broken:** the foreman writes `~/.hermes/foreman/host-broken-<repo>` (one line: the failing gate step and
   the base SHA) while a machine cannot pass that repo's checks on its base branch, so no card of that repo is
-  built there. Each marker shows on its machine in Priority tasks as `host broken: <repo> on <host>`, with that
-  line. No marker, no row.
+  built there. Each marker shows on its machine in Priority tasks as "<host> can't build <repo> cards", with
+  what fails. No marker, no row.
 - **Jog minutes:** Jog ([usejog.com](https://usejog.com)) runs the private repos' CI on its own machines. Its token
   API (usejog.com/docs/api.md) answers an account's advice and its runs with a personal access token, and nothing
   else: the dashboard's own free-minutes and credit figures sit behind its signed-in pages, which answer a token with

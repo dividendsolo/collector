@@ -28,11 +28,3 @@ export function providerLimit(error: string | null | undefined): string | null {
   if (RATE_LIMIT.test(text)) return "its rate limit is used up";
   return null;
 }
-
-export function providerLimitText(job: { name?: string | null }, machine: string, why: string, error: string): string {
-  return (
-    `${job.name} on ${machine}: the AI provider refused the run, because ${why}. ` +
-    `Nothing in our code to fix; the next run goes through when the limit resets. The provider said: ` +
-    `${error.replace(/^.*?HTTP \d{3}:\s*/s, "").trim()}`
-  );
-}

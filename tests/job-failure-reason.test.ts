@@ -155,58 +155,44 @@ const row = (j: Record<string, unknown>, cfg: Record<string, unknown> = {}) =>
   warnings({ ...base, cfg, machines: [{ name: "buildbox", jobs: [{ ...j }] }] })[0];
 
 describe("a failed job's row (collector#621)", () => {
-  it("says what the job does, and why it failed, from its own log", () => {
-    expect(row(job, { jobs: { "collector-oss-release": "Weekly public release of Collector" } }).text).toBe(
-      "Weekly public release of Collector on buildbox: last run error. " +
-        "Stopped: 11 screenshots show your machine names. Nothing was published.",
-    );
-  });
-
-  it("keeps the job's name when config.json gives it no plain words", () => {
+  it("says which job, where, and the script's own reason", () => {
     expect(row(job).text).toBe(
-      "collector-oss-release on buildbox: last run error. " +
-        "Stopped: 11 screenshots show your machine names. Nothing was published.",
+      "Collector oss release failed on buildbox: 11 screenshots show your machine names. Nothing was published",
     );
   });
 
-  it("gives the lines that name a failure when the script printed no plain stop line", () => {
-    const older = { ...job, last_output: LOG_LINES.slice(0, -1).join("\n") };
-    expect(row(older).text).toBe(
-      "collector-oss-release on buildbox: last run error. Its last output: images FAIL 11 hit(s); " +
-        "oss-release: 1 check(s) failed. Nothing was pushed.",
-    );
+  it("puts what the job does, the error and its times in the hover", () => {
+    const said = row(job, { jobs: { "collector-oss-release": "Weekly public release of Collector" } });
+    expect(said.tip?.title).toBe(said.text);
+    expect(said.tip?.text).toBe("11 screenshots show your machine names. Nothing was published.");
+    expect(said.tip?.facts[0]).toEqual(["What it does", "Weekly public release of Collector"]);
+    expect(said.tip?.facts.map(([label]) => label)).toEqual(["What it does", "Failed"]);
   });
 
-  it("falls back to the last lines when none of them names a failure", () => {
-    const quiet = { ...job, last_output: "building the tree\nchecking every file" };
-    expect(row(quiet).text).toBe(
-      "collector-oss-release on buildbox: last run error. Its last output: building the tree; checking every file.",
-    );
+  it("keeps raw output lines out of the row and shows the ones that name a failure in the hover", () => {
+    const older = row({ ...job, last_output: LOG_LINES.slice(0, -1).join("\n") });
+    expect(older.text).toBe("Collector oss release failed on buildbox: hover for the error");
+    expect(older.tip?.text).toBe("images FAIL 11 hit(s); oss-release: 1 check(s) failed. Nothing was pushed");
   });
 
-  it("says no reason was found, and names the log", () => {
-    expect(row({ ...job, last_output: "" }).text).toBe(
-      "collector-oss-release on buildbox: last run error. Nothing in its output says why; " +
-        "read ~/.hermes/logs/oss-release.log.",
-    );
+  it("says the job gave no reason when no line names a failure, with its last lines in the hover", () => {
+    const quiet = row({ ...job, last_output: "building the tree\nchecking every file" });
+    expect(quiet.text).toBe("Collector oss release failed on buildbox: it didn't say why");
+    expect(quiet.tip?.text).toBe("building the tree; checking every file");
   });
 
-  it("keeps a real error message as the reason", () => {
-    expect(row({ ...job, last_output: "", last_error: "cannot reach github.com" }).text).toBe(
-      "collector-oss-release on buildbox: last run error (cannot reach github.com)",
-    );
+  it("says the job gave no reason when it left nothing to read, and what the wrench does", () => {
+    const silent = row({ ...job, last_output: "" });
+    expect(silent.text).toBe("Collector oss release failed on buildbox: it didn't say why");
+    expect(silent.tip?.text).toBe("Nothing in its output says why. The wrench opens a session that finds out.");
   });
 
-  it("keeps a script's own timeout line as the reason", () => {
-    expect(row({ ...job, last_output: "", last_error: "Script timed out after 300s" }).text).toBe(
-      "collector-oss-release on buildbox: last run error (Script timed out after 300s)",
-    );
-  });
-
-  it("names the script when the run left nothing to read", () => {
-    expect(row({ ...job, last_output: "", log_path: undefined, script_path: "~/.hermes/scripts/x.sh" }).text).toBe(
-      "collector-oss-release on buildbox: last run error. Nothing in its output says why; read ~/.hermes/scripts/x.sh.",
-    );
+  it.each([
+    ["cannot reach github.com", "cannot reach github.com"],
+    ["Script timed out after 300s", "it timed out"],
+    ["interrupted", "it was interrupted partway"],
+  ])("gives the reason in %j in plain words", (last_error, why) => {
+    expect(row({ ...job, last_output: "", last_error }).text).toBe(`Collector oss release failed on buildbox: ${why}`);
   });
 });
 

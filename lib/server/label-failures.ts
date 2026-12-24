@@ -4,6 +4,7 @@ import path from "node:path";
 import { clockTime } from "../clock";
 import type { PriorityAction, PrioritySourceRow } from "../priority";
 import { providerLimit } from "../provider-limit";
+import { cleanError, reasonOr } from "../reasons";
 import { isRead, type LabelFailure, type MachineRecord } from "../snapshot";
 import { expandHome } from "./paths";
 import { runText } from "./run";
@@ -58,11 +59,7 @@ function usageResets(f: LabelFailure, now: number): string {
 function reasonOf(f: LabelFailure, down: ReadonlySet<string>): string {
   const at = clockTime(new Date(f.at * 1000));
   const host = f.error.match(NOT_ANSWERING)?.[1];
-  if (!host)
-    return `${f.error
-      .replace(/^status: /, "")
-      .replace(/\s+/g, " ")
-      .trim()} (${at})`;
+  if (!host) return reasonOr(f.error.replace(/^status: /, ""));
   return down.has(host) ? `${host} is down` : `${host} was unreachable at ${at}`;
 }
 
@@ -71,7 +68,7 @@ function causeOf(f: LabelFailure): string {
   return `${f.action === "check"} ${f.error.match(NOT_ANSWERING)?.[1] ?? f.error}`;
 }
 
-export function labelFailureRows(machines: MachineRecord[], now = Date.now()): PrioritySourceRow[] {
+export function labelFailureRows(machines: MachineRecord[], now = Date.now(), hermesBack = false): PrioritySourceRow[] {
   const down = new Set(machines.filter((m) => !isRead(m)).map((m) => m.name));
   return machines.filter(isRead).flatMap((m) => {
     const causes = new Map<string, LabelFailure[]>();
@@ -83,13 +80,13 @@ export function labelFailureRows(machines: MachineRecord[], now = Date.now()): P
       const refs = fails.map(labelRef).join(", ");
       const what = fails.length === 1 ? refs : `${fails.length} cards (${refs})`;
       const text = usage
-        ? `Waiting crew stopped: Hermes usage ran out${usageResets(last, now)}. ${fails.length === 1 ? "1 card" : `${fails.length} cards`} not checked`
+        ? `Waiting crew stopped: Hermes usage ran out${hermesBack && m.local ? ". It is back, press Retry" : usageResets(last, now)}. ${fails.length === 1 ? "1 card" : `${fails.length} cards`} not checked`
         : `${last.action === "check" ? "Waiting crew couldn't check" : "Couldn't label"} ${what}: ${reasonOf(last, down)}`;
       return {
         group: "cant-work",
         level: "error",
         text,
-        ...(usage ? { tip: { title: text, text: last.error, facts: [["Cards", refs]] } } : {}),
+        tip: { title: text, text: cleanError(last.error), facts: [["Cards", refs]] },
         since: fails[0].at,
         act:
           m.local && canRetry(last)

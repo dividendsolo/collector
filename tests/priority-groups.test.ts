@@ -47,8 +47,8 @@ describe("Priority tasks groups", () => {
     const rank = (g?: string) => PRIORITY_GROUPS.indexOf(g as (typeof PRIORITY_GROUPS)[number]);
     expect(groups).toEqual([...groups].sort((a, b) => rank(a) - rank(b)));
     const text = w.map((x) => x.text).join("\n");
-    expect(text.indexOf("Quarry is down")).toBeLessThan(text.indexOf("Lead Watch on buildbox"));
-    expect(text.indexOf("Lead Watch on buildbox")).toBeLessThan(text.indexOf("Hosting renews"));
+    expect(text.indexOf("Quarry is down")).toBeLessThan(text.indexOf("Lead Watch failed on buildbox"));
+    expect(text.indexOf("Lead Watch failed on buildbox")).toBeLessThan(text.indexOf("Hosting renews"));
     expect(text.indexOf("Hosting renews")).toBeLessThan(text.indexOf("App Rater"));
   });
 

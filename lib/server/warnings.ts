@@ -1,8 +1,10 @@
+import { clockDateTime } from "../clock";
 import { GATE_RED_SECONDS, RUN_RED_SECONDS } from "../crew";
 import { ackKey, money } from "../format";
 import { webUrl } from "../links";
 import { type PriorityAction, type PrioritySourceRow, priorityOrder, type RowTip } from "../priority";
-import { providerLimit, providerLimitText } from "../provider-limit";
+import { providerLimit } from "../provider-limit";
+import { cleanError, NO_REASON, reasonOr, spokenName } from "../reasons";
 import { setupHref } from "../setup";
 import { isRead, type Job, type MachineRecord } from "../snapshot";
 import { usageOut } from "../toasts";
@@ -78,6 +80,8 @@ function githubActionsDown(w: WarningInputs): boolean {
   return watched && !!gh?.incidents.some((i) => !i.stale && (i.where || []).some((p) => /actions/i.test(p)));
 }
 
+const hermesBack = (ai: AiRow[]) => ai.some((a) => a.provider === "nous" && a.left != null && !a.out);
+
 function waitText(waiting: Map<string, string[]>): string {
   return [...waiting.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
@@ -101,12 +105,6 @@ export interface BrokenMain {
   summary?: string;
 }
 
-const RUNNER = /^uvx(?:\s+--with\s+\S+)*\s+/;
-
-function suiteOf(step: string): string {
-  return step.replace(RUNNER, "");
-}
-
 export function whatFails(b: BrokenMain): string {
   const { step } = brokenStep(b.line);
   const n = b.failed?.length ?? 0;
@@ -127,8 +125,7 @@ function missingOf(b: BrokenMain): string | null {
 
 export function hostBrokenText(b: BrokenMain, host: string) {
   const missing = missingOf(b);
-  if (missing) return `${b.repo}: ${host} is missing ${missing}, so it can't build ${b.repo} cards`;
-  return `${b.repo}: ${whatFails(b)} on ${host}, so ${host} can't build ${b.repo} cards`;
+  return `${host} can't build ${b.repo} cards: ${missing ? `it is missing ${missing}` : whatFails(b)}`;
 }
 
 export function hostBrokenTip(b: BrokenMain, host: string): RowTip {
@@ -141,18 +138,17 @@ export function hostBrokenTip(b: BrokenMain, host: string): RowTip {
     };
   const { step, sha } = brokenStep(b.line);
   const ci = step.match(CI_STEP);
-  const what = ci ? `the unit tests in GitHub Actions (${ci[1]})` : step ? `\`${suiteOf(step)}\`` : "a check";
   const tests = /tests? fails?/.test(whatFails(b)) ? "main's tests fail" : whatFails(b);
   const facts: [string, string][] = [
-    ["Suite", what],
+    ...(ci ? [["Suite", `the unit tests in GitHub Actions (${ci[1]})`] as [string, string]] : []),
     ...(b.summary ? [["Result", b.summary] as [string, string]] : []),
     ...(b.failed || []).slice(0, 8).map((t) => ["Failed", t] as [string, string]),
     ...((b.failed?.length ?? 0) > 8 ? [["Failed", `and ${(b.failed?.length ?? 0) - 8} more`] as [string, string]] : []),
     ...(sha ? [["Commit", sha] as [string, string]] : []),
-    ...(b.error && !b.failed?.length ? [["Error", b.error] as [string, string]] : []),
+    ...(b.error && !b.failed?.length ? [["Error", cleanError(b.error)] as [string, string]] : []),
   ];
   return {
-    title: `${b.repo}: ${tests} on ${host}`,
+    title: `${host} can't build ${b.repo} cards: ${tests}`,
     text: `Before ${host} builds a card, it runs main's checks. They fail, so ${host} builds no ${b.repo} cards until they pass again.`,
     facts,
   };
@@ -170,13 +166,10 @@ const NAMES_A_FAILURE =
   /\b(?:fail(?:ed|ure|s)?|error|fatal|cannot|could not|couldn't|stopped|refused|missing|nothing|not found|no such)\b/i;
 const STOP_LINE = /^stopped: \S/i;
 const STOP_LINE_CHARS = 240;
+const STOP_WORD = /^stopped:\s*/i;
+const TIP_CHARS = 400;
 const SAID_LINES = 3;
 const SAID_LINE_CHARS = 120;
-
-function jobWhat(j: Job): string {
-  const what = typeof j.what === "string" ? j.what.trim().replace(/\.$/, "") : "";
-  return what && what !== j.script ? what : String(j.name || "a job");
-}
 
 function jobSaid(j: Job): string {
   const lines = String(j.last_output || "")
@@ -201,16 +194,34 @@ function jobStopped(j: Job): string {
   return `${stop[0].toUpperCase()}${stop.slice(1)}${/[.!?]$/.test(stop) ? "" : "."}`;
 }
 
-export function failedJobText(j: Job, machine: string): string {
-  const head = `${jobWhat(j)} on ${machine}: last run ${j.last_status}`;
-  const stopped = jobStopped(j);
-  if (stopped) return `${head}. ${stopped}`;
-  const said = jobSaid(j);
-  if (said) return `${head}. Its last output: ${said}.`;
+function jobError(j: Job): string {
+  const stopped = jobStopped(j).replace(STOP_WORD, "");
+  if (stopped) return stopped;
   const error = String(j.last_error || "").trim();
-  if (error && !EXIT_CODE.test(error)) return `${head} (${error.slice(0, 140)})`;
-  const log = j.log_path || j.script_path;
-  return log ? `${head}. Nothing in its output says why; read ${log}.` : head;
+  if (error && !EXIT_CODE.test(error)) return error;
+  return jobSaid(j);
+}
+
+export function failedJobText(j: Job, machine: string): string {
+  const error = jobError(j);
+  const onlySaid = error === jobSaid(j) && !NAMES_A_FAILURE.test(error);
+  return `${spokenName(j.name)} failed on ${machine}: ${onlySaid ? NO_REASON : reasonOr(error)}`;
+}
+
+export function failedJobTip(j: Job, title: string): RowTip {
+  const said = cleanError(jobError(j)).slice(0, TIP_CHARS);
+  const about = typeof j.what === "string" && j.what !== j.script ? j.what.trim() : "";
+  const when = (label: string, at: unknown): [string, string][] =>
+    secs(at) ? [[label, clockDateTime(new Date((secs(at) as number) * 1000))]] : [];
+  return {
+    title,
+    text: said || "Nothing in its output says why. The wrench opens a session that finds out.",
+    facts: [
+      ...(about ? [["What it does", about] as [string, string]] : []),
+      ...when("Failed", j.last_run_at),
+      ...when("Next run", j.next_run_at),
+    ],
+  };
 }
 
 export const JOB_FAILS_TO_RAISE = 2;
@@ -218,6 +229,11 @@ export const DISK_WARN_PERCENT = 85;
 
 function oneOff(j: Pick<Job, "failure_streak">): boolean {
   return typeof j.failure_streak === "number" && j.failure_streak < JOB_FAILS_TO_RAISE;
+}
+
+function withError(row: Warning, error: string | null | undefined): Warning {
+  const text = cleanError(error).slice(0, TIP_CHARS);
+  return text ? { ...row, tip: { title: row.text, text, facts: [] } } : row;
 }
 
 export const NO_INTERNET = "No internet connection";
@@ -251,11 +267,16 @@ export function warnings(w: WarningInputs): Warning[] {
     });
   const kinds = commentKindsError();
   if (kinds)
-    out.push({
-      group: "cant-work",
-      level: "error",
-      text: `Collector cannot read the Ask format from comment_kinds.json: ${kinds}. Waiting cards show no Ask until it is fixed.`,
-    });
+    out.push(
+      withError(
+        {
+          group: "cant-work",
+          level: "error",
+          text: `Waiting cards show no Ask: Collector can't read comment_kinds.json (${reasonOr(kinds)})`,
+        },
+        kinds,
+      ),
+    );
   const what = w.cfg.jobs || {};
   const work = w.cfg.work_script || {};
   const workJobs = new Set(work.jobs || []);
@@ -265,7 +286,7 @@ export function warnings(w: WarningInputs): Warning[] {
   const here = w.machines.find((m) => m.local);
   const hereTail = here && isRead(here) ? here.tailscale : null;
   const hereDown = !!hereTail && hereTail !== "Running";
-  out.push(...labelFailureRows(w.machines));
+  out.push(...labelFailureRows(w.machines, w.now ?? Date.now(), hermesBack(w.ai)));
   for (const m of w.machines) {
     if (!isRead(m)) continue;
     for (const b of m.host_broken || []) {
@@ -291,7 +312,7 @@ export function warnings(w: WarningInputs): Warning[] {
       out.push({
         group: "cant-work",
         level: "error",
-        text: `left behind on ${m.name}: ${r.name || "a process"}${r.port ? ` on port ${r.port}` : ""} has run for ${runAge(Number(r.seconds) || 0)} in this card's worktree with nothing working for it.`,
+        text: `has a leftover process on ${m.name}: ${r.name || "one"}${r.port ? ` on port ${r.port}` : ""} has run for ${runAge(Number(r.seconds) || 0)} and no agent uses it`,
         cardRef: { repo: String(r.repo).split("/").pop() ?? "", number: Number(r.card) },
         act: { kind: "debug", debug: { leftover: { machine: m.name, repo: String(r.repo), card: Number(r.card) } } },
       });
@@ -302,7 +323,7 @@ export function warnings(w: WarningInputs): Warning[] {
       out.push({
         group: "cant-work",
         level: "warn",
-        text: `has waited in code-review for ${ageText(waited)} since the foreman released its stale review claim on ${m.name}. No reviewer has taken it.`,
+        text: `has waited ${ageText(waited)} for a reviewer: the last one stopped on ${m.name}`,
         cardRef: { repo: String(r.repo).split("/").pop() ?? "", number: Number(r.number) },
       });
     }
@@ -322,7 +343,7 @@ export function warnings(w: WarningInputs): Warning[] {
       out.push({
         group: "cant-work",
         level: "warn",
-        text: `${m.name} root disk is ${disk}% full`,
+        text: `${m.name} is running out of room: its disk is ${disk}% full`,
       });
     const gw = m.hermes_gateway;
     if (gw) {
@@ -340,13 +361,13 @@ export function warnings(w: WarningInputs): Warning[] {
         out.push({
           group: "cant-work",
           level: "warn",
-          text: `Hermes restarted ${ageText(up)} ago on ${m.name}; cron starts in about ${Math.max(1, Math.round((GATEWAY_START_S - up) / 60))} min`,
+          text: `Hermes jobs are paused on ${m.name}: it restarted ${ageText(up)} ago, and they start in about ${Math.max(1, Math.round((GATEWAY_START_S - up) / 60))} min`,
         });
       else if (stale && age !== null)
         out.push({
           group: "cant-work",
           level: "warn",
-          text: `Hermes cron ticker stopped ${ageText(age)} ago on ${m.name}`,
+          text: `Hermes jobs stopped on ${m.name}: the scheduler last ran ${ageText(age)} ago`,
           ...(m.local ? { act: START_HERMES } : {}),
         });
     }
@@ -362,10 +383,12 @@ export function warnings(w: WarningInputs): Warning[] {
             : !why && j.id
               ? { kind: "debug", debug: { machine: m.name, id: String(j.id) } }
               : undefined;
+        const text = why ? `${spokenName(j.name)} stopped on ${m.name}: ${why}` : failedJobText(j, m.name);
         out.push({
           group: "jobs",
           level: why ? "warn" : "error",
-          text: why ? providerLimitText(j, m.name, why, String(j.last_error)) : failedJobText(j, m.name),
+          text,
+          tip: failedJobTip(j, text),
           ...(act ? { act } : {}),
           ...(why ? { ack: { key: ackKey(j), next: j.next_run_at ?? null } } : {}),
           ...(secs(j.last_run_at) ? { since: secs(j.last_run_at) } : {}),
@@ -377,7 +400,7 @@ export function warnings(w: WarningInputs): Warning[] {
         out.push({
           group: "jobs",
           level: "error",
-          text: `${j.name} on ${m.name} is ${Math.floor(late / 60)} min overdue`,
+          text: `${spokenName(j.name)} didn't start on ${m.name}: it was due ${ageText(late)} ago`,
           ...(j.id ? { debug: { machine: m.name, id: String(j.id) } } : {}),
           since: due,
         });
@@ -388,12 +411,21 @@ export function warnings(w: WarningInputs): Warning[] {
       }
     }
     for (const x of m.watch || [])
-      if (x.state !== "busy" && x.state !== "ok")
+      if (x.state !== "busy" && x.state !== "ok") {
+        const failed = x.state === "failed";
+        const why = failed ? reasonOr(x.detail) : x.detail || "";
+        const said =
+          x.state === "unknown"
+            ? `Collector can't watch ${x.name === "watch" ? "anything" : x.name} on ${m.name}`
+            : `${x.name} ${failed ? "failed" : `is ${x.state}`} on ${m.name}`;
+        const text = why ? `${said}: ${why}` : said;
         out.push({
           group: "jobs",
-          level: x.state === "failed" ? "error" : "warn",
-          text: `${x.name} on ${m.name}: ${x.detail || x.state}`,
+          level: failed ? "error" : "warn",
+          text,
+          ...(failed && x.detail ? { tip: { title: text, text: cleanError(x.detail), facts: [] } } : {}),
         });
+      }
     for (const g of m.crew?.gates || []) {
       if (!g || typeof g.repo !== "string" || !Number.isInteger(g.card)) continue;
       const seconds = typeof g.seconds === "number" ? g.seconds : 0;
@@ -402,7 +434,9 @@ export function warnings(w: WarningInputs): Warning[] {
       out.push({
         group: "jobs",
         level: "error",
-        text: queued ? `waiting on gate | ${m.name}` : `running gate | ${m.name}`,
+        text: queued
+          ? `has waited over ${GATE_RED_SECONDS / 60} min for its final checks on ${m.name}: another card's checks are running`
+          : `has been in its final checks on ${m.name} for over ${GATE_RED_SECONDS / 60} min`,
         cardRef: { repo: g.repo, number: g.card },
         since: Date.now() / 1000 - seconds,
       });
@@ -415,13 +449,13 @@ export function warnings(w: WarningInputs): Warning[] {
         repo: s.state === "held" ? s.repo : undefined,
         card: s.card,
         seconds: s.seconds ?? 0,
-        doing: s.role === "review" ? "still reviewing" : "still building",
+        doing: s.role === "review" ? "a reviewer" : "a builder",
       })),
       {
         repo: waiting?.repo,
         card: waiting?.card,
         seconds: waitingSince === undefined ? 0 : now - waitingSince,
-        doing: "waiting crew still checking",
+        doing: "the waiting crew",
       },
     ];
     for (const r of runs) {
@@ -429,7 +463,7 @@ export function warnings(w: WarningInputs): Warning[] {
       out.push({
         group: "jobs",
         level: "error",
-        text: `${r.doing} | ${m.name}`,
+        text: `has been with ${r.doing} on ${m.name} for over ${RUN_RED_SECONDS / 3600} h`,
         cardRef: { repo: r.repo, number: r.card },
         since: now - r.seconds,
       });
@@ -484,7 +518,12 @@ export function warnings(w: WarningInputs): Warning[] {
       out.push({
         group: "cant-work",
         level: "warn",
-        text: `The same script (${script}) starts from ${where.length} jobs on ${machine}: ${where.join(", ")}`,
+        text: `${where.length} jobs on ${machine} start the same script: ${where.map(spokenName).join(", ")}`,
+        tip: {
+          title: "The same work may run twice",
+          text: "If they do the same thing, keep one and turn the others off.",
+          facts: [["Script", String(script).split("/").pop() ?? ""]],
+        },
       });
   }
   for (const s of Array.isArray(w.cfg.subscriptions) ? w.cfg.subscriptions : []) {
@@ -540,22 +579,37 @@ export function warnings(w: WarningInputs): Warning[] {
     });
   for (const x of w.services)
     if (x.status === "down")
-      out.push({ group: "cant-work", level: "error", text: `${x.name} is down: ${x.error} (${x.url})` });
+      out.push(
+        withError(
+          { group: "cant-work", level: "error", text: `${x.name} is down: ${reasonOr(x.error)}`, url: x.url },
+          x.error,
+        ),
+      );
   for (const m of w.machines)
     if (m.error)
-      out.push({
-        group: "cant-work",
-        level: "error",
-        text: `Could not read ${m.name}: ${m.error}${!m.local && hereDown ? ` (Tailscale is ${String(hereTail).toLowerCase()} on ${here?.name})` : ""}`,
-        ...(!m.local && hereDown ? { act: START_TAILSCALE } : {}),
-      });
+      out.push(
+        withError(
+          {
+            group: "cant-work",
+            level: "error",
+            text: `${m.name} can't be reached: ${!m.local && hereDown ? `Tailscale is ${String(hereTail).toLowerCase()} on ${here?.name}` : reasonOr(m.error)}`,
+            ...(!m.local && hereDown ? { act: START_TAILSCALE } : {}),
+          },
+          m.error,
+        ),
+      );
   if (w.ticketsError)
-    out.push({
-      group: "cant-work",
-      level: "warn",
-      text: `Could not list tickets: ${w.ticketsError}`,
-      ack: { key: `tickets|${w.ticketsError}`, next: null },
-    });
+    out.push(
+      withError(
+        {
+          group: "cant-work",
+          level: "warn",
+          text: `Collector can't read the cards: ${reasonOr(w.ticketsError)}`,
+          ack: { key: `tickets|${w.ticketsError}`, next: null },
+        },
+        w.ticketsError,
+      ),
+    );
   const watched = new Set((w.cfg.vendors || []).filter((v) => v.attention).map((v) => v.name));
   for (const v of w.vendors || [])
     if (watched.has(v.name) && v.incidents.length)
@@ -579,7 +633,7 @@ export function warnings(w: WarningInputs): Warning[] {
     out.push({
       group: "money",
       level: "error",
-      text: `X API: $${xc.toFixed(2)} of credits left (top up before the X wire stops)`,
+      text: `The X wire ${xc < 0.005 ? "has stopped: its API credits ran out" : `will stop soon: $${xc.toFixed(2)} of API credits left`}`,
       url: "https://console.x.com",
     });
   const metered = w.ai.filter((a) => a.left != null || a.windows?.length);
@@ -595,20 +649,26 @@ export function warnings(w: WarningInputs): Warning[] {
       if (spent) out.push({ group: "limits", level: "error", text: spent, ...(a.link ? { url: a.link } : {}) });
     }
   if (w.jog?.error)
-    out.push({
-      group: "jobs",
-      level: "error",
-      text: `Jog minutes cannot be read: ${w.jog.error}`,
-    });
+    out.push(
+      withError(
+        { group: "jobs", level: "error", text: `Collector can't read the Jog minutes: ${reasonOr(w.jog.error)}` },
+        w.jog.error,
+      ),
+    );
   for (const a of w.ai) {
     const note = a.note ?? "";
     if (a.kind === "usage" && /No .*_API_KEY|ENOENT|missing|not installed/i.test(note))
-      out.push({
-        group: "jobs",
-        level: "warn",
-        text: `${a.provider} usage cannot be read: ${note}`,
-        act: { kind: "go", href: setupHref("ai"), label: "Open AI settings" },
-      });
+      out.push(
+        withError(
+          {
+            group: "jobs",
+            level: "warn",
+            text: `Collector can't read the ${providerName(a.provider)} usage: ${reasonOr(note)}`,
+            act: { kind: "go", href: setupHref("ai"), label: "Open AI settings" },
+          },
+          note,
+        ),
+      );
   }
   return priorityOrder(out);
 }

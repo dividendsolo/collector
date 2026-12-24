@@ -28,11 +28,11 @@ const vps = (ports: [string, number, string][]) => ({
 describe("a service toast", () => {
   it("shows for a service that turns Slow or Down, with the error, and none for one Online", () => {
     expect(serviceToasts([svc("online")])).toEqual([]);
-    const [down] = serviceToasts([svc("down", "502")]);
+    const [down] = serviceToasts([svc("down", "HTTP 502")]);
     expect(down).toMatchObject({
       level: "error",
       title: "Situation is Down",
-      text: "502",
+      text: "the server answered with error 502",
       href: "#/services?to=service%3Ahttps%3A%2F%2Fsituation.example.com",
     });
     const [slow] = serviceToasts([svc("slow")]);

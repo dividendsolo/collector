@@ -23,9 +23,9 @@ describe("no internet is one line and nothing else (collector#599)", () => {
 
   it("keeps every reach row when the internet is there, since a real outage is not ours to hide", () => {
     const texts = warnings({ ...base, ...outage, online: true }).map((w) => w.text);
-    expect(texts).toContain("Could not read buildbox: no route to host");
-    expect(texts).toContain("Abide is down: EAI_AGAIN (https://abide.example)");
-    expect(texts.some((t) => t.startsWith("Could not list tickets"))).toBe(true);
+    expect(texts).toContain("buildbox can't be reached: there was no connection");
+    expect(texts).toContain("Abide is down: there was no connection");
+    expect(texts.some((t) => t.startsWith("Collector can't read the cards"))).toBe(true);
     expect(texts).not.toContain("No internet connection");
   });
 

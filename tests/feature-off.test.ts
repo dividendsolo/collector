@@ -160,7 +160,7 @@ describe("one feature-off rule (collector#55)", () => {
     expect(texts.some((t) => /Hermes gateway is down/.test(t))).toBe(true);
     expect(texts.some((t) => /Nightly backup/.test(t))).toBe(true);
     expect(texts.some((t) => /can't build example cards/.test(t))).toBe(true);
-    expect(texts.some((t) => /code-review/.test(t))).toBe(true);
+    expect(texts.some((t) => /for a reviewer/.test(t))).toBe(true);
   });
 
   it("with hermes no: no Hermes job, profile or gateway row and no Hermes warning", () => {
@@ -178,7 +178,7 @@ describe("one feature-off rule (collector#55)", () => {
     expect(snap.host_broken).toEqual([]);
     expect(snap.stuck_reviews).toEqual([]);
     const texts = warnTexts(snap, { crew: "no" });
-    expect(texts.filter((t) => /can't build example cards|code-review/.test(t))).toEqual([]);
+    expect(texts.filter((t) => /can't build example cards|for a reviewer/.test(t))).toEqual([]);
   });
 
   it("with crew no: card-runs, crew-runs and runs return no rows, and with crew on they do", () => {

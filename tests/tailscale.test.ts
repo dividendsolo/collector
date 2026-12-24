@@ -33,9 +33,7 @@ describe("Needs attention with a stopped tailnet", () => {
     const job = { ...tunnel, last_error: "Tailscale is stopped here, so ssh cannot reach buildbox" };
     const w = warnings({ ...base, machines: [{ name: "workmac", local: true, tailscale: "Stopped", jobs: [job] }] });
     expect(w).toHaveLength(1);
-    expect(w[0].text).toBe(
-      "signal-tunnel on workmac: last run exit 255 (Tailscale is stopped here, so ssh cannot reach buildbox)",
-    );
+    expect(w[0].text).toBe("Signal tunnel failed on workmac: Tailscale is stopped");
     expect(w[0].act).toEqual({ kind: "post", label: "Start Tailscale", post: "/api/tailscale" });
   });
   it("offers no button for a machine read over ssh: the click would act on the wrong machine", () => {
@@ -71,10 +69,8 @@ describe("a machine that could not be read while the tailnet here is down", () =
         { name: "buildbox", local: false, error: "ssh: Could not resolve hostname buildbox", jobs: [] },
       ],
     });
-    const row = w.find((x) => x.text.startsWith("Could not read buildbox"));
-    expect(row?.text).toBe(
-      "Could not read buildbox: ssh: Could not resolve hostname buildbox (Tailscale is stopped on workmac)",
-    );
+    const row = w.find((x) => x.text.startsWith("buildbox can't be reached"));
+    expect(row?.text).toBe("buildbox can't be reached: Tailscale is stopped on workmac");
     expect(row?.act).toEqual({ kind: "post", label: "Start Tailscale", post: "/api/tailscale" });
   });
   it("adds nothing while the tailnet here runs", () => {
@@ -85,7 +81,10 @@ describe("a machine that could not be read while the tailnet here is down", () =
         { name: "buildbox", local: false, error: "timed out after 20 s", jobs: [] },
       ],
     });
-    expect(w).toEqual([{ group: "cant-work", level: "error", text: "Could not read buildbox: timed out after 20 s" }]);
+    const text = "buildbox can't be reached: it timed out";
+    expect(w).toEqual([
+      { group: "cant-work", level: "error", text, tip: { title: text, text: "timed out after 20 s", facts: [] } },
+    ]);
   });
 });
 

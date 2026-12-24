@@ -4,6 +4,7 @@ import { AI_LOW_PERCENT, clockText, limitLow, resetText } from "./format";
 import { moveTime } from "./journey";
 import { jumpHref } from "./jump";
 import { noticeHref } from "./links";
+import { cleanError, plainReason } from "./reasons";
 
 export interface Toast {
   key: string;
@@ -54,7 +55,7 @@ export function serviceToasts(services: ServiceIn[] | null | undefined): Toast[]
       state: s.status === "down" ? `down:${s.error ?? ""}` : "slow",
       level: s.status === "down" ? "error" : "warn",
       title: `${s.name} is ${word}`,
-      text: s.error ? s.error : s.url.replace(/^https?:\/\//, ""),
+      text: s.error ? (plainReason(s.error) ?? cleanError(s.error)) : s.url.replace(/^https?:\/\//, ""),
       href: jumpHref("services", `service:${s.url}`),
     });
   }

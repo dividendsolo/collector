@@ -282,7 +282,16 @@ describe("Needs attention with a watched agent", () => {
       launchd: { "com.example.report": { out: FAILED } },
     });
     expect(warnings({ ...base, machines: [machine({ watch: rows })] })).toEqual([
-      { group: "jobs", level: "error", text: "Nightly backup on workmac: last run exit 1" },
+      {
+        group: "jobs",
+        level: "error",
+        text: "Nightly backup failed on workmac: it didn't say why",
+        tip: {
+          title: "Nightly backup failed on workmac: it didn't say why",
+          text: "last run exit 1",
+          facts: [],
+        },
+      },
     ]);
   });
 
@@ -292,7 +301,7 @@ describe("Needs attention with a watched agent", () => {
       files: { "crew/beat": { age_s: 7200 } },
     });
     expect(warnings({ ...base, machines: [machine({ watch: rows })] })).toEqual([
-      { group: "jobs", level: "warn", text: "The crew on workmac: nothing written for 2 h" },
+      { group: "jobs", level: "warn", text: "The crew is idle on workmac: nothing written for 2 h" },
     ]);
   });
 
@@ -315,7 +324,7 @@ describe("Needs attention with a watched agent", () => {
       {
         group: "jobs",
         level: "warn",
-        text: "Thing on workmac: no signal Collector reads (process, session, launchd, log, heartbeat)",
+        text: "Collector can't watch Thing on workmac: no signal Collector reads (process, session, launchd, log, heartbeat)",
       },
     ]);
   });
@@ -357,8 +366,12 @@ describe("a watch that is not a list, on the snapshot path", () => {
       ["workmac", null, true],
       ["buildbox", null, true],
     ]);
-    expect(warnings({ ...base, machines }).filter((w) => w.text.startsWith("watch on"))).toEqual([
-      { group: "jobs", level: "warn", text: "watch on workmac: config.json's watch is not a list of entries" },
+    expect(warnings({ ...base, machines }).filter((w) => w.text.startsWith("Collector can't watch"))).toEqual([
+      {
+        group: "jobs",
+        level: "warn",
+        text: "Collector can't watch anything on workmac: config.json's watch is not a list of entries",
+      },
     ]);
   });
 
