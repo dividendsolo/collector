@@ -400,3 +400,7 @@
     }
   }
 }
+
+table.crew td.position svg.i.crew-pos-crew {
+  transform: translateX(4px);
+}

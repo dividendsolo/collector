@@ -25,18 +25,36 @@ export function pageMachines(machines: MachineRecord[]): MachineRecord[] {
   });
 }
 
+async function waitingStep(): Promise<Record<string, unknown> | null> {
+  try {
+    const fs = await import("node:fs/promises");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const raw = await fs.readFile(path.join(os.homedir(), ".hermes", "waiting-crew", "step.json"), "utf8");
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
 export async function state() {
-  const [snap, , catalog, publicList, reach, opens] = await Promise.all([
+  const [snap, , catalog, publicList, reach, opens, step] = await Promise.all([
     snapshot.get(),
     xUsage(),
     catalogProviders(),
     publicRepos(),
     online(),
     openFixes(),
+    waitingStep(),
   ]);
   const cfg = config();
   const sessions = readCardSessions();
   const machines = withCardSessions(structuredClone(pageMachines(snap.machines)), sessions, opens, snap.at);
+  if (step)
+    for (const m of machines) {
+      const crew = (m as { crew?: { waiting?: Record<string, unknown> } }).crew;
+      if (crew && !crew.waiting) crew.waiting = step as never;
+    }
   const x = lastX();
   const list = warnings({
     machines,

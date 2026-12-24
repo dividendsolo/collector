@@ -415,7 +415,7 @@ export function CrewPanel() {
                         ) : (
                           <span className="crew-queued-slot" aria-hidden="true" />
                         )}
-                        <Icon key={r.icon} name={r.icon} />
+                        <Icon key={r.icon} name={r.icon} className={`i crew-pos-${r.icon}`} />
                         {r.providerIcon ? (
                           <Icon key={r.providerIcon} name={r.providerIcon as IconName} className="i crew-provider" />
                         ) : null}
