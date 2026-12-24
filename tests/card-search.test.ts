@@ -45,10 +45,12 @@ describe("a store card read as the board's own row (collector#424)", () => {
 });
 
 describe("the results the search box draws (collector#424)", () => {
-  it("draws one row per card: the repo, the number, the title, the status and the priority", () => {
+  it("draws one row per card: the mark, the number, the title, the status and the priority", () => {
     const html = render([card()]);
-    expect(html).toContain("collector");
-    expect(html).toContain('href="#/card/example-org/collector/424"');
+    expect(html).toContain('class="repo-card"');
+    expect(html).toContain('data-tip-title="collector"');
+    expect(html.replace(/<[^>]+>/g, "")).not.toContain("collector");
+    expect(html).toContain('href="#/card/collector/424"');
     expect(html).toContain("#424");
     expect(html).toContain(card().title);
     expect(html).toContain(">ready-for-agent<");

@@ -1,15 +1,29 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PriorityRowText } from "@/components/dashboard";
 import { type PrioritySourceRow, p0Rows, triageRow } from "@/lib/priority";
-import { hasRealMark } from "@/lib/repo-icon";
 import { warnings } from "@/lib/server/warnings";
 
-const draw = (x: PrioritySourceRow | null) => renderToStaticMarkup(createElement(PriorityRowText, { x: x ?? {} }));
+const hooks = vi.hoisted(() => ({ missing: false }));
+
+vi.mock("react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react")>();
+  const realState = actual.useState;
+  return {
+    ...actual,
+    useState: (initial: unknown) => (hooks.missing ? [true, () => {}] : realState(initial)),
+  };
+});
+
+const draw = (x: PrioritySourceRow | null, missing = false) => {
+  hooks.missing = missing;
+  return renderToStaticMarkup(createElement(PriorityRowText, { x: x ?? {} }));
+};
+const visible = (html: string) => html.replace(/<[^>]+>/g, "");
 const noRepoWord = (html: string, repo: string, n: number) => {
   expect(html).not.toContain(`${repo}#${n}`);
-  expect(html).toContain(hasRealMark(repo) ? 'class="repo-mark"' : `<span class="repo-name">${repo}</span>`);
+  expect(visible(html)).not.toContain(repo);
   expect(html).toContain(`>#${n}<`);
 };
 
@@ -52,5 +66,15 @@ describe("every card in Priority tasks is its favicon and number, never the repo
     const row = w.filter((x) => x.cardRef)[0];
     expect(row).toBeDefined();
     noRepoWord(draw(row), "pointy", 70);
+  });
+
+  it("a row whose icon failed to load", () => {
+    const [row] = p0Rows([
+      { priority: "P0", lane: "ready-for-agent", repo: "agent-stack", number: 980, title: "Refunds" },
+    ]);
+    const html = draw(row, true);
+    expect(html).toContain('class="repo-mark initial"');
+    expect(html).toContain('data-tip-title="agent-stack"');
+    noRepoWord(html, "agent-stack", 980);
   });
 });
