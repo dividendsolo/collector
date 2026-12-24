@@ -17,6 +17,9 @@ bun run test            # vitest run
 python3 collect.py | python3 -m json.tool   # one machine snapshot
 ```
 
+A push to `main` runs `bun run check` first (`.githooks/pre-push`) and is blocked while it fails, even when `main` was
+already failing. Turn it on once per clone: `git config core.hooksPath .githooks`. Worktrees share that setting.
+
 ## Dangers
 
 - No comments in any tracked code file. `bin/no-comments` enforces this in `bun run lint` and `ci.yml`.
