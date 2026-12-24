@@ -24,3 +24,19 @@ describe("The owner, 2026-12-09: every Doing now row starts at the same left edg
     expect(rule(".crew-doing")).toContain("grid-template-columns: 14ch auto auto");
   });
 });
+
+describe("a crew row lines up from the agent's icon to the machine", () => {
+  it("centres every cell on one line, in rows as tall as the panel counts on", () => {
+    expect(rule("table.crew tbody td")).toContain("vertical-align: middle");
+    expect(rule("table.crew tbody td")).toContain("height: var(--top-row, 41px)");
+  });
+
+  it("never lets a card shrink under its own text, so its number cannot run into the time", () => {
+    expect(rule(".crew-card")).toContain("min-width: max-content");
+  });
+
+  it("gives the waiting crew's row no layout of its own", () => {
+    expect(css).not.toContain("crew-batch");
+    expect(css).not.toContain("crew-pos-crew");
+  });
+});
