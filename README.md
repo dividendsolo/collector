@@ -539,7 +539,8 @@ never read, so a typo cannot hide.
   too long — no process, no session, no file, or a file older than `idle_after` (default 900 seconds) — is a warning.
 - **Job notices (card #82):** a job of yours appends one JSON line per piece of good news to
   `~/.hermes/notices/<job>.jsonl` — `{"at", "key", "level", "text", "href"}` — and each line shows once: one toast
-  and one Priority tasks row, linking to the thing it names, until you acknowledge it. A line older than three
+  and one Priority tasks row, linking to the thing it names, until you acknowledge it. A line with `"level": "error"`
+  is the Priority tasks row alone, with no toast. A line older than three
   weeks, and one that is not JSON or carries no text, is left out; so is a link that is not a web address.
 - **Card labels that did not save:** a job of yours that cannot save a label on a card writes
   `~/.hermes/label-failures/<repo>-<n>.json` — `{"repo", "number", "label", "action", "error", "at"}`, `action` being

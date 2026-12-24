@@ -3,6 +3,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { warnings } from "@/lib/server/warnings";
 import { noticeToasts, sortToasts, type Toast } from "@/lib/toasts";
 import { PAGE_CSS } from "./page-css";
 
@@ -56,13 +57,21 @@ describe("a good-news toast (collector#180)", () => {
     expect(noticeToasts([machine()], [notice.key])).toEqual([]);
   });
 
-  it("keeps an error notice red, with its dot and no Dismiss", () => {
+  it("draws no toast for an error notice: its Priority tasks row is the one place it shows", () => {
     reset();
     read.machines = [machine("error")];
-    const html = draw();
-    expect(html).toContain('class="toast error"');
-    expect(html).toContain("toast-dot");
-    expect(html).not.toContain("Dismiss");
+    expect(draw()).toBe("");
+    const rows = warnings({
+      github: {},
+      cfg: {},
+      services: [],
+      domains: [],
+      ticketsError: null,
+      x: null,
+      ai: [],
+      machines: [machine("error")],
+    } as any);
+    expect(rows.map((r) => r.text)).toEqual([notice.text]);
   });
 
   it("leaves a warning toast as it was: the warn class, the dot, and its own Dismiss where it had one", () => {

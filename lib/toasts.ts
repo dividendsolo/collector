@@ -184,22 +184,21 @@ export function noticeToasts(machines: MachineIn[] | null | undefined, acks: str
   for (const m of machines || []) {
     for (const n of m.notices || []) {
       const text = (n.text || "").trim();
-      if (!text) continue;
+      if (!text || n.level === "error") continue;
       const key = n.key || text;
       if (acks.includes(key)) continue;
       const href = noticeHref(n.href);
-      const shared = {
+      out.push({
         key,
         state: text,
+        level: "good",
         title: text,
         text: href || "",
         href: href || jumpHref("dashboard", "attention"),
-      };
-      out.push(
-        n.level === "error"
-          ? { ...shared, level: "error" }
-          : { ...shared, level: "good", noDot: true, dismissible: true, acknowledges: true },
-      );
+        noDot: true,
+        dismissible: true,
+        acknowledges: true,
+      });
     }
   }
   return out;
