@@ -10,6 +10,7 @@ const API = "https://usejog.com/api";
 const FREE_MINUTES = 5000;
 const MAX_PAGES = 10;
 const ROUTE_VERSION = "4";
+const RUNS_ROUTE_VERSION = "5";
 export const JOG_TOPUP_USD = 23;
 
 export interface JogRun {
@@ -185,7 +186,11 @@ async function runsSince(
   const runs: JogRun[] = [];
   let q = new URLSearchParams(until ? { until: String(until) } : {});
   for (let page = 0; page < MAX_PAGES; page++) {
-    const answer = await getJson<any>(`${adviceUrl(login, "advice/runs")}?${q}`, auth, 20);
+    const answer = await getJson<any>(
+      `${adviceUrl(login, "advice/runs")}?${q}`,
+      { ...auth, "Jog-Route-Version": RUNS_ROUTE_VERSION },
+      20,
+    );
     const got: JogRun[] = answer?.runs || [];
     runs.push(...got);
     if (answer?.next == null) return { runs, complete: true };

@@ -163,6 +163,7 @@ const safe = (value: string) => value.replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 
 export async function launchAgent(
   prompt: string,
   cwd: string,
+  title: string,
   env?: Record<string, string>,
 ): Promise<{ ok: true; pane: string } | { ok: false; why: string }> {
   const setting = readAgentSetting();
@@ -189,7 +190,7 @@ export async function launchAgent(
     for (const [provider, model] of [...tried, ["claudeAgent", "claude-opus-5-6"] as [string, string]]) {
       const res = spawnSync(
         t3,
-        ["thread", "start", project, "-", "--title", "Collector fix", "--provider", provider, "--model", model],
+        ["thread", "start", project, "-", "--title", title, "--provider", provider, "--model", model],
         {
           input: prompt,
           encoding: "utf8",

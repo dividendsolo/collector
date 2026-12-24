@@ -8,6 +8,7 @@ import { FIX_SESSIONS } from "./fix-step";
 import { hostSsh, onHostTmux } from "./host";
 import { expandHome } from "./paths";
 import { runText } from "./run";
+import { jobTitle } from "./thread-title";
 
 export interface DebugJob {
   id: string;
@@ -132,6 +133,7 @@ export const openDebugSession = (
     key,
     debugPrompt(m, j, skills),
     `${j.name} · ${m.machine}`,
+    jobTitle(j),
     run,
     file ? { [DEBUG_STEPS_ENV]: file } : undefined,
   );
@@ -163,11 +165,12 @@ export async function openFixPane(
   key: string,
   prompt: string,
   name: string,
+  title: string,
   run = runText,
   env?: Record<string, string>,
 ): Promise<{ ok: true; pane: string } | { ok: false; why: string }> {
   const setting = readAgentSetting();
-  if (setting.agent || setting.where) return launchAgent(prompt, homedir(), env);
+  if (setting.agent || setting.where) return launchAgent(prompt, homedir(), title, env);
   return openPane(key, tmuxArgs(homedir(), prompt, env), name, run);
 }
 

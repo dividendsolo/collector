@@ -12,6 +12,30 @@
     font-size: 12px;
     line-height: 1.4;
   }
+  .update-bar.working {
+    position: relative;
+    overflow: hidden;
+  }
+  .update-bar.working::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, var(--blue) 50%, transparent);
+    opacity: 0.18;
+    pointer-events: none;
+    animation: update-sheen 1.4s var(--ease-in-out) infinite;
+  }
+  @keyframes update-sheen {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(350%);
+    }
+  }
   .update-line {
     margin: 0;
     min-width: 0;
@@ -53,6 +77,10 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    .update-bar.working::after {
+      animation: none;
+      opacity: 0;
+    }
     .update-button {
       transition: none;
     }

@@ -25,7 +25,7 @@ import { BlurText, Icon, PanelHead } from "./ui";
 import { withViewTransition } from "./view-transition";
 import { useWaiting } from "./waiting";
 
-function AlertAction({ action, done }: { action: { label: string; post: string }; done: () => void }) {
+function AlertAction({ action, done }: { action: { label: string; post: string; busy?: string }; done: () => void }) {
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState("");
   const click = async () => {
@@ -45,7 +45,7 @@ function AlertAction({ action, done }: { action: { label: string; post: string }
     <span className="act">
       {why ? <span className="why">{why}</span> : null}
       <button className="btn" type="button" onClick={click} disabled={busy}>
-        {busy ? "Starting…" : action.label}
+        {busy ? (action.busy ?? "Starting…") : action.label}
       </button>
     </span>
   );
@@ -115,6 +115,7 @@ function CardJump({
   tip = true,
   pr,
   href,
+  ask,
 }: {
   repo: string;
   number: number;
@@ -122,6 +123,7 @@ function CardJump({
   tip?: boolean;
   pr?: boolean;
   href?: string;
+  ask?: string;
 }) {
   const short = repo.split("/").pop();
   return (
@@ -132,6 +134,7 @@ function CardJump({
       data-repo={short}
       data-card={number}
       {...(pr ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      {...(ask ? { "data-tip-ask": ask } : {})}
     >
       <RepoMark repo={repo} />
       {pr ? `PR #${number}` : `#${number}`}
@@ -139,9 +142,9 @@ function CardJump({
   );
 }
 
-type RowPaint = { text?: string } & Pick<
+type RowPaint = { text?: string; reason?: { text?: string } | null } & Pick<
   PrioritySourceRow,
-  "card" | "blockers" | "chained" | "cardRef" | "lane" | "queue" | "jump" | "filter" | "href" | "url"
+  "card" | "blockers" | "chained" | "cardRef" | "lane" | "queue" | "jump" | "filter" | "href" | "url" | "tip"
 >;
 
 export function PriorityRowText({ x }: { x: RowPaint }) {
@@ -160,7 +163,7 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
     const singleChain = blockers.length > 0 && !grouped;
     return (
       <span className="chain">
-        <CardJump repo={x.card.repo} number={x.card.number} tip={!singleChain} />
+        <CardJump repo={x.card.repo} number={x.card.number} tip={!singleChain} ask={x.reason?.text || x.tip?.text} />
         {blockers.length ? null : (
           <span className="sub">
             {x.lane}
@@ -291,6 +294,20 @@ function Since({ at, tone }: { at?: number; tone?: string }) {
 
 export function RowAction({ action, done }: { action: PriorityAction; done: (post: string) => void }) {
   if (action.kind === "login") return <LoginAction login={action.login} />;
+  if (action.kind === "go")
+    return (
+      <span className="act">
+        <a
+          className="btn icon-btn"
+          href={action.href}
+          data-tip=""
+          data-tip-title={action.label || "Open settings"}
+          aria-label={action.label || "Open settings"}
+        >
+          <Icon name="arrow" />
+        </a>
+      </span>
+    );
   if (action.kind === "post") return <AlertAction action={action} done={() => done(action.post)} />;
   if (action.kind === "debug")
     return (
@@ -338,9 +355,12 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
             const tipCard = chainTip(x);
             return (
               <div
-                className={`alert ${x.level}${x.kind ? ` kind-${x.kind}` : ""}`}
+                className={`alert ${x.level}${x.kind ? ` kind-${x.kind}` : ""}${x.href ? " row-go" : ""}`}
                 key={x.view}
                 style={{ viewTransitionName: x.view }}
+                onClick={(e) => {
+                  if (x.href && !(e.target as HTMLElement).closest("a,button")) location.hash = x.href;
+                }}
               >
                 <span className="n">{i + 1}</span>
                 {x.group === "stale" ? null : <Icon name="alert" />}
@@ -368,6 +388,7 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
                   </span>
                 ) : null}
                 <Since at={x.since} tone={x.tone} />
+                {x.more ? <RowAction action={x.more} done={onDone} /> : null}
                 {x.action ? <RowAction action={x.action} done={onDone} /> : <span className="act" />}
               </div>
             );

@@ -38,7 +38,8 @@ export function DebugFix({
     | { triage: { repo: string; number: number } }
     | { unblock: { repo: string; number: number } }
     | { fixMain: { machine: string; repo: string } }
-    | { leftover: { machine: string; repo: string; card: number } };
+    | { leftover: { machine: string; repo: string; card: number } }
+    | { labels: { machine: string } };
   label?: string;
   compact?: boolean;
 }) {
@@ -52,7 +53,9 @@ export function DebugFix({
           ? `main/${debug.fixMain.machine}/${debug.fixMain.repo}`
           : "leftover" in debug
             ? `leftover/${debug.leftover.machine}/${debug.leftover.repo}#${debug.leftover.card}`
-            : `${debug.machine}/${debug.id}`;
+            : "labels" in debug
+              ? `label/${debug.labels.machine}`
+              : `${debug.machine}/${debug.id}`;
   const open = data?.fixes?.[key];
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState("");

@@ -6,15 +6,20 @@ import { describe, expect, it } from "vitest";
 
 const PYTHON = execFileSync("python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim();
 
-const times = (log: string | null, interval: number | null) => {
+const ENDED = Date.parse("2026-12-09T13:39:50Z") / 1000;
+
+const times = (log: string | null, interval: number | null, running = false) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "collector-launchd-"));
   const file = path.join(dir, "job.log");
-  if (log !== null) fs.writeFileSync(file, log);
+  if (log !== null) {
+    fs.writeFileSync(file, log);
+    fs.utimesSync(file, ENDED, ENDED);
+  }
   const code = [
     "import json, sys",
     `sys.path.insert(0, ${JSON.stringify(process.cwd())})`,
     "import collect",
-    `print(json.dumps(collect.launchd_times([${JSON.stringify(file)}], ${interval ?? "None"})))`,
+    `print(json.dumps(collect.launchd_times([${JSON.stringify(file)}], ${interval ?? "None"}, ${running ? "True" : "False"})))`,
   ].join("\n");
   return JSON.parse(execFileSync(PYTHON, ["-c", code], { encoding: "utf8" }));
 };
@@ -28,12 +33,16 @@ describe("a launchd job's last and next run, read from the start line its log wr
     "",
   ].join("\n");
 
-  it("takes the newest start line as the last run, and adds the interval for the next", () => {
+  it("takes the newest start line as the last run, and counts the next from the end of that run, as launchd does", () => {
     expect(times(log, 3600)).toEqual({
       last_run_at: "2026-12-09T12:49:12+00:00",
-      next_run_at: "2026-12-09T13:49:12+00:00",
+      next_run_at: "2026-12-09T14:39:50+00:00",
       failure_streak: null,
     });
+  });
+
+  it("gives a run that is going no next start", () => {
+    expect(times(log, 3600, true)).toEqual({ last_run_at: "2026-12-09T12:49:12+00:00", failure_streak: null });
   });
 
   it("gives the last run alone to a job with no interval", () => {

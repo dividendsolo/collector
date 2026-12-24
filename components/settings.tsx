@@ -212,7 +212,7 @@ function Field({ answer, save, busy }: { answer: SettingAnswer; save: Save; busy
           aria-label={answer.question}
           type={answer.kind === "secret" ? "password" : "text"}
           autoComplete="off"
-          placeholder={answer.kind === "secret" && answer.value ? "a key is set: paste a new one, or clear it" : ""}
+          placeholder={answer.kind === "secret" && answer.value ? "••••••••" : ""}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
@@ -222,7 +222,7 @@ function Field({ answer, save, busy }: { answer: SettingAnswer; save: Save; busy
       </button>
       {answer.kind === "secret" && answer.value ? (
         <button className="btn ghost" type="button" disabled={busy} onClick={() => save(answer.id, false)}>
-          Clear
+          Remove
         </button>
       ) : null}
     </form>

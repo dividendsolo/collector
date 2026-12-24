@@ -19,11 +19,13 @@ import {
   unblockPrompt,
 } from "@/lib/server/debug-fix";
 import { withSteps } from "@/lib/server/fix-step";
+import { labelFailureKey, labelFailurePrompt } from "@/lib/server/label-failures";
 import { snapshot } from "@/lib/server/machines";
 import { json } from "@/lib/server/respond";
 import { route, write } from "@/lib/server/route";
 import { runText } from "@/lib/server/run";
-import { brokenStep } from "@/lib/server/warnings";
+import { cardTitle, fixTitle, labelsTitle, leftoverTitle } from "@/lib/server/thread-title";
+import { brokenStep, whatFails } from "@/lib/server/warnings";
 import { isRead } from "@/lib/snapshot";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +43,7 @@ const fixWrite = z.object({
     })
     .optional(),
   fixMain: z.object({ machine: z.string().optional(), repo: z.string().optional() }).optional(),
+  labels: z.object({ machine: z.string().optional() }).optional(),
   machine: z.string().optional(),
   id: z.string().optional(),
 });
@@ -69,7 +72,12 @@ export const POST = write(
           409,
         );
       const ref = { repo: fullRepo(card), number: Number(card.number) };
-      const r = await openFixPane(triageKey(ref), triagePrompt(ref), `triage ${ref.repo}#${ref.number}`);
+      const r = await openFixPane(
+        triageKey(ref),
+        triagePrompt(ref),
+        `triage ${ref.repo}#${ref.number}`,
+        cardTitle(ref, "triage"),
+      );
       return json(r, r.ok ? 200 : 500);
     }
     const unblockRef = body.unblock;
@@ -89,6 +97,7 @@ export const POST = write(
         unblockKey(unblock),
         unblockPrompt(unblock),
         `unblock ${unblock.repo}#${unblock.number}`,
+        cardTitle(unblock, "unblock"),
       );
       return json(r, r.ok ? 200 : 500);
     }
@@ -107,7 +116,25 @@ export const POST = write(
         { machine: m.name, ssh, local: Boolean(m.local) },
         { repo: r0.repo, card: r0.card, name: r0.name, port: r0.port, seconds: r0.seconds },
       );
-      const r = await openFixPane(key, prompt, `leftover ${r0.repo}#${r0.card} · ${m.name}`);
+      const r = await openFixPane(
+        key,
+        prompt,
+        `leftover ${r0.repo}#${r0.card} · ${m.name}`,
+        leftoverTitle({ repo: r0.repo, number: r0.card }),
+      );
+      return json(r, r.ok ? 200 : 500);
+    }
+    const labelsRef = body.labels;
+    if (labelsRef) {
+      const snap = await snapshot.get();
+      const m = snap.machines.filter(isRead).find((x) => x.name === labelsRef.machine);
+      if (!m?.label_failures.length) return json({ ok: false, why: "every label is saved now: nothing to fix" }, 409);
+      const r = await openFixPane(
+        labelFailureKey(m.name),
+        labelFailurePrompt(m.name, m.label_failures),
+        `labels · ${m.name}`,
+        labelsTitle(m.label_failures),
+      );
       return json(r, r.ok ? 200 : 500);
     }
     const fixMainRef = body.fixMain;
@@ -124,7 +151,12 @@ export const POST = write(
         { repo: b.repo, ...brokenStep(b.line), error: b.error },
         foremanDir,
       );
-      const r = await openFixPane(mainKey({ machine: m.name, repo: b.repo }), prompt, `${b.repo} main · ${m.name}`);
+      const r = await openFixPane(
+        mainKey({ machine: m.name, repo: b.repo }),
+        prompt,
+        `${b.repo} main · ${m.name}`,
+        fixTitle(b.repo, whatFails(b)),
+      );
       return json(r, r.ok ? 200 : 500);
     }
     const machine = body.machine ?? "";

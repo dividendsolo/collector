@@ -26,6 +26,7 @@ export function machineSnapshot(over: Partial<MachineSnapshot> = {}): MachineSna
     crew: null,
     host_broken: [],
     stuck_reviews: [],
+    label_failures: [],
     pull_deploys: [],
     profiles: [],
     ...over,

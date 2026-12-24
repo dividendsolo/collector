@@ -1,0 +1,95 @@
+import fs from "node:fs/promises";
+import { homedir } from "node:os";
+import path from "node:path";
+import { clockTime } from "../clock";
+import type { PriorityAction, PrioritySourceRow } from "../priority";
+import { isRead, type LabelFailure, type MachineRecord } from "../snapshot";
+import { expandHome } from "./paths";
+import { runText } from "./run";
+
+export const LABEL_FAILURES_DIR = "~/.hermes/label-failures";
+export const RETRY_LABELS: PriorityAction = {
+  kind: "post",
+  label: "Retry",
+  busy: "Retrying…",
+  post: "/api/label-retry",
+};
+
+const RETRY_STEPS: Record<LabelFailure["action"], string[]> = {
+  add: ["--add", "--remove"],
+  remove: ["--remove"],
+  check: [],
+};
+
+const NOT_ANSWERING = /card store at https?:\/\/([^\s:/]+)\S* is not answering/;
+const REPO = /^[\w.-]+(\/[\w.-]+)?$/;
+const LABEL = /^[\w][\w:. -]*$/;
+
+export const labelRef = (f: Pick<LabelFailure, "repo" | "number">) => `${f.repo}#${f.number}`;
+
+export const labelFailureKey = (machine: string) => `label/${machine}`;
+
+function reasonOf(f: LabelFailure, down: ReadonlySet<string>): string {
+  const at = clockTime(new Date(f.at * 1000));
+  const host = f.error.match(NOT_ANSWERING)?.[1];
+  if (!host)
+    return `${f.error
+      .replace(/^status: /, "")
+      .replace(/\s+/g, " ")
+      .trim()} (${at})`;
+  return down.has(host) ? `${host} is down` : `${host} was unreachable at ${at}`;
+}
+
+function causeOf(f: LabelFailure): string {
+  return `${f.action === "check"} ${f.error.match(NOT_ANSWERING)?.[1] ?? f.error}`;
+}
+
+export function labelFailureRows(machines: MachineRecord[]): PrioritySourceRow[] {
+  const down = new Set(machines.filter((m) => !isRead(m)).map((m) => m.name));
+  return machines.filter(isRead).flatMap((m) => {
+    const causes = new Map<string, LabelFailure[]>();
+    for (const f of m.label_failures ?? []) causes.set(causeOf(f), [...(causes.get(causeOf(f)) ?? []), f]);
+    return [...causes.values()].map((all): PrioritySourceRow => {
+      const fails = [...all].sort((a, b) => a.at - b.at);
+      const what =
+        fails.length === 1 ? labelRef(fails[0]) : `${fails.length} cards (${fails.map(labelRef).join(", ")})`;
+      const debug: PriorityAction = { kind: "debug", debug: { labels: { machine: m.name } } };
+      return {
+        group: "cant-work",
+        level: "error",
+        text: `Couldn't ${fails[0].action === "check" ? "check" : "label"} ${what}: ${reasonOf(fails[0], down)}`,
+        since: fails[0].at,
+        ...(m.local ? { act: RETRY_LABELS, more: debug } : { act: debug }),
+      };
+    });
+  });
+}
+
+export function labelFailurePrompt(where: string, failures: LabelFailure[]): string {
+  const lines = failures.map(
+    (f) =>
+      `${labelRef(f)}: ${f.action === "check" ? "the waiting crew's check failed" : `${f.action} "${f.label}"`} at ${new Date(f.at * 1000).toISOString()}: ${f.error}`,
+  );
+  return [
+    `A card label did not save, or a card's check failed, on ${where}. Find out why and say it plainly; do not retry it yourself.`,
+    ...lines,
+    `Each failure is a file in ${LABEL_FAILURES_DIR} there. Check whether the card store's machine was reachable at that time.`,
+  ].join("\n");
+}
+
+export async function retryLabels(
+  failures: LabelFailure[],
+  run: typeof runText = runText,
+  dir = path.join(homedir(), LABEL_FAILURES_DIR.slice(2)),
+): Promise<{ ok: true } | { ok: false; why: string }> {
+  const status = expandHome("~/.local/bin/status");
+  for (const f of failures) {
+    if (!REPO.test(f.repo) || !LABEL.test(f.label)) return { ok: false, why: `not a card label: ${labelRef(f)}` };
+    for (const step of RETRY_STEPS[f.action]) {
+      const r = await run([status, "label", labelRef(f), step, f.label], { timeout: 30, attempts: 1 });
+      if (r.error) return { ok: false, why: `${labelRef(f)}: ${r.error}` };
+    }
+    await fs.rm(path.join(dir, path.basename(f.file)), { force: true });
+  }
+  return { ok: true };
+}

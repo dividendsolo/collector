@@ -195,6 +195,7 @@ const noticeSchema = z.object({
   href: z.string().nullable(),
   at: z.number().nullable(),
   login: z.object({ machine: z.string(), provider: z.string() }).optional(),
+  fix: z.unknown().optional(),
 });
 
 const inboxSchema = z.object({
@@ -345,6 +346,17 @@ const profileSchema = z.object({
   fallbacks: z.array(z.string()),
 });
 
+const labelFailureSchema = z.object({
+  repo: z.string(),
+  number: z.number(),
+  label: z.string(),
+  action: z.enum(["add", "remove", "check"]),
+  error: z.string(),
+  at: z.number(),
+  file: z.string(),
+});
+
+export type LabelFailure = z.infer<typeof labelFailureSchema>;
 export type HostBroken = z.infer<typeof hostBrokenSchema>;
 export type StuckReview = z.infer<typeof stuckReviewSchema>;
 export type PullDeploy = z.infer<typeof pullDeploySchema>;
@@ -366,6 +378,7 @@ export const machineSnapshotSchema = z.object({
   crew: crewSchema.nullable(),
   host_broken: z.array(hostBrokenSchema),
   stuck_reviews: z.array(stuckReviewSchema),
+  label_failures: z.array(labelFailureSchema),
   pull_deploys: z.array(pullDeploySchema),
   profiles: z.array(profileSchema),
   disk: z

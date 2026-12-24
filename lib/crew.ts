@@ -360,6 +360,22 @@ export const gateTone = (seconds: number, since = 0): "" | "amber" | "red" => {
   return s >= GATE_RED_SECONDS ? "red" : s >= GATE_AMBER_SECONDS ? "amber" : "";
 };
 
+export const RUN_AMBER_SECONDS = 30 * 60;
+export const RUN_RED_SECONDS = 2 * 60 * 60;
+
+export const runTone = (seconds: number, since = 0): "" | "amber" | "red" => {
+  const s = Math.max(0, seconds + since);
+  return s >= RUN_RED_SECONDS ? "red" : s >= RUN_AMBER_SECONDS ? "amber" : "";
+};
+
+const RUN_ICONS: ReadonlySet<string> = new Set(["builder", "reviewer", "crew"]);
+
+export const crewTone = (row: Pick<CrewRow, "icon" | "seconds">, since = 0): "" | "amber" | "red" => {
+  if (row.seconds == null) return "";
+  if (row.icon === "gate") return gateTone(row.seconds, since);
+  return RUN_ICONS.has(row.icon) ? runTone(row.seconds, since) : "";
+};
+
 export function tickingShort(seconds: number, since: number): string {
   const s = Math.max(0, Math.floor(seconds + since));
   if (s >= 3600) return `${Math.floor(s / 3600)}h${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
@@ -549,16 +565,25 @@ function machineRows(m: CrewMachine, nowMs: number): CrewRow[] {
     });
   if (waiting) {
     const run = down ? null : liveRun(waiting);
-    const elapsed = run ? runElapsed(run, nowMs) : null;
+    const launchdRunning = !down && waiting.state === "running";
+    const startedAt = launchdRunning && waiting.last_run_at ? Date.parse(waiting.last_run_at) : Number.NaN;
+    const elapsed = run
+      ? runElapsed(run, nowMs)
+      : Number.isFinite(startedAt)
+        ? duration(Math.max(0, (nowMs - startedAt) / 1000))
+        : null;
     const batch = down ? null : batchNow(crew?.waiting, nowMs);
+    const active = Boolean(batch || run || launchdRunning);
     rows.push({
       ...row(
         "waiting crew",
         TIPS.waiting,
         filled(waiting),
-        down ? "unreachable" : batch || run ? "working" : "idle",
+        down ? "unreachable" : active ? "working" : "idle",
         batch ?? {
-          now: run ? `checking the waiting cards${elapsed ? ` | ${elapsed}` : ""}` : lastNext(waiting),
+          now: active
+            ? `${typeof crew?.waiting?.doing === "string" && crew.waiting.doing ? crew.waiting.doing : "checking the waiting cards"}${elapsed ? ` | ${elapsed}` : ""}`
+            : lastNext(waiting),
         },
       ),
       ...(batch || run ? {} : times(waiting)),

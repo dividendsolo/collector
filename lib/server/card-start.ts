@@ -5,6 +5,7 @@ import { recordCardSession } from "./card-sessions";
 import { openPane, tmuxArgs } from "./debug-fix";
 import { shellQuote } from "./host";
 import { runText } from "./run";
+import { cardTitle } from "./thread-title";
 
 export interface CardTarget {
   repo: string;
@@ -44,7 +45,7 @@ export async function startCardPane(
   const setting = readAgentSetting();
   const r =
     setting.agent || setting.where
-      ? await launchAgent(prompt, homedir())
+      ? await launchAgent(prompt, homedir(), cardTitle(card, "start"))
       : await openPane(key, cardTmuxArgs(start, prompt), cardStartName(card, start), run);
   if (!r.ok) return r;
   const now = deps.now ?? Math.floor(Date.now() / 1000);

@@ -4,6 +4,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "r
 import {
   type CrewRow,
   crewRows,
+  crewTone,
   type GateProgress,
   gateGroups,
   gateItems,
@@ -414,15 +415,7 @@ export function CrewPanel() {
                         ) : (
                           <span className="crew-queued-slot" aria-hidden="true" />
                         )}
-                        <ProviderMarkIcon
-                          model={r.model}
-                          provider={r.provider}
-                          profile={r.profile}
-                          reason={r.modelReason}
-                          fallback={r.modelFallback}
-                          crewModel={crewModel}
-                        />
-                        <Icon key={r.icon} name={r.icon} />
+                        <Icon key={r.icon} name={r.icon} className={`i crew-pos-${r.icon}`} />
                         {r.providerIcon ? (
                           <Icon key={r.providerIcon} name={r.providerIcon as IconName} className="i crew-provider" />
                         ) : null}
@@ -431,6 +424,14 @@ export function CrewPanel() {
                             {r.number}
                           </span>
                         ) : null}
+                        <ProviderMarkIcon
+                          model={r.model}
+                          provider={r.provider}
+                          profile={r.profile}
+                          reason={r.modelReason}
+                          fallback={r.modelFallback}
+                          crewModel={crewModel}
+                        />
                       </span>
                     </td>
                     <td
@@ -463,14 +464,7 @@ export function CrewPanel() {
                           <span className="crew-card">
                             <RepoCard repo={r.card.repo} number={r.card.number} />
                           </span>
-                          <span
-                            className="crew-time"
-                            data-tone={
-                              r.icon === "gate" && r.seconds != null
-                                ? gateTone(r.seconds, since) || undefined
-                                : undefined
-                            }
-                          >
+                          <span className="crew-time" data-tone={crewTone(r, since) || undefined}>
                             {r.seconds != null ? tickingShort(r.seconds, since) : r.elapsed}
                           </span>
                           {r.stepSeconds != null ? (

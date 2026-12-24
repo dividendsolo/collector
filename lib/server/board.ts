@@ -381,7 +381,10 @@ export function workView() {
   return {
     at: S.at / 1000,
     lanes,
-    cards: workCards(S.rows || [], lanes, s.done),
+    cards: workCards(S.rows || [], lanes, s.done).map((c) => {
+      const reason = S.reasons.get(`${c.url}|${c.lane}`)?.reason ?? null;
+      return reason ? { ...c, reason } : c;
+    }),
     products: productOrder(config()),
     closed: [...S.closed.values()]
       .filter((c) => Date.now() - c.at <= CLOSED_SECONDS * 1000)
