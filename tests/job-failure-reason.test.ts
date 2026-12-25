@@ -129,6 +129,28 @@ describe("the job log reader", () => {
     );
   });
 
+  it("reads only the lines after the last run header when a log opens each run with one", () => {
+    const headed = [
+      "===== ui-day 2026-12-23 09:00:00 =====",
+      "ui-day 2026-12-23: 8 runs, 0 failed, 0 held over to the next day",
+      "===== ui-day 2026-12-24 09:00:00 =====",
+      "ui-day 2026-12-24: 5 runs, 1 failed, 0 held over to the next day",
+      "analytics browser: FAILED: no findings.json in run, 29s",
+      "",
+    ].join("\n");
+    const { value } = told({
+      files: { "logs/oss-release.log": { content: headed } },
+      job: { id: "8f1c", last_status: "error" },
+      script: WRAPPER,
+    });
+    expect(value.last_output).toBe(
+      [
+        "ui-day 2026-12-24: 5 runs, 1 failed, 0 held over to the next day",
+        "analytics browser: FAILED: no findings.json in run, 29s",
+      ].join("\n"),
+    );
+  });
+
   it("names no file when a failed job left no output and its script names no log", () => {
     const { value, reason } = told({ job: { id: "8f1c", last_status: "error" } });
     expect(value).toEqual({});
@@ -185,6 +207,41 @@ describe("a failed job's row (collector#621)", () => {
     const silent = row({ ...job, last_output: "" });
     expect(silent.text).toBe("Collector oss release failed on buildbox: it didn't say why");
     expect(silent.tip?.text).toBe("Nothing in its output says why. The wrench opens a session that finds out.");
+  });
+
+  it("gives the row the reason from the failed step line, without its time or the run totals", () => {
+    const said = row({
+      ...job,
+      name: "ui-day",
+      last_error: "",
+      last_output: [
+        "ui-day 2026-12-23: 8 runs, 0 failed, 0 held over to the next day",
+        "analytics browser: FAILED: no findings.json in run, 29s",
+        "ui-day 2026-12-24: 5 runs, 1 failed, 0 held over to the next day",
+      ].join("\n"),
+    });
+    expect(said.text).toBe("UI day failed on buildbox: no findings.json in run");
+    expect(said.tip?.text).toBe("no findings.json in run");
+  });
+
+  it("keeps a specific failed-step reason as it is", () => {
+    const said = row({
+      ...job,
+      name: "ui-day",
+      last_error: "",
+      last_output: "analytics browser: FAILED: Chromium isn't installed, 12s",
+    });
+    expect(said.text).toBe("UI day failed on buildbox: chromium isn't installed");
+  });
+
+  it("does not read 0 failed or a totals line as a failure", () => {
+    const totals = row({
+      ...job,
+      last_output: "ui-day 2026-12-24: 5 runs, 0 failed, 0 held over to the next day",
+    });
+    expect(totals.text).toBe("Collector oss release failed on buildbox: it didn't say why");
+    const zero = row({ ...job, last_output: "0 failed" });
+    expect(zero.text).toBe("Collector oss release failed on buildbox: it didn't say why");
   });
 
   it.each([

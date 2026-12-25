@@ -30,6 +30,11 @@ describe("the why of an error row, in plain words", () => {
     expect(plainReason("12 sent, 3 failed")).not.toBe("its tests failed");
   });
 
+  it("keeps a specific missing reason instead of a vaguer one", () => {
+    expect(plainReason("Chromium isn't installed")).toBe("chromium isn't installed");
+    expect(plainReason("Chromium isn't installed")).not.toBe("something it needs is missing");
+  });
+
   it("points to the hover for an error it does not know, and says so when there is none", () => {
     expect(reasonOr("KeyError: 'hits'")).toBe(IN_THE_HOVER);
     expect(reasonOr("")).toBe(NO_REASON);

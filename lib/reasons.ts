@@ -32,7 +32,7 @@ const REASONS: [RegExp, string][] = [
     "it was interrupted partway",
   ],
   [/\b[1-9]\d* (?:failed, \d+ passed|tests? failed)\b|\btests? fail/i, "its tests failed"],
-  [/command not found|no such file|ENOENT|not installed|ModuleNotFoundError/i, "something it needs is missing"],
+  [/command not found|no such file|ENOENT|ModuleNotFoundError/i, "something it needs is missing"],
 ];
 
 const COMMAND =

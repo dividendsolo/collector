@@ -163,7 +163,10 @@ function ciRunsUrl(cfg: Config, repo: string, line?: string): string | undefined
 
 const EXIT_CODE = /^script exited with code \d+$/i;
 const NAMES_A_FAILURE =
-  /\b(?:fail(?:ed|ure|s)?|error|fatal|cannot|could not|couldn't|stopped|refused|missing|nothing|not found|no such)\b/i;
+  /(?<!\b0 )\b(?:fail(?:ed|ure|s)?|error|fatal|cannot|could not|couldn't|stopped|refused|missing|nothing|not found|no such)\b/i;
+const TOTALS_LINE = /\b\d+ runs?, \d+ failed\b/i;
+const STEP_FAILED = /:\s*FAILED:\s*(.+)$/i;
+const STEP_TIME = /(?:,\s*|\s+)\d+(?:\.\d+)?\s*(?:s|secs?|seconds?|m|mins?|minutes?)\s*$/i;
 const STOP_LINE = /^stopped: \S/i;
 const STOP_LINE_CHARS = 240;
 const STOP_WORD = /^stopped:\s*/i;
@@ -171,14 +174,25 @@ const TIP_CHARS = 400;
 const SAID_LINES = 3;
 const SAID_LINE_CHARS = 120;
 
-function jobSaid(j: Job): string {
-  const lines = String(j.last_output || "")
+function jobLines(j: Job): string[] {
+  return String(j.last_output || "")
     .split("\n")
     .map((line) => line.replace(/\s+/g, " ").trim())
-    .filter(Boolean)
+    .filter((line) => line && !TOTALS_LINE.test(line))
     .map((line) => (line.length > SAID_LINE_CHARS ? `${line.slice(0, SAID_LINE_CHARS - 1)}…` : line))
     .map((line) => line.replace(/\.$/, ""));
-  const named = lines.filter((line) => NAMES_A_FAILURE.test(line));
+}
+
+function stepReason(line: string): string | null {
+  const failed = line.match(STEP_FAILED);
+  if (!failed) return null;
+  return failed[1].replace(STEP_TIME, "").trim().replace(/\.$/, "");
+}
+
+function jobSaid(j: Job): string {
+  const lines = jobLines(j);
+  const steps = lines.map(stepReason).filter((reason): reason is string => !!reason);
+  const named = steps.length ? steps : lines.filter((line) => NAMES_A_FAILURE.test(line));
   const picked = named.length ? named : lines;
   const once = picked.filter((line, at) => picked.lastIndexOf(line) === at);
   return once.slice(-SAID_LINES).join("; ");
@@ -204,7 +218,8 @@ function jobError(j: Job): string {
 
 export function failedJobText(j: Job, machine: string): string {
   const error = jobError(j);
-  const onlySaid = error === jobSaid(j) && !NAMES_A_FAILURE.test(error);
+  const named = jobLines(j).some((line) => stepReason(line) !== null || NAMES_A_FAILURE.test(line));
+  const onlySaid = error === jobSaid(j) && !named;
   return `${spokenName(j.name)} failed on ${machine}: ${onlySaid ? NO_REASON : reasonOr(error)}`;
 }
 

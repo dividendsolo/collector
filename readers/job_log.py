@@ -8,6 +8,9 @@ JOB_OUTPUT_CHARS = 4000
 LOG_TOKEN = re.compile(r"[^\s\"'`;|&<>]+\.log\b")
 EXIT_CODE = re.compile(r"^script exited with code \d+$", re.I)
 OUTPUT_LABEL = re.compile(r"^(?:stdout|stderr):$", re.I)
+RUN_HEADER = re.compile(
+    r"^=====\s+\S.*\s+(?:\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?|\d{2}:\d{2}(?::\d{2})?)\b"
+)
 TAIL_BYTES = 65536
 
 
@@ -22,10 +25,14 @@ def tail_text(path):
 
 
 def newest_run(lines):
-    """The newest run in a wrapper's log: when the tail's last line appears earlier too, that earlier run ends there and
-    the newest one starts after it. One run's log, or two runs that close differently, keeps every line."""
+    """The newest run in a wrapper's log: after the last `===== <name> <time>` run header when one is there, else when
+    the tail's last line appears earlier too, that earlier run ends there and the newest one starts after it. One run's
+    log, or two runs that close differently, keeps every line."""
     if not lines:
         return lines
+    starts = [at for at, line in enumerate(lines) if RUN_HEADER.match(line)]
+    if starts:
+        return lines[starts[-1] + 1 :]
     last = lines[-1]
     earlier = [at for at, line in enumerate(lines[:-1]) if line == last]
     return lines[earlier[-1] + 1 :] if earlier else lines
