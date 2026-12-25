@@ -1,5 +1,5 @@
 import { clockTimeZone, dateTime } from "./clock";
-import { duration, prio, runDoing } from "./format";
+import { calendarDay, duration, prio, runDoing } from "./format";
 import { STALE_SECONDS } from "./intervals";
 import type { CardRun } from "./runs";
 import { AGENT_STACK_STATUSES } from "./statuses";
@@ -266,21 +266,41 @@ export function currentWork(
   );
 }
 
-const holdWhen = (h: NonNullable<WorkCard["hold"]>) => `${h.from}${h.time ? ` ${h.time} ET` : ""}`;
+export const NO_DATE = "no date set";
 
 export const holdText = (h: WorkCard["hold"]) =>
-  !h ? "" : h.after.length ? `after ${h.after.map((a) => a.ref).join(", ")}` : h.from ? `from ${holdWhen(h)}` : "";
+  h?.after.length
+    ? `after ${h.after.map((a) => a.ref).join(", ")}`
+    : h?.from
+      ? `${calendarDay(`${h.from}T12:00`, { month: "short", day: "numeric", year: "numeric" })}${h.time ? ` ${h.time} ET` : ""}`
+      : NO_DATE;
+
+type Held = Pick<WorkCard, "url" | "lane" | "hold" | "blockers">;
+
+export function scheduledHold(card: Held, cards: Held[], seen: string[] = []): { hold: WorkCard["hold"] } | null {
+  if (card.lane === "scheduled") return card.hold?.after.length ? null : { hold: card.hold };
+  if (card.lane !== BLOCKED || !card.blockers?.length || seen.includes(card.url)) return null;
+  const holds: WorkCard["hold"][] = [];
+  for (const blocker of card.blockers) {
+    const on = cards.find((c) => c.url === blocker.url);
+    const found = on && scheduledHold(on, cards, [...seen, card.url]);
+    if (!found) return null;
+    holds.push(found.hold);
+  }
+  const day = (h: WorkCard["hold"]) => (h?.from ? `${h.from} ${h.time ?? ""}` : "~");
+  return { hold: holds.reduce((last, h) => (day(h) > day(last) ? h : last)) };
+}
 
 export function holdTip(h: WorkCard["hold"]): { title: string; text: string } | null {
   if (!h) return null;
   const why = h.why?.trim();
-  if (why) return { title: "Why it waits", text: why };
+  if (why) return { title: h.from ? `Scheduled for ${holdText(h)}` : "Why it waits", text: why };
   if (h.after.length)
     return { title: "Why it waits", text: `It waits until ${h.after.map((a) => a.ref).join(", ")} closes.` };
   if (!h.from) return null;
   return {
     title: "No reason given",
-    text: `This card does not say why it waits, so it belongs in needs-info. It waits until ${holdWhen(h)}${h.to ? `, then moves to ${h.to}` : ""}.`,
+    text: `This card does not say why it waits, so it belongs in needs-info. It waits until ${holdText(h)}${h.to ? `, then moves to ${h.to}` : ""}.`,
   };
 }
 

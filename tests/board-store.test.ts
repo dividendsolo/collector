@@ -56,6 +56,12 @@ describe("storeRows", () => {
     expect(fullRepo(row)).toBe("scratch/one");
   });
 
+  it("carries the date a scheduled card waits for", () => {
+    const notBefore = { at: "2027-03-16", status: "ready-for-agent", reason: "no API yet" };
+    const [row] = storeRows([card({ status: "scheduled", notBefore }) as any], board, new Set(["scheduled"]), []);
+    expect(row.hold).toMatchObject({ from: "2027-03-16", why: "no API yet" });
+  });
+
   it("keeps the card's own labels, so a crew-checked card counts in the triage row", () => {
     const [row] = storeRows(
       [card({ status: "needs-triage", labels: ["crew-checked", "bug"] }) as any],
