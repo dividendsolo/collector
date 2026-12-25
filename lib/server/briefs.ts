@@ -115,3 +115,19 @@ export async function briefBody(
     },
   };
 }
+
+export async function briefImage(
+  machineName: string,
+  file: string,
+  index: number,
+): Promise<{ image?: string; why?: string }> {
+  const cfg = config();
+  const machine = machinesOf(cfg).find((t) => t.name === machineName);
+  if (!machine) return { why: `config.json has no machine named ${machineName}` };
+  const [row, error] = await collect(machine, cfg, ["brief-image", file, String(index)]);
+  if (error) return { why: `${machineName} could not be read: ${error}` };
+  if (typeof row !== "string" || !row.startsWith("data:image/")) {
+    return { why: `${machineName} has no image ${index} in ${file}` };
+  }
+  return { image: row };
+}

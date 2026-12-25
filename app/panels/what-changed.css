@@ -72,6 +72,46 @@
   .wc-quiet {
     padding: 0 4px;
   }
+  .wc-shots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .wc-shot {
+    display: flex;
+    flex: 1 1 220px;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 6px;
+    color: inherit;
+    text-decoration: none;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .wc-shot img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+  .wc-shot-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .wc-cutoff {
+    margin: 16px auto 0;
+    padding: 10px 14px;
+    max-width: 640px;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
   @media (max-width: 480px) {
     .wc {
       padding: 20px 8px 28px;

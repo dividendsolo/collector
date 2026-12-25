@@ -1,6 +1,7 @@
 """The briefs folder: one row per brief a cron job emailed and saved, and one brief read whole."""
 
 import os
+import re
 
 from readers import plain
 
@@ -8,6 +9,9 @@ BRIEFS_DIR = os.path.join(os.path.expanduser("~"), ".hermes", "briefs")
 BRIEF_KEYS = ("brief", "subject", "sent_at")
 BRIEF_HEAD = 4096
 BRIEF_MAX_BODY = 2_000_000
+BRIEF_MAX_IMAGE = 4_000_000
+BRIEF_MAX_SCAN = 32_000_000
+IMAGE = re.compile(r"!\[([^\]]*)\]\((data:image/[^\s)]+)\)")
 
 
 def parts(text):
@@ -59,11 +63,29 @@ def read(directory=BRIEFS_DIR, head=BRIEF_HEAD):
     return rows, None
 
 
+def _referenced(body):
+    """The body with each inline base64 image replaced by a short `![alt](brief-image:N)` reference, and the data
+    URIs in the order they appeared, so the page can fetch one image at a time.
+    """
+    sources = []
+
+    def take(match):
+        alt = match.group(1)
+        source = match.group(2)
+        index = len(sources)
+        sources.append(source)
+        return f"![{alt}](brief-image:{index})"
+
+    return IMAGE.sub(take, body), sources
+
+
 def read_one(name, directory=BRIEFS_DIR, limit=BRIEF_MAX_BODY):
     """One brief read whole — its front matter, the Markdown under it, and why it could not be read — as
     `(brief, reason)`. None when the name is not a plain brief file name in this folder (a path, a dot-file, anything
     that is not `.md`) or the file is not there, which is a brief that has since been removed rather than an error.
-    The body is capped: a brief is a few pages, and the page must not be handed a file of megabytes.
+    Inline images do not count against the text's limit: each becomes a short reference, and `image_at` serves the
+    data on its own read. The text is capped, and a brief whose text is cut says `truncated: True` so the page can
+    say so rather than just ending.
     """
     if not name or os.path.basename(name) != name or name.startswith(".") or not name.endswith(".md"):
         return None, None
@@ -74,6 +96,40 @@ def read_one(name, directory=BRIEFS_DIR, limit=BRIEF_MAX_BODY):
     if handle is None:
         return None, reason
     with handle as f:
-        text = f.read(limit)
+        text = f.read(BRIEF_MAX_SCAN)
+        more = len(text) == BRIEF_MAX_SCAN and bool(f.read(1))
     meta, body = parts(text)
-    return {"file": name, **{key: meta.get(key) for key in BRIEF_KEYS}, "body": body.strip()}, None
+    body, _ = _referenced(body.strip())
+    truncated = more or len(body) > limit
+    if len(body) > limit:
+        body = body[:limit]
+    return {
+        "file": name,
+        **{key: meta.get(key) for key in BRIEF_KEYS},
+        "body": body,
+        **({"truncated": True} if truncated else {}),
+    }, None
+
+
+def image_at(name, directory=BRIEFS_DIR, index=0, limit=BRIEF_MAX_IMAGE):
+    """One inline image of a brief, by its reference number, as `(data_uri, reason)`. None when the name or index
+    names nothing here, and None with a reason when that one image is over the limit a single read may bring.
+    """
+    if not name or os.path.basename(name) != name or name.startswith(".") or not name.endswith(".md"):
+        return None, None
+    path = os.path.join(directory, name)
+    if not os.path.isfile(path):
+        return None, None
+    handle, reason = plain.open_text(path)
+    if handle is None:
+        return None, reason
+    with handle as f:
+        text = f.read(BRIEF_MAX_SCAN)
+    _, body = parts(text)
+    sources = [match.group(2) for match in IMAGE.finditer(body)]
+    if index < 0 or index >= len(sources):
+        return None, None
+    source = sources[index]
+    if len(source) > limit:
+        return None, "the image is over the limit"
+    return source, None
