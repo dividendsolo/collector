@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { analyticsRows } from "@/components/analytics";
-import { readSource, readStats, windowFor } from "@/lib/server/analytics";
+import { channelRows, channelTotals, impressionWeeks } from "@/lib/channels";
+import { readAnalytics, readSource, readStats, windowFor } from "@/lib/server/analytics";
 import { badConfigValues, unknownConfigKeys } from "@/lib/server/config";
 
 const source = {
@@ -18,6 +19,48 @@ describe("windowFor", () => {
   it("ends the window on today in the source's time zone, not in UTC", () => {
     expect(windowFor(7, "America/New_York", now)).toEqual({ from: "2026-11-22", to: "2026-11-28" });
     expect(windowFor(28, "UTC", now)).toEqual({ from: "2026-11-02", to: "2026-11-29" });
+  });
+});
+
+describe("the three-month window", () => {
+  it("starts on a Monday, so the weekly chart and the channels cover the same days", () => {
+    const from = (day: string) => windowFor(91, "UTC", new Date(`${day}T12:00:00Z`)).from;
+    expect(from("2026-12-25")).toBe("2026-09-28");
+    expect(from("2026-12-27")).toBe("2026-09-28");
+    expect(from("2026-12-28")).toBe("2026-10-05");
+  });
+
+  it("gives the top line and the channels one read, so their totals are the same number", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (input: string) => {
+      const url = new URL(input);
+      asked.push(`${url.pathname} ${url.searchParams.get("from")}`);
+      const day = (source: string, impressions: number, clicks: number | null, site = "example.com") => ({
+        source,
+        site,
+        day: "2026-10-01",
+        impressions,
+        clicks,
+      });
+      return Response.json(
+        url.pathname === "/api/channels"
+          ? {
+              days: [
+                day("google", 100, 3),
+                day("google-ai", 20, 1),
+                day("bing", 7, 0),
+                day("youtube", 500, null, "youtube"),
+              ],
+            }
+          : {},
+      );
+    });
+    const read = await readAnalytics([source], 91, new Date("2026-12-25T12:00:00Z"), () => "t");
+    expect(new Set(asked.map((a) => a.split(" ")[1]))).toEqual(new Set(["2026-09-28"]));
+    if (!read.channels) throw new Error("no channels");
+    const top = impressionWeeks(read.channels).weeks.reduce((sum, w) => sum + w.impressions, 0);
+    expect(top).toBe(607);
+    expect(channelTotals(channelRows(read.channels, null)).impressions).toBe(top);
   });
 });
 

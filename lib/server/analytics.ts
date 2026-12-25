@@ -1,4 +1,7 @@
+import type { ChannelReport } from "../channels";
+import { weekOf } from "../history";
 import { swr } from "./cache";
+import { joinReports, readChannelRange, sourceZone } from "./channels";
 import { type AnalyticsSource, config } from "./config";
 import { secret } from "./env";
 import { bearer, getJson, HttpError, why } from "./http";
@@ -74,6 +77,7 @@ export interface Analytics {
   days: WindowDays;
   sources: SourceRead[];
   repos?: Record<string, string>;
+  channels?: ChannelReport;
 }
 
 export function siteRepos(sources: Pick<AnalyticsSource, "repos">[]): Record<string, string> {
@@ -101,7 +105,8 @@ export function addDays(day: string, n: number): string {
 
 export function windowFor(days: WindowDays, tz: string, now: Date): { from: string; to: string } {
   const to = dayIn(tz, now);
-  return { from: addDays(to, -(days - 1)), to };
+  const from = addDays(to, -(days - 1));
+  return { from: days === 91 ? weekOf(addDays(from, 6)) : from, to };
 }
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -187,8 +192,7 @@ export async function readSource(
   now: Date = new Date(),
   token: (key: string) => string = secret,
 ): Promise<SourceRead> {
-  const tz = source.tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const { from, to } = windowFor(days, tz, now);
+  const { from, to } = windowFor(days, sourceZone(source), now);
   const name = source.name || source.url;
   const sites = (source.sites || []).filter((s): s is string => typeof s === "string");
   const t = token(source.key);
@@ -208,14 +212,23 @@ export async function readSource(
 export const analyticsSources = (): AnalyticsSource[] =>
   (config().analytics || []).filter((s) => typeof s?.url === "string" && /^https?:\/\//.test(s.url));
 
+export async function readAnalytics(
+  sources: AnalyticsSource[],
+  days: WindowDays,
+  now: Date = new Date(),
+  token: (key: string) => string = secret,
+): Promise<Analytics> {
+  const [read, reports] = await Promise.all([
+    Promise.all(sources.map((s) => readSource(s, days, now, token))),
+    Promise.all(sources.map((s) => readChannelRange(s, windowFor(days, sourceZone(s), now), token))),
+  ]);
+  return { days, sources: read, repos: siteRepos(sources), channels: joinReports(reports) };
+}
+
 const caches = Object.fromEntries(
   WINDOWS.map((days) => [
     days,
-    swr<Analytics>(`analytics:${days}`, 300_000, async () => ({
-      days,
-      sources: await Promise.all(analyticsSources().map((s) => readSource(s, days))),
-      repos: siteRepos(analyticsSources()),
-    })),
+    swr<Analytics>(`analytics:${days}`, 300_000, () => readAnalytics(analyticsSources(), days)),
   ]),
 ) as Record<WindowDays, ReturnType<typeof swr<Analytics>>>;
 

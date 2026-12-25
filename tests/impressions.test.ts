@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ChannelDay, ChannelReport } from "@/lib/channels";
-import { impressionWeeks, quarterRange } from "@/lib/server/impressions";
+import { type ChannelDay, type ChannelReport, impressionWeeks } from "@/lib/channels";
 
 const report = (days: Partial<ChannelDay>[]): ChannelReport => ({
   from: "2026-11-02",
@@ -21,11 +20,6 @@ const report = (days: Partial<ChannelDay>[]): ChannelReport => ({
 });
 
 describe("the weekly impressions read", () => {
-  it("asks from a Monday, so the first week is whole", () => {
-    expect(quarterRange("2026-12-25")).toEqual({ from: "2026-09-21", to: "2026-12-25" });
-    expect(quarterRange("2026-12-21")).toEqual({ from: "2026-09-21", to: "2026-12-21" });
-  });
-
   it("gathers days into Monday weeks, per site", () => {
     const read = impressionWeeks(
       report([

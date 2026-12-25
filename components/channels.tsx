@@ -18,7 +18,7 @@ import {
 } from "@/lib/channels";
 import { clockDay } from "@/lib/clock";
 import { READ_INTERVALS } from "@/lib/intervals";
-import type { WindowDays } from "@/lib/server/analytics";
+import type { Analytics, WindowDays } from "@/lib/server/analytics";
 import { useApi } from "./data";
 import { Icon, PanelHead } from "./ui";
 
@@ -351,15 +351,16 @@ export function ChannelsView({
 const SPANS: [WindowDays, string][] = [
   [7, "7 days"],
   [28, "28 days"],
-  [91, "91 days"],
+  [91, "3 mos"],
 ];
 
 export function ChannelsPanel() {
-  const [days, setDays] = useState<WindowDays>(28);
+  const [days, setDays] = useState<WindowDays>(91);
   const [site, setSite] = useState<string | null>(null);
   const [table, setTable] = useState(false);
   const [direct, setDirect] = useState(true);
-  const { data: report, error } = useApi<ChannelReport>(`/api/channels?days=${days}`, READ_INTERVALS.channels);
+  const { data, error } = useApi<Analytics>(`/api/analytics?days=${days}`, READ_INTERVALS.analytics);
+  const report = data?.channels;
   const failed = error ? [String(error.message ?? error)] : (report?.errors ?? []);
   const empty = report && !report.days.length && !report.visitors.length;
   if (empty && !failed.length) return null;

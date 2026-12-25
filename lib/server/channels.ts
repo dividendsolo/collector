@@ -7,8 +7,6 @@ import {
   SOURCES,
   YOUTUBE_SITE,
 } from "../channels";
-import { analyticsSources, WINDOWS, type WindowDays, windowFor } from "./analytics";
-import { swr } from "./cache";
 import type { AnalyticsSource } from "./config";
 import { secret } from "./env";
 import { bearer, getJson, HttpError, why } from "./http";
@@ -88,18 +86,3 @@ export function joinReports(reports: ChannelReport[]): ChannelReport {
     errors: all("errors"),
   };
 }
-
-const caches = Object.fromEntries(
-  WINDOWS.map((days) => [
-    days,
-    swr<ChannelReport>(`channels:${days}`, 300_000, async () =>
-      joinReports(
-        await Promise.all(
-          analyticsSources().map((s) => readChannelRange(s, windowFor(days, sourceZone(s), new Date()))),
-        ),
-      ),
-    ),
-  ]),
-) as Record<WindowDays, ReturnType<typeof swr<ChannelReport>>>;
-
-export const channels = (days: WindowDays) => caches[days].get();

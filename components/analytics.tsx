@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { wholeWeeks } from "@/lib/channels";
+import { impressionWeeks, wholeWeeks } from "@/lib/channels";
 import { clockDay } from "@/lib/clock";
 import { weekOf } from "@/lib/history";
 import { READ_INTERVALS } from "@/lib/intervals";
@@ -16,7 +16,6 @@ import type {
   WindowDays,
 } from "@/lib/server/analytics";
 import type { RepoStats } from "@/lib/server/github-repos";
-import type { Impressions } from "@/lib/server/impressions";
 import { type YoutubeMetric, type YoutubeRead, youtubeTotal } from "@/lib/youtube";
 import { ChannelsPanel } from "./channels";
 import { useApi } from "./data";
@@ -861,10 +860,10 @@ export function AnalyticsPage() {
   const [mode, setMode] = useState<"total" | "breakdown">("total");
   const { data: d } = useApi<Analytics>(`/api/analytics?days=${days}`, READ_INTERVALS.analytics);
   const { data: quarter } = useApi<Analytics>("/api/analytics?days=91", READ_INTERVALS.analytics);
-  const imp = useApi<Impressions>("/api/impressions", READ_INTERVALS.impressions).data;
+  const imp = quarter?.channels ? impressionWeeks(quarter.channels) : null;
   const quarterWeeks = weeklySeries(quarter).weeks;
   const quarterTotal = quarterWeeks.length ? quarterWeeks.reduce((s, w) => s + w.total, 0) : null;
-  const impWeeks = (imp?.weeks ?? []).filter((w) => !quarterWeeks.length || w.week >= quarterWeeks[0].week);
+  const impWeeks = imp?.weeks ?? [];
   const impTotal = impWeeks.reduce((s, w) => s + w.impressions, 0);
   const today = quarter?.sources[0]?.to ?? "";
   const visitorChange = weeklyChange(

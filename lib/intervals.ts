@@ -7,8 +7,6 @@ export const READ_INTERVALS = {
   fixes: 3_000,
   network: 15_000,
   analytics: 300_000,
-  impressions: 600_000,
-  channels: 300_000,
   githubRepos: 600_000,
   youtube: 600_000,
   updateBusy: 3_000,
