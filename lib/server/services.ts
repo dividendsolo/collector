@@ -45,6 +45,8 @@ export function hostFromHeaders(get: (name: string) => string | null | undefined
   return null;
 }
 
+const onCloudflare = (url: string) => /\.(?:workers|pages)\.dev$/i.test(new URL(url).hostname);
+
 export async function check(service: Service): Promise<Checked> {
   const start = Date.now();
   let code: number | null = null;
@@ -57,7 +59,7 @@ export async function check(service: Service): Promise<Checked> {
       10,
     );
     code = r.status;
-    hosting = hostFromHeaders((n) => r.headers.get(n));
+    hosting = onCloudflare(service.url) ? "Cloudflare" : hostFromHeaders((n) => r.headers.get(n));
     if (r.status >= 400) error = `HTTP ${r.status}`;
     await r.body?.cancel().catch(() => {});
   } catch (e) {
