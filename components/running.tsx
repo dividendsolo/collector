@@ -24,6 +24,7 @@ import {
   runTime,
   runWait,
   type Staleness,
+  scheduledHold,
   staleness,
   type WorkRow,
   type WorkRun,
@@ -163,7 +164,9 @@ const DAY_S = 86_400;
 const waited = (s: number) =>
   s < DAY_S ? duration(s) : `${Math.floor(s / DAY_S)} d ${Math.floor((s % DAY_S) / 3600)} h`;
 
-function WaitedTime({ card }: { card: WorkRow["card"] }) {
+export function WaitedTime({ card, cards }: { card: WorkRow["card"]; cards: NonNullable<WorkRow["card"]>[] }) {
+  const scheduled = card && card.closed_at == null ? scheduledHold(card, cards) : null;
+  if (scheduled) return <td className="num mono waited">{holdText(scheduled.hold)}</td>;
   const at = card?.since ? Date.parse(card.since) : Number.NaN;
   const tone = card ? waitTone(card) : "";
   if (!card || card.closed_at != null || Number.isNaN(at))
@@ -191,8 +194,8 @@ function WaitsOn({ refName, url, moving }: { refName: string; url: string; movin
     : ((board?.work?.cards ?? []).find((c: WorkRow["card"]) => c?.url === url) as WorkRow["card"]);
   const facts = other
     ? [
-        ["Status", other.lane],
-        ...(waitedSeconds(other) ? [["Waiting", waited(waitedSeconds(other))]] : []),
+        ["Status", other.lane === "scheduled" ? `scheduled · ${holdText(other.hold)}` : other.lane],
+        ...(waitedSeconds(other) && other.lane !== "scheduled" ? [["Waiting", waited(waitedSeconds(other))]] : []),
         ...(waitsOn(other).length
           ? [
               [
@@ -276,16 +279,6 @@ function StateCell({ row }: { row: WorkRow }) {
                 <WaitsOn refName={a.ref} url={a.url} moving={deck.includes(a.ref)} />
               </span>
             ))}
-          </span>
-        ) : hold ? (
-          <span
-            className={`sub${tip ? " card-tip" : ""}`}
-            data-tip={tip?.text}
-            data-tip-title={tip?.title}
-            tabIndex={tip ? 0 : undefined}
-          >
-            {" "}
-            {holdText(hold)}
           </span>
         ) : null}
         {deck.length ? (
@@ -400,7 +393,7 @@ export function CurrentWork() {
                         <StartButton card={c} start={(state.card_start as CardStartConfig | null) ?? null} />
                       ) : null}
                     </td>
-                    {r ? <RunTime r={r} /> : <WaitedTime card={row.card} />}
+                    {r ? <RunTime r={r} /> : <WaitedTime card={row.card} cards={work?.cards ?? []} />}
                   </tr>
                 );
               })

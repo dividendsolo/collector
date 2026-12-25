@@ -353,12 +353,12 @@ describe("parseHold", () => {
   it("reads the Not before date", () => {
     const h = parseHold("Not before: 2026-11-01 -> ready-for-human", url);
     expect(h).toEqual({ after: [], from: "2026-11-01", why: null, to: "ready-for-human", time: null });
-    expect(holdText(h)).toBe("from 2026-11-01");
+    expect(holdText(h)).toBe("Nov 1, 2026");
   });
   it("reads the Not before time when the line has one, and the row shows it (collector#271)", () => {
     const h = parseHold("Not before: 2026-11-25 14:05 ET -> ready-for-agent", url);
     expect(h).toEqual({ after: [], from: "2026-11-25", why: null, to: "ready-for-agent", time: "14:05" });
-    expect(holdText(h)).toBe("from 2026-11-25 14:05 ET");
+    expect(holdText(h)).toBe("Nov 25, 2026 14:05 ET");
     expect(parseHold("**Not before:** 2026-12-01 09:05 ET", url)?.time).toBe("09:05");
   });
   it("reads a line with no time as none, and the row stays the date alone (collector#271)", () => {
@@ -380,7 +380,7 @@ describe("parseHold", () => {
       to: "ready-for-human",
       time: null,
     });
-    expect(holdText(h)).toBe("from 2026-11-16");
+    expect(holdText(h)).toBe("Nov 16, 2026");
   });
   it("reads no reason as none: an older line, and one that only says the status", () => {
     expect(parseHold("Not before: 2026-11-03 -> ready-for-agent", url)?.why).toBeNull();
@@ -399,7 +399,7 @@ describe("holdTip", () => {
       url,
     );
     expect(holdTip(h)).toEqual({
-      title: "Why it waits",
+      title: "Scheduled for Nov 3, 2026",
       text: "the owner chose to do it in tomorrow's session, 2026-11-02",
     });
   });
@@ -409,14 +409,14 @@ describe("holdTip", () => {
   });
   it("says what a card waits for when the card gives no reason", () => {
     expect(holdTip(parseHold("Not before: 2026-11-01 -> ready-for-human", url))?.text).toBe(
-      "This card does not say why it waits, so it belongs in needs-info. It waits until 2026-11-01, then moves to ready-for-human.",
+      "This card does not say why it waits, so it belongs in needs-info. It waits until Nov 1, 2026, then moves to ready-for-human.",
     );
     expect(holdTip(parseHold("**Waiting on:** #146", url))?.text).toBe("It waits until #146 closes.");
     expect(holdTip(null)).toBeNull();
   });
   it("names the time in the no-reason tip too (collector#271)", () => {
     expect(holdTip(parseHold("Not before: 2026-11-25 14:05 ET -> ready-for-human", url))?.text).toBe(
-      "This card does not say why it waits, so it belongs in needs-info. It waits until 2026-11-25 14:05 ET, then moves to ready-for-human.",
+      "This card does not say why it waits, so it belongs in needs-info. It waits until Nov 25, 2026 14:05 ET, then moves to ready-for-human.",
     );
   });
   it("flags only a dated card with no reason", () => {

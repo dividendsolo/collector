@@ -12,7 +12,7 @@ import type {
 } from "../card-store";
 import type { StoreComment as FeedComment } from "../messages";
 import { ownerKey, ownerSetting } from "../owner";
-import type { Blocker, Row } from "./board";
+import type { Blocker, Hold, Row } from "./board";
 import type { CardSource, StoreHealth } from "./card-source";
 import type { Board, StoreSource } from "./config";
 import { config, repoNames } from "./config";
@@ -297,6 +297,12 @@ export function storeReason(history: CardHistory, lane: string): Reason | null {
   return pickReason(comments, moved);
 }
 
+export function storeHold(when: NotBefore | null | undefined): Hold | null {
+  if (!when) return null;
+  const [from, time] = when.at.split("T");
+  return { after: [], from, why: when.reason || null, to: when.status || null, time: time || null };
+}
+
 export function storeRows(cards: StoreCard[], board: Board | undefined, lanes: Set<string>, onGithub: string[]): Row[] {
   const skip = new Set(onGithub);
   const priorities = board?.priorities || {};
@@ -315,7 +321,7 @@ export function storeRows(cards: StoreCard[], board: Board | undefined, lanes: S
       labels: card.labels ?? [],
       area: card.area,
       type: card.type || null,
-      hold: null,
+      hold: storeHold(card.notBefore),
       ...(card.status === "blocked" ? { blockers: storeBlockers(card) } : {}),
     }));
 }

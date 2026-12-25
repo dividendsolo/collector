@@ -155,7 +155,7 @@ describe("the hover card's title, which covers the row's favicon", () => {
   it("is what the hover card draws its title with, and it remembers the card's repo", () => {
     const { readFileSync } = require("node:fs") as typeof import("node:fs");
     const src = readFileSync(path.join(process.cwd(), "components", "card-tip.tsx"), "utf8");
-    expect(src).toMatch(/<TipTitle title=\{body\.card\.title\} repo=\{body\.repo\} status=\{status\} \/>/);
+    expect(src).toMatch(/<TipTitle\s+title=\{body\.card\.title\}\s+repo=\{body\.repo\}\s+status=\{status\}/);
     expect(src).toMatch(/repo: el\.dataset\.repo/);
   });
 });

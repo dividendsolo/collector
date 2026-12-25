@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { tipWarm } from "@/lib/flow";
 import { shortRepo } from "@/lib/repo-icon";
 import { statusPill } from "@/lib/status-colors";
+import { holdText } from "@/lib/work";
 import { type LiveBoard, useLive } from "./data";
 import { RepoMark } from "./repo-mark";
 import { Pill } from "./ui";
@@ -63,7 +64,28 @@ export function cardStatus(board: LiveBoard | null | undefined, repo?: string, n
   return board.tickets?.tickets?.find((t) => short(t.repo) === name && t.number === number)?.lane;
 }
 
-export function TipTitle({ title, repo, status }: { title: string; repo?: string; status?: string | null }) {
+export function statusText(
+  board: LiveBoard | null | undefined,
+  status?: string,
+  repo?: string,
+  number?: number,
+): string | undefined {
+  if (status !== "scheduled" || !repo) return status;
+  const card = board?.work?.cards?.find((c) => short(c.repo) === short(repo) && c.number === number);
+  return card ? `scheduled · ${holdText(card.hold)}` : status;
+}
+
+export function TipTitle({
+  title,
+  repo,
+  status,
+  label,
+}: {
+  title: string;
+  repo?: string;
+  status?: string | null;
+  label?: string;
+}) {
   if (!repo)
     return (
       <strong className="tip-title">
@@ -77,7 +99,7 @@ export function TipTitle({ title, repo, status }: { title: string; repo?: string
         <span className="tip-repo-name">{shortRepo(repo)}</span>
         {status ? (
           <Pill cls={statusPill(status)} dot={false}>
-            {status}
+            {label ?? status}
           </Pill>
         ) : null}
       </span>
@@ -211,7 +233,12 @@ export function CardTip() {
         <span>Loading the card…</span>
       ) : body?.card ? (
         <>
-          <TipTitle title={body.card.title} repo={body.repo} status={status} />
+          <TipTitle
+            title={body.card.title}
+            repo={body.repo}
+            status={status}
+            label={statusText(live?.board, status, body.repo, body.number)}
+          />
           {body.card.text ? <span>{body.card.text}</span> : null}
           {body.card.groups?.length
             ? body.card.groups.map((group) => (
