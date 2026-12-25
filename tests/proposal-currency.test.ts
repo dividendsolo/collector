@@ -19,6 +19,9 @@ const draft = {
   decides: "",
   live_by: "",
   letter: "",
+  repo: "",
+  live_url: "",
+  stage_url: "",
 } as const;
 
 const currencyInput = () => {

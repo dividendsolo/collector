@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { webUrl } from "./links";
 import { BUDGET_RANGES, DECIDERS, WORK_KINDS } from "./proposal-checks";
 import { EMAIL_MAX, isEmail } from "./proposal-email";
 import { LETTER_MAX } from "./proposal-letter";
@@ -31,6 +32,24 @@ const savedSource = z
   .trim()
   .max(200, "a saved email path")
   .refine((s) => SOURCE_NAME.test(s), "a saved email in proposals/");
+
+const siteUrl = z
+  .string()
+  .trim()
+  .max(500, "a site link of at most 500 characters")
+  .refine((s) => webUrl(s) !== undefined && URL.canParse(s), "a site link that starts with https://");
+
+const work = {
+  repo: z
+    .string()
+    .trim()
+    .max(200)
+    .regex(/^[\w.-]+\/[\w.-]+$/, "a repo as owner/name")
+    .nullable()
+    .optional(),
+  live_url: siteUrl.nullable().optional(),
+  stage_url: siteUrl.nullable().optional(),
+};
 
 const unnamedAnswers = {
   what: z.enum(WORK_KINDS).nullable().optional(),
@@ -78,6 +97,7 @@ const fields = {
   budget: z.enum(BUDGET_RANGES).nullable().default(null),
   decides: z.enum(DECIDERS).nullable().default(null),
   live_by: day.nullable().default(null),
+  ...work,
 };
 
 export const proposalId = z.string().min(1).max(100);

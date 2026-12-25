@@ -1,6 +1,7 @@
 import { dayText } from "./format";
 import { jumpHref } from "./jump";
 import { localDay } from "./proposal-checks";
+import { type WorkByProposal, workDone } from "./proposal-work";
 import { type Proposal, proposalRowId } from "./proposals";
 import { queueKey, queuePositions } from "./queue";
 import { plainTitle } from "./reasons";
@@ -232,9 +233,23 @@ export function followUpRows(proposals: FollowUpProposal[], today: string): Prio
     }));
 }
 
-export const proposalsForYou = (proposals: FollowUpProposal[], acks: string[], today: string): number =>
+export const workDoneRows = (proposals: FollowUpProposal[], work: WorkByProposal): PrioritySourceRow[] =>
+  workDone(proposals, work).map(({ proposal: p, count }) => ({
+    level: "warn" as const,
+    group: "money" as const,
+    text: `Tell ${p.client} the work is done`,
+    href: jumpHref("proposals", proposalRowId(p.id)),
+    ack: { key: `proposal|${p.id}|work-done|${count.last}`, next: null },
+  }));
+
+export const proposalsForYou = (
+  proposals: FollowUpProposal[],
+  acks: string[],
+  today: string,
+  work: WorkByProposal = {},
+): number =>
   proposals.filter((p) => p.status === "draft").length +
-  followUpRows(proposals, today).filter((row) => !acked(row, acks)).length;
+  [...followUpRows(proposals, today), ...workDoneRows(proposals, work)].filter((row) => !acked(row, acks)).length;
 
 export const WEEK_WAIT_S = 3 * 86_400;
 export const RUN_FRESH_S = 86_400;
@@ -449,6 +464,7 @@ export interface PriorityInputs {
   warnings?: PrioritySourceRow[];
   waiting?: WaitingCard[] | null;
   proposals?: FollowUpProposal[] | null;
+  proposalWork?: WorkByProposal;
   weekCards?: WeekCard[] | null;
   products?: string[];
   inbox?: { read?: boolean }[];
@@ -471,6 +487,7 @@ export function priorityRows(input: PriorityInputs = {}): Priorities {
     warnings = [],
     waiting = null,
     proposals = null,
+    proposalWork = {},
     weekCards = null,
     products = [],
     inbox = [],
@@ -485,6 +502,7 @@ export function priorityRows(input: PriorityInputs = {}): Priorities {
   const briefs = briefsRow(inbox);
   const sources: PrioritySourceRow[] = [
     ...(proposals ? followUpRows(proposals, localDay(new Date(nowMs))) : []),
+    ...(proposals ? workDoneRows(proposals, proposalWork) : []),
     ...warnings.filter((x) => !(dismissed && x.act?.kind === "post" && x.act.post === dismissed.post)),
     ...(triage ? [triage] : []),
     ...(waiting ? p0Rows(waiting) : []),

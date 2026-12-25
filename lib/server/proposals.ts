@@ -1,7 +1,8 @@
 import { type Check, checkRules, checksOf, localDay } from "../proposal-checks";
 import type { ProposalEdit, ProposalFields } from "../proposal-schema";
+import { countCards, type ProposalWork, type WorkByProposal } from "../proposal-work";
 import { type Proposal, pipelineValue } from "../proposals";
-import { cardStore } from "./card-store";
+import { cardStore, NO_CARD_STORE, repoCardStatuses } from "./card-store";
 import { config } from "./config";
 import { removeSource } from "./proposal-source";
 import {
@@ -29,7 +30,27 @@ export const KEPT_IN_FILE = "proposals.json beside config.json";
 
 export const keptIn = (): string => (proposalsInStore() ? KEPT_IN_STORE : KEPT_IN_FILE);
 
-export const proposalsView = (list: Proposal[]) => {
+const workOf = async (repo: string): Promise<ProposalWork> => {
+  try {
+    const store = cardStore();
+    return store ? countCards(await repoCardStatuses(store, repo)) : { why: NO_CARD_STORE };
+  } catch (e) {
+    return { why: (e as Error).message };
+  }
+};
+
+async function workByProposal(list: Proposal[]): Promise<WorkByProposal> {
+  const repos = [...new Set(list.flatMap((p) => p.repo ?? []))];
+  const counted = new Map(await Promise.all(repos.map(async (repo) => [repo, await workOf(repo)] as const)));
+  return Object.fromEntries(
+    list.flatMap((p) => {
+      const work = p.repo ? counted.get(p.repo) : undefined;
+      return work ? [[p.id, work]] : [];
+    }),
+  );
+}
+
+export const proposalsView = async (list: Proposal[]) => {
   const rules = checkRules(config().proposal_checks);
   const today = localDay(new Date());
   const checks: Record<string, Check[]> = {};
@@ -39,6 +60,7 @@ export const proposalsView = (list: Proposal[]) => {
     pipeline: pipelineValue(list),
     kept: keptIn(),
     checks,
+    work: await workByProposal(list),
   };
 };
 
@@ -63,20 +85,20 @@ export async function deleteProposal(id: string): Promise<Proposal[] | null> {
 
 export type ProposalsRead = Awaited<ReturnType<typeof proposalsRead>>;
 
-export async function proposalsRead(): Promise<ReturnType<typeof proposalsView> & { why?: string }> {
+export async function proposalsRead(): Promise<Awaited<ReturnType<typeof proposalsView>> & { why?: string }> {
   if (!proposalsInStore()) {
     try {
       const read = readInFile();
-      return read.why ? { ...proposalsView(read.list), why: read.why } : proposalsView(read.list);
+      return read.why ? { ...(await proposalsView(read.list)), why: read.why } : await proposalsView(read.list);
     } catch (e) {
-      if (e instanceof StateFileError) return { ...proposalsView([]), why: e.message };
+      if (e instanceof StateFileError) return { ...(await proposalsView([])), why: e.message };
       throw e;
     }
   }
   try {
-    return proposalsView(await listInStore());
+    return await proposalsView(await listInStore());
   } catch (e) {
-    if (e instanceof ProposalsStoreError) return { ...proposalsView([]), why: e.message };
+    if (e instanceof ProposalsStoreError) return { ...(await proposalsView([])), why: e.message };
     throw e;
   }
 }

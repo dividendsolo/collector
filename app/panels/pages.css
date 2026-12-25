@@ -193,6 +193,10 @@
     min-width: 0;
   }
 
+  .proposal-work.done {
+    color: var(--green);
+  }
+
   .proposal-card .clamp {
     display: -webkit-box;
     -webkit-line-clamp: 2;

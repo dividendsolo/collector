@@ -460,6 +460,7 @@ export function PriorityTasks() {
     warnings: state?.warnings || [],
     waiting: waiting?.list ?? null,
     proposals: proposals?.proposals ?? null,
+    proposalWork: proposals?.work,
     weekCards: board?.work?.loaded ? board.work.cards : null,
     products: board?.work?.products ?? [],
     inbox: briefs?.inbox || [],

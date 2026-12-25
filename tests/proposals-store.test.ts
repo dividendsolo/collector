@@ -156,6 +156,37 @@ describe("the Proposals page reads and writes the card store (collector#631)", (
     expect((await del(one.id)).status).toBe(404);
   });
 
+  it("keeps the repo and the sites, counts the repo's cards, and an edit that does not name them keeps them", async () => {
+    const work = { repo: "acme/site", live_url: "https://example.com", stage_url: "https://stage.example.com" };
+    const makeCard = (title: string, repo: string) =>
+      fetch(`http://127.0.0.1:${port}/v1/cards`, {
+        method: "POST",
+        headers: { ...AUTH, "content-type": "application/json" },
+        body: JSON.stringify({
+          repo,
+          title,
+          status: "ready-for-agent",
+          priority: "P3",
+          type: "feature",
+          area: "agents",
+          who: "test",
+        }),
+      });
+    expect((await makeCard("One", "acme/site")).status).toBe(201);
+    expect((await makeCard("Two", "acme/other")).status).toBe(201);
+
+    const added = (await (await post({ ...valid, title: "with sites", ...work })).json()) as {
+      proposals: Proposal[];
+      work: Record<string, unknown>;
+    };
+    const one = added.proposals.find((row) => row.title === "with sites");
+    expect(added.work[one?.id ?? ""]).toEqual({ total: 1, open: 1, last: 1 });
+
+    expect((await put({ ...valid, id: one?.id, status: "approved" })).status).toBe(200);
+    expect((await storeRows()).find((row) => row.id === one?.id)).toMatchObject({ ...work, status: "approved" });
+    expect((await del(one?.id ?? "")).status).toBe(200);
+  });
+
   it("keeps a client's brief in the notes, and refuses a row the page refuses", async () => {
     const brief = `> A quoted line\n\n* **Diagram:** Lead \u2192 Close\n${"x".repeat(12_000)}`;
     expect((await post({ ...valid, title: "with a brief", notes: brief })).status).toBe(200);

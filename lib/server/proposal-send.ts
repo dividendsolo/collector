@@ -89,5 +89,5 @@ export const sendSchema = z.object({ id: proposalId });
 export const sendProposalRequest = async (input: { id: string }, mailer?: Mailer) => {
   const held = (await listProposals()).find((p) => p.id === input.id);
   if (!held) return json({ why: `no proposal with the id ${input.id}` }, 404);
-  return json(proposalsView(await sendProposal(held, mailer)));
+  return json(await proposalsView(await sendProposal(held, mailer)));
 };

@@ -183,10 +183,11 @@ function filesOf(value: unknown): StoreAttachment[] {
 const urlOf = (store: StoreSource, repo: string, number: number) =>
   `${store.url}/v1/cards/${encodeURIComponent(repo)}/${number}`;
 
-const listUrl = (store: StoreSource, offset: number) => {
+const listUrl = (store: StoreSource, offset: number, repo?: string) => {
   const url = new URL("/v1/cards", store.url);
   url.searchParams.set("limit", String(STORE_LIMIT));
   url.searchParams.set("offset", String(offset));
+  if (repo) url.searchParams.set("repo", repo);
   return url.href;
 };
 
@@ -245,6 +246,25 @@ export async function readStoreCards(store: StoreSource): Promise<StoreCard[]> {
     `the card store at ${store.url} kept answering full pages after ${STORE_MAX_PAGES} of them, so the board stops reading it`,
     502,
   );
+}
+
+export async function repoCardStatuses(
+  store: StoreSource,
+  repo: string,
+): Promise<{ number: number; status: string }[]> {
+  const cards: { number: number; status: string }[] = [];
+  for (let pageNo = 0; pageNo < STORE_MAX_PAGES; pageNo++) {
+    const url = listUrl(store, pageNo * STORE_LIMIT, repo);
+    const got = (await read<{ cards?: unknown } | null>(url, storeKey(store), 1))?.cards;
+    if (!Array.isArray(got)) throw new CardStoreError("the card store answered no cards", 502);
+    for (const card of got) {
+      if (!Number.isSafeInteger(card?.number) || !text(card?.status))
+        throw new CardStoreError(`the card store answered a card of ${repo} with no number or status`, 502);
+      cards.push({ number: card.number, status: card.status });
+    }
+    if (got.length < STORE_LIMIT) return cards;
+  }
+  throw new CardStoreError(`the card store holds too many cards of ${repo} to count`, 502);
 }
 
 export function githubRepos(roster: string[], inStore: Set<string> | null): string[] {

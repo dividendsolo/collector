@@ -6,6 +6,7 @@ import { type Focus, focusCaption, focusCards, focusEmptyText } from "@/lib/focu
 import { calendarDay, daysAgo, money, monthly, prio } from "@/lib/format";
 import { clearsText } from "@/lib/github-limit";
 import { byKind, kindClass } from "@/lib/kinds";
+import { webUrl } from "@/lib/links";
 import {
   BUDGET_LABELS,
   BUDGET_RANGES,
@@ -21,6 +22,7 @@ import {
 import { type Decision, decisionEdit } from "@/lib/proposal-decision";
 import { mailOf, mailtoHref } from "@/lib/proposal-email";
 import { LETTER_MAX, letterFor, senderName } from "@/lib/proposal-letter";
+import { finished, type ProposalWork, workText } from "@/lib/proposal-work";
 import { PROPOSAL_STATUSES, type Proposal, type ProposalStatus, proposalRowId } from "@/lib/proposals";
 import type { Domains } from "@/lib/server/domains";
 import type { ProposalsRead } from "@/lib/server/proposals";
@@ -784,6 +786,9 @@ interface Draft {
   decides: string;
   live_by: string;
   letter: string;
+  repo: string;
+  live_url: string;
+  stage_url: string;
 }
 
 const BLANK: Draft = {
@@ -802,6 +807,9 @@ const BLANK: Draft = {
   decides: "",
   live_by: "",
   letter: "",
+  repo: "",
+  live_url: "",
+  stage_url: "",
 };
 
 const asDraft = (p: Proposal): Draft => ({
@@ -821,6 +829,9 @@ const asDraft = (p: Proposal): Draft => ({
   decides: p.decides || "",
   live_by: p.live_by || "",
   letter: p.letter ?? "",
+  repo: p.repo ?? "",
+  live_url: p.live_url ?? "",
+  stage_url: p.stage_url ?? "",
 });
 
 export function ProposalForm({
@@ -862,6 +873,9 @@ export function ProposalForm({
       decides: answer(f.decides, DECIDERS),
       live_by: f.live_by || null,
       letter: f.letter.trim() || null,
+      repo: f.repo.trim() || null,
+      live_url: f.live_url.trim() || null,
+      stage_url: f.stage_url.trim() || null,
     };
     try {
       const r = await fetch("/api/proposals", {
@@ -978,6 +992,38 @@ export function ProposalForm({
           Decided
           <input type="date" value={f.decided_at} onChange={set("decided_at")} />
         </label>
+        <label>
+          Repo with the cards
+          <input
+            maxLength={200}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={f.repo}
+            onChange={set("repo")}
+            placeholder="acme/website"
+          />
+        </label>
+        <label>
+          Production site
+          <input
+            type="url"
+            maxLength={500}
+            value={f.live_url}
+            onChange={set("live_url")}
+            placeholder="https://example.com"
+          />
+        </label>
+        <label>
+          Stage site
+          <input
+            type="url"
+            maxLength={500}
+            value={f.stage_url}
+            onChange={set("stage_url")}
+            placeholder="https://stage.example.com"
+          />
+        </label>
         <label className="wide">
           Notes
           <textarea maxLength={20_000} rows={2} value={f.notes} onChange={set("notes")} />
@@ -1008,6 +1054,39 @@ export function ProposalForm({
         </div>
       </form>
     </section>
+  );
+}
+
+function ProposalWorkRow({ proposal, work }: { proposal: Proposal; work?: ProposalWork }) {
+  const sites = [
+    ["Production", webUrl(proposal.live_url)],
+    ["Stage", webUrl(proposal.stage_url)],
+  ].filter((site): site is [string, string] => Boolean(site[1]));
+  if (!work && !sites.length) return null;
+  return (
+    <div className="proposal-card-meta">
+      {work ? (
+        <span
+          className={finished(work) ? "sub proposal-work done" : "sub proposal-work"}
+          data-tip={"why" in work ? work.why : (proposal.repo ?? "")}
+          data-tip-title={"why" in work ? "Cards not read" : "Cards in"}
+        >
+          {workText(work)}
+        </span>
+      ) : null}
+      {sites.map(([name, url]) => (
+        <a
+          className="btn"
+          href={url}
+          key={name}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`${name} site for ${proposal.title}`}
+        >
+          {name}
+        </a>
+      ))}
+    </div>
   );
 }
 
@@ -1159,6 +1238,7 @@ export function ProposalsPage() {
                                 ) : null}
                               </div>
                             ) : null}
+                            <ProposalWorkRow proposal={p} work={data.work?.[p.id]} />
                             {p.notes ? (
                               <span className="clamp" data-tip={p.notes} data-tip-title="Notes">
                                 {p.notes}

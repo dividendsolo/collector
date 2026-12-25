@@ -26,6 +26,9 @@ const rowOf = (row: Row): Proposal => ({
   live_by: row.liveBy,
   letter: row.letter,
   lead_id: row.leadId,
+  repo: row.repo,
+  live_url: row.liveUrl,
+  stage_url: row.stageUrl,
   created_at: row.createdAt,
   updated_at: row.updatedAt,
 });
@@ -48,6 +51,9 @@ const valuesOf = (input: Proposal | ProposalFields) => ({
   letter: input.letter,
   source: input.source,
   leadId: input.lead_id,
+  repo: input.repo,
+  liveUrl: input.live_url,
+  stageUrl: input.stage_url,
 });
 
 export const listProposals = (db: Store): Proposal[] => newestFirst(db.select().from(proposals).all().map(rowOf));

@@ -24,7 +24,7 @@ export const PUT = write(
     const held = (await listProposals()).find((one) => one.id === id);
     if (!held) return json({ why: `no proposal with the id ${id}` }, 404);
     const next = await editProposal(id, { ...held, source: writeSource(id, text) });
-    return next ? json(proposalsView(next)) : json({ why: `no proposal with the id ${id}` }, 404);
+    return next ? json(await proposalsView(next)) : json({ why: `no proposal with the id ${id}` }, 404);
   },
   { body: saveSchema, phone: true },
 );

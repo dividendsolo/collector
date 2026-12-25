@@ -24,6 +24,9 @@ export interface Proposal {
   letter: string | null;
   source: string | null;
   lead_id: string | null;
+  repo?: string | null;
+  live_url?: string | null;
+  stage_url?: string | null;
   created_at: number;
   updated_at: number;
 }

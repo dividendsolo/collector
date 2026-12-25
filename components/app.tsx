@@ -415,7 +415,7 @@ function useTags(): Record<string, Tag> {
     attention: attentionTag(state?.warnings || [], waiting?.list || [], acks),
     briefs: briefsTag(briefs?.inbox?.length ?? 0),
     inbox: briefsTag(inbox?.unhandled ?? 0),
-    proposals: briefsTag(proposalsForYou(proposals?.proposals ?? [], acks, localDay(new Date()))),
+    proposals: briefsTag(proposalsForYou(proposals?.proposals ?? [], acks, localDay(new Date()), proposals?.work)),
     running: { ...runningTag(running), tip: runningTipProps(running) },
     work: { text: waiting?.p0 ? String(waiting.p0) : "", hot: Boolean(waiting?.p0) },
     cron: { text: failing ? String(failing) : "", hot: failing > 0 },

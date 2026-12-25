@@ -48,6 +48,9 @@ const table = () => {
 };
 
 const draftOf = (letter: string) => ({
+  repo: "",
+  live_url: "",
+  stage_url: "",
   id: row.id,
   client: row.client,
   email: row.email ?? "",
