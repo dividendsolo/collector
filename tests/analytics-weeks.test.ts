@@ -85,6 +85,11 @@ describe("weeklySeries, every site's visitors a week at a time", () => {
     expect(series.weeks[1].total).toBe(0);
   });
 
+  it("leaves out a first week the window cut short", () => {
+    const cut = { ...DATA, sources: DATA.sources.map((s) => ({ ...s, from: "2026-11-03" })) };
+    expect(weeklySeries(cut).weeks.map((w) => w.week)).toEqual(["2026-11-09"]);
+  });
+
   it("gives no week for no data at all", () => {
     expect(weeklySeries(undefined).weeks).toEqual([]);
   });
@@ -227,7 +232,7 @@ describe("the weekly chart panel", () => {
       createElement(WeeklyChart, { data: DATA, mode: "total" as const, impressions: imps }),
     );
     expect(html).toContain("Visitors");
-    expect(html).toContain("Impressions");
+    expect(html).toContain("Google impressions</span>");
     expect(css).toMatch(/\.wk-legend \{/);
     const none = renderToStaticMarkup(createElement(WeeklyChart, { data: DATA, mode: "total" as const }));
     expect(none).not.toContain("wk-legend");
@@ -274,6 +279,19 @@ describe("the weekly chart panel", () => {
     );
     const ys = [...html.matchAll(/<span class="wk-y"[^>]*>([^<]+)<\/span>/g)].map((m) => m[1]);
     expect(ys).toEqual(["1,000", "500", "0"]);
+  });
+
+  it("ends the impressions line at the last week Google has counted, not at zero", () => {
+    const html = renderToStaticMarkup(
+      createElement(WeeklyChart, {
+        data: DATA,
+        mode: "total" as const,
+        impressions: [{ week: "2026-11-02", impressions: 710 }],
+      }),
+    );
+    expect([...html.matchAll(/wk-dot-pt-box imp/g)]).toHaveLength(1);
+    expect(html).not.toContain("<strong>0</strong> Google impressions");
+    expect(html).toMatch(/wk-imp-line" d="M0 [\d.]+ L360 /);
   });
 
   it("draws no impressions line when there are none, and none in breakdown", () => {

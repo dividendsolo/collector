@@ -8,6 +8,7 @@ import "./panels/analytics.css";
 import "./panels/app.css";
 import "./panels/briefs.css";
 import "./panels/card-tip.css";
+import "./panels/channels.css";
 import "./panels/credit-bar.css";
 import "./panels/crew-figure.css";
 import "./panels/crew-page.css";

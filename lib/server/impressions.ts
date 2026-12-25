@@ -1,68 +1,41 @@
-import { analyticsSources } from "./analytics";
+import { type ChannelReport, throughDay } from "../channels";
+import { weekOf } from "../history";
+import { addDays, analyticsSources, dayIn } from "./analytics";
 import { swr } from "./cache";
-import { secret } from "./env";
-import { bearer, fetchWithTimeout } from "./http";
+import { joinReports, readChannelRange, sourceZone } from "./channels";
 
 export type ImpressionWeek = { week: string; impressions: number; bySite: Record<string, number> };
+export type Impressions = { weeks: ImpressionWeek[]; from: string; through: string | null };
 
-export const IMPRESSIONS_SQL =
-  "select to_char(date_trunc('week', day), 'YYYY-MM-DD') as week, site, sum(impressions) as impressions " +
-  "from gsc_rows where day >= current_date - 97 group by 1, 2 order by 1, 3 desc";
+const WEEKS_BACK = 13;
 
-export function impressionWeeks(rows: unknown): ImpressionWeek[] {
-  if (!Array.isArray(rows)) return [];
+export const quarterRange = (today: string) => ({ from: addDays(weekOf(today), -7 * WEEKS_BACK), to: today });
+
+export function impressionWeeks(report: ChannelReport): Impressions {
   const byWeek = new Map<string, ImpressionWeek>();
-  for (const row of rows) {
-    const week = typeof row?.week === "string" ? row.week.slice(0, 10) : "";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) continue;
-    const site = typeof row?.site === "string" ? row.site : "";
-    const count = Number(row?.impressions) || 0;
-    const was: ImpressionWeek = byWeek.get(week) ?? { week, impressions: 0, bySite: {} };
-    was.impressions += count;
-    if (site) was.bySite[site] = (was.bySite[site] ?? 0) + count;
+  for (const { source, site, day, impressions } of report.days) {
+    if (source !== "google") continue;
+    const week = weekOf(day);
+    const was = byWeek.get(week) ?? { week, impressions: 0, bySite: {} };
+    was.impressions += impressions;
+    was.bySite[site] = (was.bySite[site] ?? 0) + impressions;
     byWeek.set(week, was);
   }
-  return [...byWeek.values()].sort((a, b) => a.week.localeCompare(b.week));
-}
-
-async function readImpressions(): Promise<ImpressionWeek[]> {
-  const source = analyticsSources()[0];
-  if (!source) return [];
-  const token = secret(source.key);
-  if (!token) return [];
-  const body = {
-    jsonrpc: "2.0",
-    id: 1,
-    method: "tools/call",
-    params: { name: "sql_query", arguments: { sql: IMPRESSIONS_SQL } },
+  return {
+    weeks: [...byWeek.values()].sort((a, b) => a.week.localeCompare(b.week)),
+    from: report.from,
+    through: throughDay(report, "google"),
   };
-  const res = await fetchWithTimeout(
-    `${source.url.replace(/\/+$/, "")}/api/mcp`,
-    {
-      method: "POST",
-      headers: { ...bearer(token), "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify(body),
-    },
-    20,
-  );
-  const text = await res.text();
-  const payload = JSON.parse(
-    text
-      .replace(/^data: /m, "")
-      .trim()
-      .split("\n")
-      .pop() ?? "{}",
-  );
-  const inner = payload?.result?.content?.[0]?.text;
-  return impressionWeeks(inner ? JSON.parse(inner)?.rows : undefined);
 }
 
-const cache = swr<ImpressionWeek[]>("impressions:weekly", 600_000, async () => {
-  try {
-    return await readImpressions();
-  } catch {
-    return [];
-  }
-});
+const cache = swr<Impressions>("impressions:weekly", 600_000, async () =>
+  impressionWeeks(
+    joinReports(
+      await Promise.all(
+        analyticsSources().map((s) => readChannelRange(s, quarterRange(dayIn(sourceZone(s), new Date())))),
+      ),
+    ),
+  ),
+);
 
 export const impressions = () => cache.get();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { wholeWeeks } from "@/lib/channels";
 import { clockDay } from "@/lib/clock";
 import { weekOf } from "@/lib/history";
 import { READ_INTERVALS } from "@/lib/intervals";
@@ -15,7 +16,9 @@ import type {
   WindowDays,
 } from "@/lib/server/analytics";
 import type { RepoStats } from "@/lib/server/github-repos";
+import type { Impressions } from "@/lib/server/impressions";
 import { type YoutubeMetric, type YoutubeRead, youtubeTotal } from "@/lib/youtube";
+import { ChannelsPanel } from "./channels";
 import { useApi } from "./data";
 import { RepoMark } from "./repo-mark";
 import { SetUpNote } from "./setup";
@@ -123,7 +126,8 @@ export function weeklySeries(data: Analytics | undefined): WeeklySeries {
     }
     totals.set(row.site, row.stats?.totals.visitors || 0);
   }
-  const keys = [...byWeek.keys()].sort();
+  const from = rows.reduce((last, r) => (r.from > last ? r.from : last), "");
+  const keys = [...byWeek.keys()].filter((week) => week >= from).sort();
   const weeks: Week[] = [];
   if (keys.length) {
     for (let w = keys[0]; w <= keys[keys.length - 1]; w = shiftDays(w, 7))
@@ -409,6 +413,7 @@ export function WeeklyChart({
   if (!weeks.length) return <p className="sub an-note">No weeks to chart yet.</p>;
   const impBy = new Map(impressions.map((i) => [i.week, i]));
   const impValues = weeks.map((w) => impBy.get(w.week)?.impressions ?? 0);
+  const impWeeks = weeks.findLastIndex((w) => impBy.has(w.week)) + 1;
   const hasImp = impValues.some((v) => v > 0);
   const showImp = mode === "total" && hasImp;
   const showImpBars = mode === "breakdown" && hasImp;
@@ -422,7 +427,7 @@ export function WeeklyChart({
     WK_W,
     WK_H,
   );
-  const impLine = scaledPath(impValues, max, WK_W, WK_H);
+  const impLine = scaledPath(impValues.slice(0, impWeeks), max, (WK_W * impWeeks) / weeks.length, WK_H);
   const lastWeek = weeks[weeks.length - 1].week;
   const partial = partialWeek ?? (weeks.length > 1 && weekStart(new Date().toISOString().slice(0, 10)) === lastWeek);
   return (
@@ -502,14 +507,14 @@ export function WeeklyChart({
                   style={{ left: `${(i / weeks.length) * 100}%`, width: `${100 / weeks.length}%` }}
                 >
                   {stack("visitors", w.bySite, w.total, noun)}
-                  {showImpBars ? stack("imp", impBySite, impTotalWeek, "impressions") : null}
+                  {showImpBars ? stack("imp", impBySite, impTotalWeek, "Google impressions") : null}
                 </div>
               );
             })}
           </div>
         )}
         {showImp
-          ? weeks.map((w, i) => (
+          ? weeks.slice(0, impWeeks).map((w, i) => (
               <span
                 className="wk-dot-pt-box imp"
                 key={`imp-${w.week}`}
@@ -522,7 +527,7 @@ export function WeeklyChart({
                   <circle className="wk-dot-pt" cx="5" cy="5" r="4" />
                 </svg>
                 <span className="wk-tip">
-                  <strong>{impValues[i].toLocaleString()}</strong> impressions
+                  <strong>{impValues[i].toLocaleString()}</strong> Google impressions
                   <span className="wk-tip-week">{weekLabel(w.week)}</span>
                 </span>
               </span>
@@ -558,7 +563,7 @@ export function WeeklyChart({
             </span>
             <span className="wk-leg">
               <span className="wk-swatch imp" />
-              Impressions
+              Google impressions
             </span>
           </span>
         ) : null}
@@ -853,20 +858,19 @@ export function AnalyticsPage() {
   const [mode, setMode] = useState<"total" | "breakdown">("total");
   const { data: d } = useApi<Analytics>(`/api/analytics?days=${days}`, READ_INTERVALS.analytics);
   const { data: quarter } = useApi<Analytics>("/api/analytics?days=91", READ_INTERVALS.analytics);
-  const impWeeks =
-    useApi<{ weeks: { week: string; impressions: number }[] }>("/api/impressions", READ_INTERVALS.impressions).data
-      ?.weeks ?? [];
+  const imp = useApi<Impressions>("/api/impressions", READ_INTERVALS.impressions).data;
   const quarterWeeks = weeklySeries(quarter).weeks;
   const quarterTotal = quarterWeeks.length ? quarterWeeks.reduce((s, w) => s + w.total, 0) : null;
+  const impWeeks = (imp?.weeks ?? []).filter((w) => !quarterWeeks.length || w.week >= quarterWeeks[0].week);
   const impTotal = impWeeks.reduce((s, w) => s + w.impressions, 0);
-  const thisWeek = weekStart(new Date().toISOString().slice(0, 10));
+  const today = quarter?.sources[0]?.to ?? "";
   const visitorChange = weeklyChange(
-    quarterWeeks.map((w) => w.total),
-    quarterWeeks.at(-1)?.week === thisWeek,
+    wholeWeeks(quarterWeeks, "", shiftDays(today || "1970-01-02", -1)).map((w) => w.total),
+    false,
   );
   const impChange = weeklyChange(
-    impWeeks.map((w) => w.impressions),
-    impWeeks.at(-1)?.week === thisWeek,
+    wholeWeeks(impWeeks, imp?.from ?? "", imp?.through ?? "").map((w) => w.impressions),
+    false,
   );
   const repos = useApi<{ repos: RepoStats[] }>("/api/github-repos", READ_INTERVALS.githubRepos).data?.repos ?? [];
   const yt = useApi<YoutubeRead>("/api/youtube", READ_INTERVALS.youtube).data;
@@ -887,7 +891,7 @@ export function AnalyticsPage() {
                 </span>
                 {impTotal ? (
                   <span>
-                    <strong>{impTotal.toLocaleString()}</strong> impressions
+                    <strong>{impTotal.toLocaleString()}</strong> Google impressions
                     {impChange ? <span className="wk-change imp">{changeText(impChange)}</span> : null}
                   </span>
                 ) : null}
@@ -913,6 +917,7 @@ export function AnalyticsPage() {
           </div>
         )}
       </section>
+      <ChannelsPanel />
       <section className="panel">
         <PanelHead icon="eye">
           <span className="sub">
