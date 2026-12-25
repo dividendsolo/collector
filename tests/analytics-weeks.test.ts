@@ -232,7 +232,7 @@ describe("the weekly chart panel", () => {
       createElement(WeeklyChart, { data: DATA, mode: "total" as const, impressions: imps }),
     );
     expect(html).toContain("Visitors");
-    expect(html).toContain("Google impressions</span>");
+    expect(html).toContain("Impressions</span>");
     expect(css).toMatch(/\.wk-legend \{/);
     const none = renderToStaticMarkup(createElement(WeeklyChart, { data: DATA, mode: "total" as const }));
     expect(none).not.toContain("wk-legend");
@@ -290,8 +290,20 @@ describe("the weekly chart panel", () => {
       }),
     );
     expect([...html.matchAll(/wk-dot-pt-box imp/g)]).toHaveLength(1);
-    expect(html).not.toContain("<strong>0</strong> Google impressions");
+    expect(html).not.toContain("<strong>0</strong> impressions");
     expect(html).toMatch(/wk-imp-line" d="M0 [\d.]+ L360 /);
+  });
+
+  it("stacks impressions that belong to no site, like the YouTube channel, so the pieces reach the total", () => {
+    const html = renderToStaticMarkup(
+      createElement(WeeklyChart, {
+        data: DATA,
+        mode: "breakdown" as const,
+        impressions: [{ week: "2026-11-02", impressions: 900, bySite: { "beacon.example": 100, youtube: 800 } }],
+      }),
+    );
+    expect(html).toContain("<strong>800</strong> impressions");
+    expect(html).toContain("beacon.example led impressions");
   });
 
   it("draws no impressions line when there are none, and none in breakdown", () => {

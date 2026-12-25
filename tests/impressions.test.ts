@@ -26,7 +26,7 @@ describe("the weekly impressions read", () => {
     expect(quarterRange("2026-12-21")).toEqual({ from: "2026-09-21", to: "2026-12-21" });
   });
 
-  it("gathers Google's days into Monday weeks, per site", () => {
+  it("gathers days into Monday weeks, per site", () => {
     const read = impressionWeeks(
       report([
         { impressions: 500 },
@@ -41,16 +41,33 @@ describe("the weekly impressions read", () => {
     expect(read.through).toBe("2026-11-09");
   });
 
-  it("never adds Google's AI answers a second time, nor another engine", () => {
+  it("adds every source up, but never Google's AI answers a second time", () => {
     const read = impressionWeeks(
       report([
         { impressions: 100 },
         { source: "google-ai", impressions: 40 },
-        { source: "bing", impressions: 7, day: "2026-11-11" },
+        { source: "bing", impressions: 7, day: "2026-11-03" },
+        { source: "youtube", site: "youtube", impressions: 900, clicks: null },
       ]),
     );
-    expect(read.weeks.map((w) => w.impressions)).toEqual([100]);
-    expect(read.through).toBe("2026-11-02");
+    expect(read.weeks).toEqual([
+      { week: "2026-11-02", impressions: 1007, bySite: { "beacon.example": 107, youtube: 900 } },
+    ]);
+  });
+
+  it("measures growth only over days every source has, so a new source is not growth", () => {
+    const read = impressionWeeks(
+      report([
+        { day: "2026-11-03" },
+        { day: "2026-11-20" },
+        { source: "bing", day: "2026-11-02" },
+        { source: "bing", day: "2026-11-19" },
+        { source: "youtube", site: "youtube", day: "2026-11-11" },
+        { source: "youtube", site: "youtube", day: "2026-11-21" },
+      ]),
+    );
+    expect(read).toMatchObject({ from: "2026-11-11", through: "2026-11-19" });
+    expect(impressionWeeks(report([{ day: "2026-11-03" }])).from).toBe("2026-11-02");
   });
 
   it("answers nothing for nothing", () => {

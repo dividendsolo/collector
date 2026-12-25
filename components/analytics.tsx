@@ -413,6 +413,7 @@ export function WeeklyChart({
   if (!weeks.length) return <p className="sub an-note">No weeks to chart yet.</p>;
   const impBy = new Map(impressions.map((i) => [i.week, i]));
   const impValues = weeks.map((w) => impBy.get(w.week)?.impressions ?? 0);
+  const stacked = [...new Set([...sites, ...impressions.flatMap((i) => Object.keys(i.bySite ?? {}))])];
   const impWeeks = weeks.findLastIndex((w) => impBy.has(w.week)) + 1;
   const hasImp = impValues.some((v) => v > 0);
   const showImp = mode === "total" && hasImp;
@@ -468,8 +469,8 @@ export function WeeklyChart({
                         {weekTotal.toLocaleString()}
                       </span>
                     ) : null}
-                    {sites
-                      .map((site) => ({ site, colour: sites.indexOf(site) % WK_FILLS.length, v: bySite[site] || 0 }))
+                    {stacked
+                      .map((site) => ({ site, colour: stacked.indexOf(site) % WK_FILLS.length, v: bySite[site] || 0 }))
                       .filter((piece) => piece.v > 0)
                       .sort((x, y) => x.v - y.v)
                       .map(({ site, colour, v }) => {
@@ -507,7 +508,7 @@ export function WeeklyChart({
                   style={{ left: `${(i / weeks.length) * 100}%`, width: `${100 / weeks.length}%` }}
                 >
                   {stack("visitors", w.bySite, w.total, noun)}
-                  {showImpBars ? stack("imp", impBySite, impTotalWeek, "Google impressions") : null}
+                  {showImpBars ? stack("imp", impBySite, impTotalWeek, "impressions") : null}
                 </div>
               );
             })}
@@ -527,7 +528,7 @@ export function WeeklyChart({
                   <circle className="wk-dot-pt" cx="5" cy="5" r="4" />
                 </svg>
                 <span className="wk-tip">
-                  <strong>{impValues[i].toLocaleString()}</strong> Google impressions
+                  <strong>{impValues[i].toLocaleString()}</strong> impressions
                   <span className="wk-tip-week">{weekLabel(w.week)}</span>
                 </span>
               </span>
@@ -563,14 +564,16 @@ export function WeeklyChart({
             </span>
             <span className="wk-leg">
               <span className="wk-swatch imp" />
-              Google impressions
+              Impressions
             </span>
           </span>
         ) : null}
         <span className="wk-axis">
           {weeks.map((w) => {
             const leader = (by: Record<string, number>) => {
-              const top = Object.entries(by).sort((x, y) => y[1] - x[1])[0];
+              const top = Object.entries(by)
+                .filter(([site]) => sites.includes(site))
+                .sort((x, y) => y[1] - x[1])[0];
               return top && top[1] > 0
                 ? { site: top[0], repo: data?.repos?.[top[0].trim().toLowerCase()] ?? null }
                 : null;
@@ -891,7 +894,7 @@ export function AnalyticsPage() {
                 </span>
                 {impTotal ? (
                   <span>
-                    <strong>{impTotal.toLocaleString()}</strong> Google impressions
+                    <strong>{impTotal.toLocaleString()}</strong> impressions
                     {impChange ? <span className="wk-change imp">{changeText(impChange)}</span> : null}
                   </span>
                 ) : null}
