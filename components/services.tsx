@@ -176,6 +176,8 @@ function fixTip(full: FullRoast) {
   };
 }
 
+const onTailnet = (url: string) => /^https?:\/\/[^/:]+\.ts\.net(?:[:/]|$)/i.test(url);
+
 export function ServiceRows({ list }: { list: Svc[] }) {
   if (!list.length)
     return (
@@ -192,9 +194,11 @@ export function ServiceRows({ list }: { list: Svc[] }) {
           <span className="col-name">
             <span className="name">{x.name}</span>
             <span className="sub">
-              <a href={x.url} target="_blank" rel="noopener">
-                {x.url.replace(/^https?:\/\//, "")}
-              </a>
+              {onTailnet(x.url) ? null : (
+                <a href={x.url} target="_blank" rel="noopener">
+                  {x.url.replace(/^https?:\/\//, "")}
+                </a>
+              )}
               {x.error ? <span className="err">{x.error}</span> : null}
             </span>
           </span>
