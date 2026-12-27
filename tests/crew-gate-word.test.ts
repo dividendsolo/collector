@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type CrewMachine, crewRows } from "@/lib/crew";
+import { type CrewMachine, crewRows, type FreeCrewRow, type WorkingCrewRow } from "@/lib/crew";
 
 const machine = (slot: object) => ({
   name: "buildbox",
@@ -20,15 +20,15 @@ const gating = {
 describe("The owner, 2026-12-09: a gate check says it is the gate, so it is not read as a builder", () => {
   it("names the running check on the gate row, with the gate's own icon", () => {
     const rows = crewRows([gating] as unknown as CrewMachine[]);
-    const gate = rows.find((row) => row.position === "gate");
+    const gate = rows.find((row) => row.position === "gate") as WorkingCrewRow | undefined;
     expect(gate?.icon).toBe("gate");
     expect(gate?.step).toBe("gate: building");
     expect(gate?.now).toContain("gate: building pointy#127");
-    expect(rows.find((row) => row.position === "builder 1")?.gate).toBeUndefined();
+    expect((rows.find((row) => row.position === "builder 1") as { gate?: unknown } | undefined)?.gate).toBeUndefined();
   });
 
   it("leaves a builder's own step bare", () => {
-    const [row] = crewRows([machine({ ...card, step: "building" })] as unknown as CrewMachine[]);
+    const [row] = crewRows([machine({ ...card, step: "building" })] as unknown as CrewMachine[]) as WorkingCrewRow[];
     expect(row.step).toBe("building");
     expect(row.gate).toBeUndefined();
   });
@@ -51,7 +51,9 @@ describe("The owner, 2026-12-09: a gate check says it is the gate, so it is not 
         },
       },
     };
-    const row = crewRows([waiting] as unknown as CrewMachine[]).find((r) => r.batch);
+    const row = crewRows([waiting] as unknown as CrewMachine[]).find((r) => (r as Partial<WorkingCrewRow>).batch) as
+      | WorkingCrewRow
+      | undefined;
     expect(row?.step).toBe("triaging");
   });
 });
