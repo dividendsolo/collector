@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { MOTION, ref } from "@/lib/motion";
 import { PAGE_CSS } from "./page-css";
 
 const css = PAGE_CSS;
@@ -13,20 +12,15 @@ const rule = (selector: string) => {
   return css.slice(at, css.indexOf("}", at));
 };
 
-const frames = (name: string) => {
-  const at = css.indexOf(`@keyframes ${name} {`);
-  expect(at, `@keyframes ${name} is defined`).toBeGreaterThan(-1);
-  const end = css.indexOf("\n  }", at);
-  expect(end, `@keyframes ${name} is closed`).toBeGreaterThan(-1);
-  return css.slice(at, end);
-};
-
-describe("a status tooltip's entrance (collector#153)", () => {
-  it("grows out of its status box: the page's strong ease-out over 125ms, from scale 0.97 and no opacity", () => {
-    expect(rule(".flow-tip")).toContain(`animation: flow-tip-in ${ref(MOTION.tip)} ${ref(MOTION.easeOut)}`);
-    const from = frames("flow-tip-in");
-    expect(from).toMatch(/opacity:\s*0/);
-    expect(from).toMatch(/transform:\s*scale\(0\.97\)/);
+describe("a status tooltip's entrance (collector#112)", () => {
+  it("grows out of its status box with an interruptible transition from scale 0.97 and no opacity", () => {
+    const tip = rule(".flow-tip");
+    expect(tip).toMatch(
+      /transition:\s*opacity var\(--duration-tip\) var\(--ease-out\),\s*transform var\(--duration-tip\) var\(--ease-out\)/,
+    );
+    expect(tip).toMatch(/@starting-style \{\s*opacity:\s*0;\s*transform:\s*scale\(0\.97\);/);
+    expect(css).not.toMatch(/@keyframes flow-tip-in/);
+    expect(css).not.toMatch(/@keyframes flow-tip-fade/);
   });
 
   it("scales from the box it opens from, not from its own middle", () => {
@@ -37,10 +31,8 @@ describe("a status tooltip's entrance (collector#153)", () => {
 
   it("keeps only the fade for a reader who asked for less motion", () => {
     expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\) \{\s*\.flow-tip \{\s*animation-name: flow-tip-fade;/,
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.flow-tip \{\s*@starting-style \{\s*transform:\s*none;/,
     );
-    expect(frames("flow-tip-fade")).toMatch(/opacity:\s*0/);
-    expect(frames("flow-tip-fade")).not.toMatch(/transform/);
   });
 });
 
@@ -55,7 +47,7 @@ describe("a sweep across the statuses (collector#153)", () => {
   });
 
   it("shows the next tooltip at once: no entrance on a warm canvas", () => {
-    expect(rule(".flow-canvas[data-warm] .flow-tip")).toMatch(/animation:\s*none/);
+    expect(rule(".flow-canvas[data-warm] .flow-tip")).toMatch(/transition:\s*none/);
     expect(flow).toMatch(/data-warm=\{warm \|\| undefined\}/);
   });
 
