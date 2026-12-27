@@ -183,7 +183,13 @@ function PulsePath({
         ? null
         : pulseBegins().map((begin, i) => (
             <circle key={i} className="flow-pulse" r={main ? 3 : 2.2} fill={tone}>
-              <animateMotion dur={`${FLOW_PULSE_SECONDS}s`} begin={`${begin}s`} repeatCount="indefinite" path={d} />
+              <animateMotion
+                dur={`${FLOW_PULSE_SECONDS}s`}
+                begin={`${begin}s`}
+                repeatCount="1"
+                fill="freeze"
+                path={d}
+              />
             </circle>
           ))}
     </g>
