@@ -104,12 +104,14 @@ describe("The owner, 2026-12-07: the last and next run times line up too", () =>
 });
 
 describe('The owner, 2026-12-07: a Priority tasks age needs no "ago"', () => {
-  it("reads 21 days, not 21 days ago, when asked for the bare age", async () => {
+  it("reads 5 days, not 5 days ago, when asked for the bare age, and a date past 7 days", async () => {
     const { ago } = await import("@/lib/format");
     const now = Date.parse("2026-12-07T17:00:00Z");
-    expect(ago(now - 21 * 86_400_000, now, { bare: true })).toBe("21 days");
+    expect(ago(now - 5 * 86_400_000, now, { bare: true })).toBe("5 days");
     expect(ago(now - 3 * 3_600_000, now, { bare: true })).toBe("3 h");
-    expect(ago(now - 21 * 86_400_000, now)).toBe("21 days ago");
+    expect(ago(now - 5 * 86_400_000, now)).toBe("5 days ago");
+    expect(ago(now - 21 * 86_400_000, now, { bare: true })).toBe("Nov 16");
+    expect(ago(now - 21 * 86_400_000, now)).toBe("Nov 16");
   });
 
   it("shows the bare age in a Priority tasks row", () => {
