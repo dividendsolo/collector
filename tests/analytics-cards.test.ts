@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  AnalyticsPage,
   FunnelPanels,
   RepoCards,
   RepoTotals,
@@ -47,7 +48,55 @@ const DATA: Analytics = {
     },
   ],
 };
+const api = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
+
+vi.mock("@/components/data", async () => {
+  const actual = await vi.importActual<typeof import("@/components/data")>("@/components/data");
+  return { ...actual, useApi: (key: string) => ({ data: api.data[key], mutate: async () => {} }) };
+});
+
 const css = PAGE_CSS;
+
+describe("the Analytics page says 1 website, 1 visitor and 1 impression, not the plural", () => {
+  it("names the all-sites row 1 website for a single site", () => {
+    const one: Analytics = {
+      days: 7,
+      sources: [{ name: "o", from: "a", to: "b", sites: [{ site: "one.com", stats: stats([1]) }] }],
+    };
+    expect(totalRow(one)?.site).toBe("1 website");
+  });
+
+  it("renders 1 visitor in the page head and window line, and 1 impression", () => {
+    const one: Analytics = {
+      days: 7,
+      sources: [{ name: "o", from: "2026-11-16", to: "2026-11-22", sites: [{ site: "one.com", stats: stats([1]) }] }],
+    };
+    const imp = {
+      channels: {
+        from: "2026-11-16",
+        to: "2026-11-16",
+        days: [{ source: "youtube", site: "x", day: "2026-11-16", impressions: 1, clicks: null }],
+        visitors: [],
+        pages: [],
+        referrers: [],
+        terms: [],
+        errors: [],
+      },
+    };
+    api.data = {
+      "/api/analytics?days=7": one,
+      "/api/analytics?days=91": { ...one, channels: imp.channels },
+      "/api/github-repos": { repos: [] },
+    };
+    const html = renderToStaticMarkup(createElement(AnalyticsPage));
+    expect(html).toContain("1</strong> visitor in the last 7 days");
+    expect(html).toContain("1</strong> impression");
+    expect(html).not.toContain("1</strong> visitors in the last 7 days");
+    expect(html).not.toContain("1</strong> impressions");
+    expect(html).toContain("1</strong> visitor");
+    api.data = {};
+  });
+});
 
 describe("the Analytics page shows one card per site, like DataFast's dashboard", () => {
   it("adds up every site's visitors, day by day, for the all-sites card", () => {
