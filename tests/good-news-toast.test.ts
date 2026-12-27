@@ -50,9 +50,10 @@ describe("a good-news toast (collector#180)", () => {
     expect(html).toContain("Situation is listed on App Rater");
   });
 
-  it("acknowledges the notice's key when its Dismiss fades out, so the toast and its row both go", () => {
-    expect(src).toMatch(/if \(t\.acknowledges\) setAck\(t\.key, true\);\s*else dismiss\(t\.key, t\.state\);/);
-    expect(src).toMatch(/onClick=\{\(\) => setDismissing\(/);
+  it("acknowledges the notice's key on the Dismiss click, so the toast and its row both go", () => {
+    expect(src).toMatch(
+      /onClick=\{\(\) => \(t\.acknowledges \? setAck\(t\.key, true\) : dismiss\(t\.key, t\.state\)\)\}/,
+    );
     expect(src).toMatch(/onTransitionEnd/);
     expect(noticeToasts([machine()], [notice.key])).toEqual([]);
   });
