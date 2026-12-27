@@ -499,17 +499,6 @@
     gap: 12px;
     flex: none;
   }
-  @keyframes flow-tip-in {
-    from {
-      opacity: 0;
-      transform: scale(0.97);
-    }
-  }
-  @keyframes flow-tip-fade {
-    from {
-      opacity: 0;
-    }
-  }
   @keyframes flow-count-in {
     from {
       opacity: 0;
