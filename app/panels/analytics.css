@@ -133,7 +133,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .wk-dot-pt {
-      transition: none;
+      transition: fill 120ms ease;
     }
     .wk-tip {
       transition: opacity var(--duration-tip) var(--ease-out);
