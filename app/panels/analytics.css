@@ -83,11 +83,14 @@
   }
   @media (hover: hover) and (pointer: fine) {
     .wk-dot-pt-box:hover .wk-dot-pt {
-      transform: scale(1.43);
       fill: var(--blue-2);
     }
     .wk-dot-pt-box.imp:hover .wk-dot-pt {
       fill: var(--pink);
+    }
+    .wk-dot-pt-box:hover .wk-tip {
+      opacity: 1;
+      scale: 1;
     }
   }
   .wk-tip {
@@ -124,7 +127,6 @@
   .wk-tip-week {
     color: var(--faint);
   }
-  .wk-dot-pt-box:hover .wk-tip,
   .wk-dot-pt-box:active .wk-tip {
     opacity: 1;
     scale: 1;
@@ -212,8 +214,11 @@
     .wk-bar-box:hover .wk-bar {
       filter: brightness(1.25);
     }
+    .wk-bar-box:hover .wk-tip {
+      opacity: 1;
+      scale: 1;
+    }
   }
-  .wk-bar-box:hover .wk-tip,
   .wk-bar-box:active .wk-tip {
     opacity: 1;
     scale: 1;
