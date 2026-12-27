@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
+import { servingJob } from "../launchd-job";
 import type { Side } from "../update";
+import { closeRun, deathLine, endKind, HEARTBEAT_MS, heartbeat, openRun } from "./deaths";
 import { once } from "./store";
 
 export const RECENT_SECONDS = 15;
@@ -76,12 +78,29 @@ function processTable(): string {
 
 export const EXIT_GRACE_MS = 2000;
 
-export function watchLifecycle(build: Side, log: (line: string) => void = console.log) {
+export interface WatchOptions {
+  stateDir?: string;
+  label?: string | null;
+  heartbeatMs?: number;
+}
+
+export function watchLifecycle(build: Side, log: (line: string) => void = console.log, options: WatchOptions = {}) {
   once("lifecycle", () => {
-    log(startLine(new Date(), process.pid, process.ppid, build));
+    const at = new Date();
+    const label = options.label === undefined ? servingJob() : options.label;
+    const opened = openRun({ build, now: at, stateDir: options.stateDir, label });
+    if (opened.death) log(deathLine(opened.death));
+    log(startLine(at, process.pid, process.ppid, build));
+    const beat = setInterval(
+      () => heartbeat(new Date(), options.stateDir, process.pid),
+      options.heartbeatMs ?? HEARTBEAT_MS,
+    );
+    beat.unref();
     process.prependListener("SIGTERM", () => {
       const recent = recentProcesses(processTable(), { self: process.pid });
       log(termLine(new Date(), process.pid, process.ppid, closeStreams(), recent));
+      closeRun(endKind(options.stateDir), new Date(), options.stateDir, process.pid);
+      clearInterval(beat);
       setTimeout(() => process.exit(143), EXIT_GRACE_MS).unref();
     });
     return true;
