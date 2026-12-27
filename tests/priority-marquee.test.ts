@@ -37,6 +37,12 @@ describe("a Priority tasks row's copy column keeps its fixed width and marquees 
     expect(globals).toMatch(/@keyframes marquee-slide \{/);
   });
 
+  it("stops the marquee for reduced-motion users", () => {
+    expect(PAGE_CSS).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.marquee\.overflow \.marquee-track \{\s*animation: none;\s*\}\s*\}/,
+    );
+  });
+
   it("names only the last card of a blocking chain in the tooltip", async () => {
     const { rowLabel } = await import("@/components/priority-tasks");
     const row = (blockers: { repo: string; number: number; lane: string }[], chained?: boolean) =>

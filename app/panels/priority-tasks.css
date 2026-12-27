@@ -189,6 +189,11 @@
   .marquee.overflow .marquee-track {
     animation: marquee-slide var(--marquee-time, 6s) linear infinite;
   }
+  @media (prefers-reduced-motion: reduce) {
+    .marquee.overflow .marquee-track {
+      animation: none;
+    }
+  }
   .marquee [inert] {
     pointer-events: none;
   }
