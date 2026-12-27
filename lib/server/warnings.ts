@@ -1,5 +1,6 @@
 import { clockDateTime, clockTime } from "../clock";
 import { GATE_RED_SECONDS, RUN_RED_SECONDS } from "../crew";
+import { AI_LOW_USD, aiPlanFindings, githubLimitFindings, portsFinding, sshFinding } from "../findings";
 import { ackKey, money } from "../format";
 import { webUrl } from "../links";
 import {
@@ -17,7 +18,7 @@ import { setupHref } from "../setup";
 import { isRead, type Job, type MachineRecord } from "../snapshot";
 import { usageOut } from "../toasts";
 import type { AiRow } from "./ai";
-import { AI_LOW_USD, unknownProviders } from "./ai";
+import { unknownProviders } from "./ai";
 import { commentKindsError } from "./comment-kinds";
 import { badConfigValues, type Config, isDay, repoNames, unknownConfigKeys } from "./config";
 import type { DeathRecord } from "./deaths";
@@ -25,12 +26,13 @@ import type { Domain } from "./domains";
 import { GATEWAY_SETTLE_S, GATEWAY_START_S, TICKER_STALE_S } from "./hermes";
 import { labelFailureRows } from "./label-failures";
 import type { GithubLimit } from "./machines";
-import { exposedSockets } from "./network";
 import type { Checked } from "./services";
 import type { VendorRow } from "./vendors";
 import type { XUsage } from "./x";
 
 export type Warning = PrioritySourceRow;
+
+const findingRow = (fields: Warning): Warning => ({ ...fields, parts: { fact: fields.text } });
 
 const cardWarning = (
   kind: string,
@@ -45,6 +47,7 @@ const cardWarning = (
 };
 
 const JOB_LATE_S = 10 * 60;
+const PORTS_SHOWN = 10;
 
 const providerName = (p: string) => ({ nous: "Nous", anthropic: "Anthropic" })[p] ?? p;
 
@@ -591,21 +594,23 @@ export function warnings(w: WarningInputs): Warning[] {
           ),
         );
     }
-    const open = exposedSockets(m);
-    if (open.length) {
-      const shown = open.slice(0, 10).map((s) => `${s.proto} ${s.port}`);
-      const rest = open.length - shown.length;
-      push({
-        group: "security",
-        level: "error",
-        text: `${open.length === 1 ? "1 port" : `${open.length} ports`} on ${m.name} ${open.length === 1 ? "is" : "are"} open to anyone on the internet: ${shown.join(", ")}${rest ? `, and ${rest} more (see the Network page)` : ""}`,
-      });
+    const open = portsFinding(m.name, m.network);
+    if (open) {
+      const shown = open.ports.slice(0, PORTS_SHOWN);
+      const rest = open.count - shown.length;
+      push(
+        findingRow({
+          group: "security",
+          level: "error",
+          text: `${open.count === 1 ? "1 port" : `${open.count} ports`} on ${m.name} ${open.count === 1 ? "is" : "are"} open to anyone on the internet: ${shown.join(", ")}${rest ? `, and ${rest} more (see the Network page)` : ""}`,
+        }),
+      );
     }
-    const ssh = m.network?.ssh;
-    if (ssh?.source === "sshd -T" && ssh.passwordauthentication)
-      push({ group: "security", level: "error", text: `SSH on ${m.name}: password authentication is on` });
-    if (ssh?.source === "sshd -T" && ssh.permitrootlogin)
-      push({ group: "security", level: "error", text: `SSH on ${m.name}: root login is on` });
+    const ssh = sshFinding(m.name, m.network);
+    if (ssh?.flags.includes("passwordauthentication"))
+      push(findingRow({ group: "security", level: "error", text: `SSH on ${m.name}: password authentication is on` }));
+    if (ssh?.flags.includes("permitrootlogin"))
+      push(findingRow({ group: "security", level: "error", text: `SSH on ${m.name}: root login is on` }));
   }
   for (const [k, where] of byScript) {
     const [script, machine] = JSON.parse(k);
@@ -655,17 +660,16 @@ export function warnings(w: WarningInputs): Warning[] {
         text: `The HTTPS certificate of ${d.name} runs out in ${d.ssl_days} days`,
       });
   }
-  for (const [k, name] of [
-    ["graphql", "GraphQL"],
-    ["core", "REST"],
-  ] as const) {
-    const g = w.github[k];
-    if (g && g.limit - g.used < 500)
-      push({
+  const GITHUB_LIMIT_NAMES = { graphql: "GraphQL", core: "REST" } as const;
+  for (const found of githubLimitFindings(w.github)) {
+    if (!found.low) continue;
+    push(
+      findingRow({
         group: "money",
         level: "error",
-        text: `GitHub ${name} limit nearly gone: ${Math.max(0, g.limit - g.used)} of ${g.limit} left`,
-      });
+        text: `GitHub ${GITHUB_LIMIT_NAMES[found.name]} limit nearly gone: ${found.left} of ${found.limit} left`,
+      }),
+    );
   }
   const ga = w.github.actions;
   const overActions = Boolean(ga?.used != null && ga.limit && ga.used >= ga.limit);
@@ -744,17 +748,20 @@ export function warnings(w: WarningInputs): Warning[] {
       text: `Every routine that reads X ${xc < 0.005 ? "has stopped: the X API credits ran out" : `will stop soon: $${xc.toFixed(2)} of X API credits left`}`,
       url: "https://console.x.com",
     });
-  const metered = w.ai.filter((a) => a.left != null || a.windows?.length);
-  if (metered.length && metered.every((a) => a.out))
-    push({
-      group: "limits",
-      level: "error",
-      text: `Every AI plan is out: ${metered.map((a) => a.provider).join(", ")}. The lanes stop until one resets.`,
-    });
+  const plans = aiPlanFindings(w.ai);
+  const metered = plans.filter((f) => f.left != null || f.windows.length);
+  if (metered.length && metered.every((f) => f.out))
+    push(
+      findingRow({
+        group: "limits",
+        level: "error",
+        text: `Every AI plan is out: ${metered.map((f) => f.provider).join(", ")}. The lanes stop until one resets.`,
+      }),
+    );
   else
-    for (const a of w.ai) {
-      const spent = usageOut(a);
-      if (spent) push({ group: "limits", level: "error", text: spent, ...(a.link ? { url: a.link } : {}) });
+    for (const f of plans) {
+      const spent = usageOut(f);
+      if (spent) push(findingRow({ group: "limits", level: "error", text: spent, ...(f.link ? { url: f.link } : {}) }));
     }
   if (w.jog?.error)
     push(

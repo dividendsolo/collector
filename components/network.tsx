@@ -1,6 +1,7 @@
 "use client";
 
 import { type Check, isMac, securityChecks, WHY_OPEN, worst } from "@/lib/checks";
+import { isInternet, portsFinding } from "@/lib/findings";
 import { bytes } from "@/lib/format";
 import { READ_INTERVALS } from "@/lib/intervals";
 import type {
@@ -56,7 +57,7 @@ function accessibleTo(
     ],
   };
   const plus = s.tailnet ? [tailnet] : [];
-  if (s.reach === "internet")
+  if (isInternet(s))
     return [
       {
         cls: "failed",
@@ -405,7 +406,7 @@ function Machine({ m }: { m: MachineNetwork }) {
   const sockets = m.network?.sockets || [];
   const connections = m.network?.connections || [];
   const firsts = firstOfProcess(connections);
-  const open = sockets.filter((s) => s.reach === "internet").length;
+  const open = portsFinding(m.name, m.network)?.count ?? 0;
   const facts = networkFacts(m.network?.networks);
   const title = m.local ? `${m.name} (this machine)` : m.name;
   return (
@@ -483,9 +484,7 @@ function Machine({ m }: { m: MachineNetwork }) {
               {groupPorts(sockets).map((g, i, all) => (
                 <SocketRow
                   key={g.key}
-                  anchor={
-                    all.findIndex((x) => x.first.reach === "internet") === i ? `ports:${m.name}:internet` : undefined
-                  }
+                  anchor={all.findIndex((x) => isInternet(x.first)) === i ? `ports:${m.name}:internet` : undefined}
                   g={g}
                   machine={m.name}
                   fw={m.network?.firewall}

@@ -1,4 +1,8 @@
+import { portsFinding, sshFinding } from "./findings";
+
 export type Level = "green" | "amber" | "red" | "grey";
+
+const OPEN_SHOWN = 4;
 
 export const WHY_OPEN: Record<string, string> = {
   tailscaled:
@@ -201,10 +205,11 @@ export function securityChecks(machine: string, net: NetworkIn | null | undefine
   }
 
   if (net?.ssh?.source) {
-    const real = net.ssh.source === "sshd -T";
+    const finding = sshFinding(machine, net);
+    const real = !!finding;
     const on: string[] = [];
-    if (net.ssh.passwordauthentication) on.push("password logins");
-    if (net.ssh.permitrootlogin) on.push("root login");
+    if (finding?.flags.includes("passwordauthentication")) on.push("password logins");
+    if (finding?.flags.includes("permitrootlogin")) on.push("root login");
     out.push({
       id: id("ssh"),
       label: "SSH password / root login",
@@ -212,7 +217,7 @@ export function securityChecks(machine: string, net: NetworkIn | null | undefine
       problem: `SSH allows ${on.join(" and ")}`,
       level: !real ? "grey" : on.length ? "red" : "green",
       about: !real
-        ? "Collector could not read sshd's own settings (sudo sshd -T); the config file alone can be overridden."
+        ? "Collector could not read sshd's own settings (sudo sshd dump); the config file alone can be overridden."
         : on.length
           ? `sshd lets ${on.join(" and ")} in: a guessed or leaked password is enough to get a shell.`
           : "sshd takes keys only, and root cannot log in.",
@@ -239,7 +244,7 @@ export function securityChecks(machine: string, net: NetworkIn | null | undefine
   }
 
   const ports = net?.sockets || [];
-  const open = unique(ports.filter((s) => s.reach === "internet").map((s) => `${s.proto} ${s.port}`));
+  const open = portsFinding(machine, net)?.ports ?? [];
   const walledRows = ports.filter((s) => s.reach === "firewalled");
   const walled = unique(walledRows.map((s) => `${s.proto} ${s.port}`));
   const why = unique(
@@ -252,7 +257,7 @@ export function securityChecks(machine: string, net: NetworkIn | null | undefine
     label: "Ports open to the internet",
     problem: `${open.length === 1 ? "1 port is" : `${open.length} ports are`} open to the internet`,
     value: open.length
-      ? `${open.length}: ${open.slice(0, 4).join(", ")}${open.length > 4 ? ", …" : ""}`
+      ? `${open.length}: ${open.slice(0, OPEN_SHOWN).join(", ")}${open.length > OPEN_SHOWN ? ", …" : ""}`
       : walled.length
         ? `0, and ${walled.length} firewalled: ${walled.join(", ")}`
         : "0",

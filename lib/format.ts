@@ -1,4 +1,5 @@
 import { clockTime, clockTimeZone, dateTime } from "./clock";
+import { AI_LOW_PERCENT } from "./findings";
 
 export const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -176,8 +177,6 @@ export function moneyParts(text: string): { text: string; money: boolean }[] {
 export function fetchedText(at: number | null | undefined): string {
   return at ? `Fetched ${clockTime(at * 1000, { hour: "numeric", minute: "2-digit", second: "2-digit" })}` : "";
 }
-
-export const AI_LOW_PERCENT = 10;
 
 export const limitLow = (used: number) => 100 - used <= AI_LOW_PERCENT;
 
