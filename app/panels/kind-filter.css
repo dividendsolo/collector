@@ -30,8 +30,8 @@
     border-radius: 999px;
     cursor: pointer;
     transition:
-      color var(--duration-hover) var(--ease-out),
-      background-color var(--duration-hover) var(--ease-out),
+      color var(--duration-hover) ease,
+      background-color var(--duration-hover) ease,
       transform var(--duration-press) var(--ease-out);
   }
   @media (hover: hover) and (pointer: fine) {
