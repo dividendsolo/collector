@@ -17,10 +17,6 @@
     cursor: pointer;
     transition: background var(--duration-hover) var(--ease-out);
   }
-  .theme-toggle:hover {
-    color: var(--text);
-    background: var(--hover);
-  }
   .theme-toggle:active {
     color: var(--text);
     background: var(--panel-2);
@@ -32,11 +28,17 @@
     color: var(--faint);
   }
 
-  .theme-toggle:hover svg.i {
+  .theme-toggle:active svg.i {
     color: var(--text);
   }
 
-  .theme-toggle:active svg.i {
-    color: var(--text);
+  @media (hover: hover) and (pointer: fine) {
+    .theme-toggle:hover {
+      color: var(--text);
+      background: var(--hover);
+    }
+    .theme-toggle:hover svg.i {
+      color: var(--text);
+    }
   }
 }
