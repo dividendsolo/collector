@@ -83,7 +83,7 @@ describe("the update bar moves while an update is running (collector#61)", () =>
     const sheen = rule(".update-bar.working::after");
     expect(sheen).toContain("position: absolute;");
     expect(sheen).toContain("pointer-events: none;");
-    expect(sheen).toMatch(/animation:\s*update-sheen\s+\S+\s+var\(--ease-in-out\)\s+infinite;/);
+    expect(sheen).toMatch(/animation:\s*update-sheen\s+\S+\s+linear\s+infinite;/);
     expect(sheen).toContain("var(--blue)");
     expect(sheen).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|oklch\(/i);
   });

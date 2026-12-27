@@ -2,13 +2,16 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { and, asc, eq, gt, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { attachmentPath } from "./attachments";
 import { DATA, openStore, type Store } from "./db";
 import { MODE_ONE_SEQUENCE, readNumberMode, writeNumberMode } from "./mode";
 import { attachments, cardOldNames, cards, events, labels, links, repoFloors } from "./schema";
 
 type Reader = Pick<Store, "select">;
+
+const BUSY_STATUSES = ["agent-in-progress", "verify-in-progress", "merging"];
+const BUSY_LABELS = ["agent-reviewing", "waiting-check"];
 
 interface Change {
   id: number;
@@ -92,25 +95,44 @@ const oldNameCount = (db: Reader): number => {
   return Number(row?.count ?? 0);
 };
 
+const claimed = (now: number) =>
+  and(isNotNull(cards.claimHolder), or(isNull(cards.claimExpires), gt(cards.claimExpires, now)));
+
 const liveClaim = (db: Reader, now: number) =>
   db
     .select({ repo: cards.repo, number: cards.number, holder: cards.claimHolder })
     .from(cards)
-    .where(and(isNotNull(cards.claimHolder), or(isNull(cards.claimExpires), gt(cards.claimExpires, now))))
+    .where(claimed(now))
     .limit(1)
     .get();
 
-const validate = (db: Reader, start: number, now: number): void => {
+const busyIds = (db: Reader, now: number): Set<number> => {
+  const labelled = db.select({ id: labels.cardId }).from(labels).where(inArray(labels.label, BUSY_LABELS));
+  const rows = db
+    .select({ id: cards.id })
+    .from(cards)
+    .where(
+      and(
+        ne(cards.status, "closed"),
+        or(claimed(now), inArray(cards.status, BUSY_STATUSES), inArray(cards.id, labelled)),
+      ),
+    )
+    .all();
+  return new Set(rows.map((row) => row.id));
+};
+
+const validate = (db: Reader, start: number, now: number, skipBusy: boolean): void => {
   if (readNumberMode(db) === MODE_ONE_SEQUENCE || oldNameCount(db) > 0)
     throw new Error("this store has already been moved to one sequence");
-  const claim = liveClaim(db, now);
+  const claim = skipBusy ? undefined : liveClaim(db, now);
   if (claim) throw new Error(`${claim.repo}#${claim.number} has a live claim held by ${claim.holder ?? "someone"}`);
   const highest = highestNumber(db);
   if (start <= highest)
     throw new Error(`--start ${start} must be above every number in the store; the highest is ${highest}`);
 };
 
-const changesOf = (db: Reader, start: number): Change[] => {
+const changesOf = (db: Reader, start: number, now: number, skipBusy: boolean): Change[] => {
+  const busy = skipBusy ? busyIds(db, now) : new Set<number>();
   const open = db
     .select({
       id: cards.id,
@@ -123,7 +145,7 @@ const changesOf = (db: Reader, start: number): Change[] => {
     .where(ne(cards.status, "closed"))
     .orderBy(asc(cards.createdAt), asc(cards.id))
     .all();
-  return open.map((card, index) => ({ ...card, newNumber: start + index }));
+  return open.filter((card) => !busy.has(card.id)).map((card, index) => ({ ...card, newNumber: start + index }));
 };
 
 const fileDigest = (path: string): { readable: boolean; hash: string | null; bytes: number | null } => {
@@ -297,13 +319,20 @@ const reverseMoves = (moved: { from: string; to: string }[]): void => {
   }
 };
 
-const renumber = (db: Store, filesRoot: string, start: number, who: string, now: number): Change[] => {
+const renumber = (
+  db: Store,
+  filesRoot: string,
+  start: number,
+  who: string,
+  now: number,
+  skipBusy: boolean,
+): Change[] => {
   const moved: { from: string; to: string }[] = [];
   let committed = false;
   try {
     const plan = db.transaction((tx) => {
-      validate(tx, start, now);
-      const changes = changesOf(tx, start);
+      validate(tx, start, now, skipBusy);
+      const changes = changesOf(tx, start, now, skipBusy);
       const before = snapshot(tx, filesRoot);
       for (const change of changes) moveFolder(filesRoot, change.repo, change.number, change.newNumber, moved);
       for (const change of changes) {
@@ -349,6 +378,7 @@ const { values } = parseArgs({
   options: {
     start: { type: "string" },
     "dry-run": { type: "boolean", default: false },
+    "skip-busy": { type: "boolean", default: false },
     db: { type: "string" },
     files: { type: "string" },
     who: { type: "string" },
@@ -367,6 +397,7 @@ if (!Number.isSafeInteger(start) || start < 1) refuse("--start takes a whole num
 
 const now = Date.now();
 const who = values.who ?? "renumber";
+const skipBusy = values["skip-busy"] ?? false;
 const dbPath = values.db ?? Bun.env.CARD_STORE_DB ?? join(DATA, "cards.db");
 const filesRoot = values.files ?? Bun.env.CARD_STORE_FILES ?? join(dirname(dbPath), "files");
 const db = openStore(dbPath);
@@ -374,10 +405,10 @@ const db = openStore(dbPath);
 try {
   let changes: Change[];
   if (values["dry-run"]) {
-    validate(db, start, now);
-    changes = changesOf(db, start);
+    validate(db, start, now, skipBusy);
+    changes = changesOf(db, start, now, skipBusy);
   } else {
-    changes = renumber(db, filesRoot, start, who, now);
+    changes = renumber(db, filesRoot, start, who, now, skipBusy);
   }
   for (const change of changes) console.log(`${change.repo}#${change.number} -> ${change.repo}#${change.newNumber}`);
 } catch (error) {

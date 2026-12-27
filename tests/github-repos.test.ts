@@ -96,17 +96,17 @@ describe("a repo's card on the Analytics page", () => {
     expect(html).toContain(
       '<a class="an-card repo" href="https://github.com/acme/tool" target="_blank" rel="noopener">',
     );
-    expect(html).toMatch(/<span class="an-card-name">tool<\/span>/);
+    expect(html).toMatch(/<span class="an-card-name" title="[^"]*">tool<\/span>/);
     expect(html).toMatch(/<svg class="gh-mark"[^>]*aria-label="GitHub repo"/);
   });
 
-  it("draws the views per day, and shows unique visitors, stars, forks and downloads", () => {
+  it("draws the views per day, and shows unique visitors, stars, forks, unique cloners and downloads", () => {
     expect(html).toContain('class="spark-line"');
     expect(html).toContain("<strong>95</strong> visitors");
     expect(html).toContain("<strong>26</strong> stars");
     expect(html).toContain("<strong>4</strong> forks");
     expect(html).toContain("<strong>23</strong> downloads");
-    expect(html).not.toContain("cloner");
+    expect(html).toContain("<strong>224</strong> cloners");
   });
 
   it("says one download, not one downloads", () => {
@@ -122,9 +122,10 @@ describe("a repo's card on the Analytics page", () => {
       );
   });
 
-  it("says the window is GitHub's own 14 days for visitors and all-time for the rest", () => {
-    expect(html).toContain("visitors: last 14 days, GitHub");
-    expect(html).toContain("stars, forks, downloads: all-time");
+  it("leaves the time window off the card, and still says why a repo did not read", () => {
+    expect(html).not.toContain("last 14 days");
+    const failed = renderToStaticMarkup(createElement(RepoCards, { repos: [{ ...repo, error: "no answer" }] }));
+    expect(failed).toContain('<span class="an-card-hint">no answer</span>');
   });
 
   it("places the mark in the card's top right corner", () => {

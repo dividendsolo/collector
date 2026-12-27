@@ -205,13 +205,19 @@
     opacity: 0;
   }
 
-  .flow-box.live .flow-count {
-    animation: flow-count-in var(--duration-fade) var(--ease-out);
+  .flow-canvas[data-settled] .flow-box.live .flow-count {
+    transition:
+      opacity var(--duration-fade) var(--ease-out),
+      transform var(--duration-fade) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.9);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .flow-box.live .flow-count {
-      animation: none;
+    .flow-canvas[data-settled] .flow-box.live .flow-count {
+      transition: none;
     }
   }
 
