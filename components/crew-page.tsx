@@ -2,6 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import {
+  type CardRef,
   type CrewExit,
   type CrewHandoff,
   type CrewRow,
@@ -11,10 +12,13 @@ import {
   foremanFigureKey,
   type HandoffFlight,
   handoffFlights,
+  type IdleCrewRow,
   landExit,
   landFlight,
   leavingRows,
   ticking,
+  type WaitingCrewRow,
+  type WorkingCrewRow,
 } from "@/lib/crew";
 import { useSince } from "./crew";
 import { BuilderFigure, ForemanFigure, ReviewerFigure, VerifyFigure } from "./crew-figure";
@@ -95,21 +99,75 @@ export function HandoffDots({
   );
 }
 
+const noSuchState = (state: never): never => {
+  throw new Error(`unexpected crew state: ${String(state)}`);
+};
+
+const cardOf = (row: CrewRow): CardRef | undefined => {
+  switch (row.state) {
+    case "working":
+    case "waiting":
+      return row.card;
+    case "free":
+    case "idle":
+    case "paused":
+    case "unreachable":
+      return undefined;
+  }
+};
+
+const secondsOf = (row: CrewRow): number => {
+  switch (row.state) {
+    case "working":
+    case "waiting":
+      return row.seconds ?? 0;
+    case "free":
+    case "idle":
+    case "paused":
+    case "unreachable":
+      return 0;
+  }
+};
+
 function factsOf(row: CrewRow): [string, string][] {
   const facts: [string, string][] = [["Machine", row.machine]];
-  if (row.profile) facts.push(["Profile", row.profile]);
-  if (row.state === "unreachable") facts.push(["Status", "unreachable"]);
-  if (row.reason) facts.push(["Reason", row.reason]);
-  if (row.state === "paused") facts.push(["Status", "paused"]);
-  if (row.state === "idle") facts.push(["Status", "not running"]);
-  return facts;
+  switch (row.state) {
+    case "working":
+    case "waiting":
+      if (row.profile) facts.push(["Profile", row.profile]);
+      return facts;
+    case "free":
+      return facts;
+    case "idle":
+      facts.push(["Status", "not running"]);
+      return facts;
+    case "paused":
+      if (row.profile) facts.push(["Profile", row.profile]);
+      facts.push(["Status", "paused"]);
+      return facts;
+    case "unreachable":
+      facts.push(["Status", "unreachable"], ["Reason", row.reason]);
+      return facts;
+    default:
+      return noSuchState(row);
+  }
 }
 
-function noteOf(row: CrewRow): string {
-  if (row.state === "free") return "free";
-  if (row.state === "unreachable") return "unreachable";
-  if (row.state === "paused") return "paused";
-  return row.now;
+function noteOf(row: CrewRow, state: CrewRow["state"] = row.state): string {
+  switch (state) {
+    case "free":
+      return "free";
+    case "unreachable":
+      return "unreachable";
+    case "paused":
+      return "paused";
+    case "working":
+    case "waiting":
+    case "idle":
+      return row.now;
+    default:
+      return noSuchState(state);
+  }
 }
 
 export function CrewFigure({
@@ -126,9 +184,9 @@ export function CrewFigure({
   onLeft?: (key: string) => void;
 }) {
   const Art = FIGURES[row.figure];
-  const card = handoff ? handoff.previous : (row.card ?? null);
-  const state = handoff && !handoff.previous ? "free" : row.state;
-  const note = noteOf({ ...row, state });
+  const card = handoff ? handoff.previous : (cardOf(row) ?? null);
+  const state: CrewRow["state"] = handoff && !handoff.previous ? "free" : row.state;
+  const note = noteOf(row, state);
   return (
     <div
       className={`crew-figure crew-page-crew-figure ${state}`}
@@ -152,7 +210,7 @@ export function CrewFigure({
       ) : card ? (
         <>
           <RepoCard repo={card.repo} number={card.number} />
-          {handoff ? null : <span className="crew-figure-note">{ticking(row.seconds ?? 0, since)}</span>}
+          {handoff ? null : <span className="crew-figure-note">{ticking(secondsOf(row), since)}</span>}
         </>
       ) : (
         <span className="crew-figure-note">{note}</span>

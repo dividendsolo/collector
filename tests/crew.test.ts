@@ -4,7 +4,20 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { clockTime } from "@/lib/clock";
-import { type CrewMachine, crewFigures, crewRows, gateSections, POSITION_ICONS, sectionStates } from "@/lib/crew";
+import {
+  type CrewMachine,
+  crewFigures,
+  crewRows,
+  type FreeCrewRow,
+  gateSections,
+  type IdleCrewRow,
+  type PausedCrewRow,
+  POSITION_ICONS,
+  sectionStates,
+  type UnreachableCrewRow,
+  type WaitingCrewRow,
+  type WorkingCrewRow,
+} from "@/lib/crew";
 import { PAGE_CSS } from "./page-css";
 
 const savedTZ = process.env.TZ;
@@ -88,8 +101,11 @@ describe("the Crew panel's rows (collector#231)", () => {
       ["buildbox", "reviewer", "agent", "☕ getting coffee"],
       ["workmac", "waiting crew", "agent, hourly", "last 10:22 AM | next 2:54 PM"],
     ]);
-    expect(rows.find((r) => r.position === "builder 1")?.card).toEqual({ repo: "situation", number: 920 });
-    expect(rows.find((r) => r.position === "foreman")?.card).toBeUndefined();
+    expect((rows.find((r) => r.position === "builder 1") as WorkingCrewRow | undefined)?.card).toEqual({
+      repo: "situation",
+      number: 920,
+    });
+    expect((rows.find((r) => r.position === "foreman") as { card?: unknown } | undefined)?.card).toBeUndefined();
   });
 
   it("gives every position a one-sentence job description for its hover", () => {
@@ -104,7 +120,7 @@ describe("the Crew panel's rows (collector#231)", () => {
       const rows = crewRows([m] as unknown as CrewMachine[], NOW);
       expect(rows.length).toBeGreaterThanOrEqual(1);
       for (const r of rows) expect(r.now).toBe("unreachable");
-      expect(rows[0].card).toBeUndefined();
+      expect((rows[0] as { card?: unknown }).card).toBeUndefined();
     }
   });
 
@@ -208,7 +224,7 @@ describe("the long-running foreman's row says what it is doing, not its last run
     crewRows(
       [{ name: "workmac", jobs: [FOREMAN], crew: { paused: false, slots: [], foreman } }] as unknown as CrewMachine[],
       NOW,
-    ).find((r) => r.position === "foreman");
+    ).find((r) => r.position === "foreman") as IdleCrewRow | undefined;
 
   it("shows the foreman's newest line in Doing now, with no last and next", () => {
     const row = foremanRow({ doing: "nothing to review or build", at: nowS - 30 });
@@ -272,7 +288,10 @@ describe("Doing now says what the crew is actually doing (collector#310)", () =>
   });
 
   const builderRow = (m: object) => {
-    const r = crewRows([m] as unknown as CrewMachine[], NOW).find((row) => row.position === "builder 1");
+    const r = crewRows([m] as unknown as CrewMachine[], NOW).find((row) => row.position === "builder 1") as
+      | WorkingCrewRow
+      | WaitingCrewRow
+      | undefined;
     if (!r) throw new Error("no builder 1 row");
     return r;
   };
@@ -318,18 +337,26 @@ describe("Doing now says what the crew is actually doing (collector#310)", () =>
 describe("the merged Doing now column keeps what Filled by carried (collector#310)", () => {
   it("carries a held slot's profile, and no cadence: the two times say it (the owner, 2026-12-04)", () => {
     const rows = crewRows([WORKMAC] as unknown as CrewMachine[], NOW);
-    const at = (position: string) => rows.find((r) => r.position === position);
-    expect(at("builder 1")?.profile).toBe("situation-builder");
-    expect(at("builder 2")?.profile).toBeUndefined();
-    expect(at("foreman")?.cadence).toBeUndefined();
-    expect(at("waiting crew")?.cadence).toBeUndefined();
+    const at = (position: string) =>
+      rows.find((r) => r.position === position) as
+        | WorkingCrewRow
+        | WaitingCrewRow
+        | FreeCrewRow
+        | UnreachableCrewRow
+        | PausedCrewRow
+        | IdleCrewRow
+        | undefined;
+    expect((at("builder 1") as WorkingCrewRow | undefined)?.profile).toBe("situation-builder");
+    expect((at("builder 2") as { profile?: string } | undefined)?.profile).toBeUndefined();
+    expect((at("foreman") as (IdleCrewRow & { cadence?: string }) | undefined)?.cadence).toBeUndefined();
+    expect((at("waiting crew") as (IdleCrewRow & { cadence?: string }) | undefined)?.cadence).toBeUndefined();
   });
 
   it("carries no profile or cadence for an unreachable machine", () => {
     const rows = crewRows([{ ...WORKMAC, error: "down" }] as unknown as CrewMachine[], NOW);
     for (const r of rows) {
-      expect(r.profile).toBeUndefined();
-      expect(r.cadence).toBeUndefined();
+      expect((r as { profile?: string }).profile).toBeUndefined();
+      expect((r as { cadence?: string }).cadence).toBeUndefined();
     }
   });
 });
@@ -518,7 +545,9 @@ describe("a card in the merge step", () => {
   };
 
   it("keeps the reviewer's own row: the merge is the script's work, so the row waits", () => {
-    const row = crewRows([merging] as unknown as CrewMachine[], NOW).find((r) => r.position === "reviewer");
+    const row = crewRows([merging] as unknown as CrewMachine[], NOW).find((r) => r.position === "reviewer") as
+      | WaitingCrewRow
+      | undefined;
     if (!row) throw new Error("no reviewer row");
     expect(row.icon).toBe("reviewer");
     expect(row.position).toBe("reviewer");
@@ -550,7 +579,7 @@ describe("a card in the verify step", () => {
 
   it("gives the gate its own row with the gate icon, its check, its card and its time, and leaves every builder free", () => {
     const rows = crewRows([verifying] as unknown as CrewMachine[], NOW);
-    const gate = rows.find((r) => r.position === "gate");
+    const gate = rows.find((r) => r.position === "gate") as WorkingCrewRow | undefined;
     expect(gate?.icon).toBe("gate");
     expect(gate?.figure).toBe("verify");
     expect(gate?.state).toBe("working");
@@ -560,7 +589,7 @@ describe("a card in the verify step", () => {
     expect(gate?.tip).toMatch(/verify gate/i);
     const builders = rows.filter((r) => r.position.startsWith("builder"));
     expect(builders).toHaveLength(2);
-    expect(builders.every((r) => r.state === "free" && !r.gate)).toBe(true);
+    expect(builders.every((r) => r.state === "free" && !(r as { gate?: unknown }).gate)).toBe(true);
   });
 
   it("draws the gate icon and the check in Doing now, never a gate check on a builder row", async () => {
@@ -595,7 +624,9 @@ describe("a card in the verify step", () => {
       ...verifying,
       crew: { ...verifying.crew, gates: [{ repo: "beacon", card: 736, seconds: 120, waitingForGate: true }] },
     };
-    const gate = crewRows([queued] as unknown as CrewMachine[], NOW).find((r) => r.position === "gate");
+    const gate = crewRows([queued] as unknown as CrewMachine[], NOW).find((r) => r.position === "gate") as
+      | WorkingCrewRow
+      | undefined;
     expect(gate?.now).toBe("waiting for the gate beacon#736 | 2 min");
     expect(gate?.gate).toBeUndefined();
   });
@@ -636,7 +667,10 @@ describe("the foreman row while GitHub pauses this machine's calls", () => {
   const back = clockTime(new Date(until * 1000).toISOString(), { hour: "numeric", minute: "2-digit" });
 
   it("says the foreman waits on GitHub, and until when, in the page's own clock", () => {
-    const foreman = crewRows([paused] as unknown as CrewMachine[], NOW).find((r) => r.position === "foreman");
+    const foreman = crewRows([paused] as unknown as CrewMachine[], NOW).find((r) => r.position === "foreman") as
+      | IdleCrewRow
+      | PausedCrewRow
+      | undefined;
     expect(foreman?.now).toBe(`waiting on GitHub (rate limit), back at ${back}`);
     expect(foreman?.wait).toBe(true);
   });
@@ -646,7 +680,9 @@ describe("the foreman row while GitHub pauses this machine's calls", () => {
       ...WORKMAC,
       crew: { ...WORKMAC.crew, gh: [{ kind: "rest", why: "secondary", until: until - 600 }] },
     };
-    const foreman = crewRows([over] as unknown as CrewMachine[], NOW).find((r) => r.position === "foreman");
+    const foreman = crewRows([over] as unknown as CrewMachine[], NOW).find((r) => r.position === "foreman") as
+      | IdleCrewRow
+      | undefined;
     expect(foreman?.now).toBe("last 1:59 PM | next 2:01 PM");
     expect(foreman?.wait).toBeUndefined();
   });
@@ -697,7 +733,7 @@ describe("the row state the Crew page reads (collector#506)", () => {
       NOW,
     );
     expect(rows.every((r) => r.state === "unreachable")).toBe(true);
-    expect(rows.every((r) => r.reason === "ssh: connect timed out")).toBe(true);
+    expect(rows.every((r) => (r as UnreachableCrewRow).reason === "ssh: connect timed out")).toBe(true);
   });
 });
 
@@ -736,7 +772,7 @@ describe("a card being verified or merged never redraws its agent (collector#554
       ] as unknown as CrewMachine[],
       NOW,
     );
-    const row = rows.find((r) => r.position === "builder 2");
+    const row = rows.find((r) => r.position === "builder 2") as WaitingCrewRow | undefined;
     expect(row?.icon).toBe("builder");
     expect(row?.state).toBe("waiting");
     expect(row?.step).toBe("verifying");
@@ -759,7 +795,7 @@ describe("a card being verified or merged never redraws its agent (collector#554
       ] as unknown as CrewMachine[],
       NOW,
     );
-    const row = rows.find((r) => r.position === "reviewer");
+    const row = rows.find((r) => r.position === "reviewer") as WorkingCrewRow | undefined;
     expect(row?.icon).toBe("reviewer");
     expect(row?.state).toBe("waiting");
     expect(row?.step).toBe("merging");
@@ -790,11 +826,19 @@ describe("a card being verified or merged never redraws its agent (collector#554
 
   it("puts each builder's slot number on its icon, and none on the reviewer or the foreman", async () => {
     const rows = crewRows([WORKMAC] as unknown as CrewMachine[], NOW);
-    const at = (position: string) => rows.find((r) => r.position === position);
-    expect(at("builder 1")?.number).toBe("1");
-    expect(at("builder 2")?.number).toBe("2");
-    expect(at("reviewer")?.number).toBeUndefined();
-    expect(at("foreman")?.number).toBeUndefined();
+    const at = (position: string) =>
+      rows.find((r) => r.position === position) as
+        | WorkingCrewRow
+        | WaitingCrewRow
+        | FreeCrewRow
+        | UnreachableCrewRow
+        | PausedCrewRow
+        | IdleCrewRow
+        | undefined;
+    expect((at("builder 1") as WorkingCrewRow | undefined)?.number).toBe("1");
+    expect((at("builder 2") as FreeCrewRow | undefined)?.number).toBe("2");
+    expect((at("reviewer") as WorkingCrewRow | undefined)?.number).toBeUndefined();
+    expect((at("foreman") as { number?: string } | undefined)?.number).toBeUndefined();
     const { CrewPanel } = await import("@/components/crew");
     live.machines = [WORKMAC];
     const html = renderToStaticMarkup(createElement(CrewPanel));
@@ -848,7 +892,9 @@ describe("the waiting crew names the card it checks now (collector#568)", () => 
   };
   const triaging = { ...WORKMAC, jobs: [FOREMAN, WAITING], crew: { ...WORKMAC.crew, waiting: step } };
   const crewRow = (m: object) =>
-    crewRows([m] as unknown as CrewMachine[], NOW).find((r) => r.position === "waiting crew");
+    crewRows([m] as unknown as CrewMachine[], NOW).find((r) => r.position === "waiting crew") as
+      | WorkingCrewRow
+      | undefined;
 
   it("reads triaging and the card, with the batch and the card's place in it", () => {
     const row = crewRow(triaging);
@@ -917,7 +963,8 @@ describe("the waiting crew names the card it checks now (collector#568)", () => 
     ]);
     expect(facts[3][0]).toBe("Batch started");
     expect(lead).not.toContain("data-tip-items");
-    expect(crewRow(triaging)?.batchSeconds).toBe(600);
+    expect(crewRow(triaging)?.state).toBe("working");
+    expect((crewRow(triaging) as WorkingCrewRow | undefined)?.batchSeconds).toBe(600);
   });
 });
 
@@ -998,7 +1045,11 @@ describe("the running gate check's parts (collector#567)", () => {
     },
   });
   const gate = (parts?: object) =>
-    crewRows([machine(parts)] as unknown as CrewMachine[], NOW).find((r) => r.position === "gate")?.gate;
+    (
+      crewRows([machine(parts)] as unknown as CrewMachine[], NOW).find((r) => r.position === "gate") as
+        | WorkingCrewRow
+        | undefined
+    )?.gate;
 
   it("carries the running check's parts on the gate", () => {
     expect(gate({ done: 40, total: 100 })).toEqual({

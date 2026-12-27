@@ -33,9 +33,13 @@
     }
   }
   tr.checks-row {
-    transition: opacity var(--duration-glide) var(--ease-out);
+    transform-origin: top center;
+    transition:
+      opacity var(--duration-glide) var(--ease-out),
+      transform var(--duration-glide) var(--ease-out);
     @starting-style {
       opacity: 0;
+      transform: scale(0.97);
     }
   }
   tr.checks-row td {
@@ -346,6 +350,11 @@
   }
   @media (prefers-reduced-motion: reduce) {
     #proposal-form {
+      @starting-style {
+        transform: none;
+      }
+    }
+    tr.checks-row {
       @starting-style {
         transform: none;
       }

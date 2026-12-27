@@ -2,7 +2,8 @@
 
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  type CrewRow,
+  type CardRef,
+  type CrewRow as CrewRowUnion,
   crewRows,
   crewTone,
   type GateProgress,
@@ -10,6 +11,7 @@ import {
   gateItems,
   gateLabel,
   gateTone,
+  type IdleCrewRow,
   type ModelFallback,
   modelWhy,
   type QueuedGate,
@@ -17,6 +19,8 @@ import {
   saidNote,
   sectionStates,
   tickingShort,
+  type WaitingCrewRow,
+  type WorkingCrewRow,
 } from "@/lib/crew";
 import { duration } from "@/lib/format";
 import { cardKey, kindClass } from "@/lib/kinds";
@@ -30,15 +34,70 @@ import { RepoCard } from "./repo-mark";
 import { SetUpNote } from "./setup";
 import { Icon, type IconName, PanelHead, SkelRows } from "./ui";
 
+type CrewRow = CrewRowUnion & { session?: boolean };
+
+const noCrewState = (state: never): never => {
+  throw new Error(`unexpected crew state: ${String(state)}`);
+};
+
+type CrewModelFields = {
+  model?: string;
+  provider?: string;
+  profile?: string;
+  modelReason?: string;
+  modelFallback?: ModelFallback;
+  number?: string;
+  providerIcon?: string;
+  queued?: QueuedGate[];
+};
+
+const modelFields = (r: CrewRow): CrewModelFields => {
+  switch (r.state) {
+    case "working":
+      return {
+        model: r.model,
+        provider: r.provider,
+        profile: r.profile,
+        modelReason: r.modelReason,
+        modelFallback: r.modelFallback,
+        number: r.number,
+        providerIcon: r.providerIcon,
+        queued: r.queued,
+      };
+    case "waiting":
+    case "paused":
+      return {
+        model: r.model,
+        provider: r.provider,
+        profile: r.profile,
+        modelReason: r.modelReason,
+        modelFallback: r.modelFallback,
+        number: r.number,
+      };
+    case "free":
+    case "unreachable":
+      return { number: r.number };
+    case "idle":
+      return {};
+  }
+};
+
 function agentFacts(r: CrewRow, crewModel?: string, since = 0): string | undefined {
-  const why = modelWhy({ ...r, crewModel });
-  const longest = r.queued?.reduce((a, b) => (b.seconds > a.seconds ? b : a), r.queued[0]);
+  const f = modelFields(r);
+  const why = modelWhy({
+    model: f.model,
+    profile: f.profile,
+    modelReason: f.modelReason,
+    modelFallback: f.modelFallback,
+    crewModel,
+  });
+  const longest = f.queued?.reduce((a, b) => (b.seconds > a.seconds ? b : a), f.queued[0]);
   const facts: [string, string][] = [
-    ...(r.model ? ([["Model", r.model]] as [string, string][]) : []),
-    ...(r.provider ? ([["Provider", r.provider]] as [string, string][]) : []),
-    ...(r.profile ? ([["Profile", r.profile]] as [string, string][]) : []),
+    ...(f.model ? ([["Model", f.model]] as [string, string][]) : []),
+    ...(f.provider ? ([["Provider", f.provider]] as [string, string][]) : []),
+    ...(f.profile ? ([["Profile", f.profile]] as [string, string][]) : []),
     ...(why ? ([["Why this model", why]] as [string, string][]) : []),
-    ...(r.queued?.length ? ([["Queued", `${r.queued.length} waiting`]] as [string, string][]) : []),
+    ...(f.queued?.length ? ([["Queued", `${f.queued.length} waiting`]] as [string, string][]) : []),
     ...(longest
       ? ([
           [
@@ -51,14 +110,27 @@ function agentFacts(r: CrewRow, crewModel?: string, since = 0): string | undefin
   return facts.length ? JSON.stringify(facts) : undefined;
 }
 
-const notRunning = (r: CrewRow) => r.state === "idle" && !r.wait;
+const notRunning = (r: CrewRow) => {
+  switch (r.state) {
+    case "idle":
+      return !r.wait;
+    case "free":
+    case "paused":
+    case "unreachable":
+    case "working":
+    case "waiting":
+      return false;
+    default:
+      return noCrewState(r);
+  }
+};
 
 const pinned = (r?: CrewRow) => Boolean(r && (r.session || r.position === "waiting crew"));
 
-function IdleRow({ r, since }: { r: CrewRow; since: number }) {
+function IdleRow({ r, since }: { r: IdleCrewRow; since: number }) {
   const card = saidCard(r.now);
   return (
-    <span className="crew-idle" data-tip={r.nowTitle ?? r.now} data-tip-title={r.position} tabIndex={0}>
+    <span className="crew-idle" data-tip={r.now} data-tip-title={r.position} tabIndex={0}>
       {r.saidAt != null ? (
         <>
           <span className="sub">last</span>
@@ -315,15 +387,30 @@ function ProviderMarkIcon({
   );
 }
 
-const modelOf = (r: CrewRow) => ({
-  model: r.model,
-  provider: r.provider,
-  profile: r.profile,
-  reason: r.modelReason,
-  fallback: r.modelFallback,
-});
+const modelOf = (r: CrewRow) => {
+  const f = modelFields(r);
+  return {
+    model: f.model,
+    provider: f.provider,
+    profile: f.profile,
+    reason: f.modelReason,
+    fallback: f.modelFallback,
+  };
+};
 
-const pulsesModel = (r: CrewRow) => Boolean(r.card && (!r.gate || r.batch) && providerMark(r.model, r.provider));
+const pulsesModel = (r: CrewRow) => {
+  switch (r.state) {
+    case "working":
+      return Boolean(r.card && (!r.gate || r.batch) && providerMark(r.model, r.provider));
+    case "waiting":
+      return Boolean(r.card && providerMark(r.model, r.provider));
+    case "free":
+    case "idle":
+    case "paused":
+    case "unreachable":
+      return false;
+  }
+};
 
 function QueuedGates({ queued, since }: { queued: QueuedGate[]; since: number }) {
   return (
@@ -337,6 +424,212 @@ function QueuedGates({ queued, since }: { queued: QueuedGate[]; since: number })
         </span>
       ))}
     </span>
+  );
+}
+
+function CrewDoing({
+  r,
+  card,
+  since,
+  crewModel,
+  openQueues,
+}: {
+  r: WorkingCrewRow | WaitingCrewRow;
+  card: CardRef;
+  since: number;
+  crewModel?: string;
+  openQueues: Set<string>;
+}) {
+  const gate = r.state === "working" ? r.gate : undefined;
+  const batch = r.state === "working" ? r.batch : undefined;
+  const batchSeconds = r.state === "working" ? r.batchSeconds : undefined;
+  const queued = r.state === "working" ? r.queued : undefined;
+  return (
+    <span className={queued ? "crew-doing crew-queued" : "crew-doing"}>
+      <span className="crew-lead" {...(batch && gate ? batchTip(gate, batchSeconds) : {})}>
+        {gate && !batch ? null : pulsesModel(r) ? (
+          <ProviderMarkIcon {...modelOf(r)} crewModel={crewModel} pulse={livePhase(card.repo, card.number)} />
+        ) : (
+          <span className="crew-live" style={{ animationDelay: livePhase(card.repo, card.number) }} />
+        )}
+        {r.runWait ? (
+          <span className="crew-gate waiting crew-waiting">
+            <MarqueeStep label={runWait({ wait: r.runWait })} />
+          </span>
+        ) : gate && !batch ? (
+          <GateStep gate={gate} />
+        ) : (
+          <span className="crew-step" key={r.step}>
+            {r.step ?? ""}
+          </span>
+        )}
+      </span>
+      <span className="crew-card">
+        <RepoCard repo={card.repo} number={card.number} />
+      </span>
+      <span className="crew-time" data-tone={crewTone(r, since) || undefined}>
+        {r.seconds != null ? tickingShort(r.seconds, since) : r.elapsed}
+      </span>
+      {r.stepSeconds != null ? <span className="crew-step-time">{tickingShort(r.stepSeconds, since)}</span> : null}
+      {queued && openQueues.has(r.key) ? <QueuedGates queued={queued} since={since} /> : null}
+    </span>
+  );
+}
+
+function DoingCell({
+  r,
+  since,
+  crewModel,
+  openQueues,
+}: {
+  r: CrewRow;
+  since: number;
+  crewModel?: string;
+  openQueues: Set<string>;
+}) {
+  switch (r.state) {
+    case "working":
+      if (!r.card)
+        return (
+          <td colSpan={2} className={r.wait ? "wide crew-wide waiting crew-waiting" : "wide crew-wide"}>
+            {r.nowTitle ? <span title={r.nowTitle}>{r.now}</span> : r.now}
+          </td>
+        );
+      return (
+        <td colSpan={1} className={r.wait ? "wide crew-wide waiting crew-waiting" : "wide crew-wide"}>
+          <CrewDoing r={r} card={r.card} since={since} crewModel={crewModel} openQueues={openQueues} />
+        </td>
+      );
+    case "waiting":
+      if (!r.card)
+        return (
+          <td colSpan={2} className="wide crew-wide">
+            {r.now}
+          </td>
+        );
+      return (
+        <td colSpan={1} className="wide crew-wide">
+          <CrewDoing r={r} card={r.card} since={since} crewModel={crewModel} openQueues={openQueues} />
+        </td>
+      );
+    case "free":
+      return (
+        <td colSpan={2} className="wide">
+          {r.nowTitle ? <span title={r.nowTitle}>{r.now}</span> : r.now}
+        </td>
+      );
+    case "idle":
+      return (
+        <td colSpan={2} className={notRunning(r) ? "wide crew-wide" : "wide crew-wide waiting crew-waiting"}>
+          {notRunning(r) ? <IdleRow r={r} since={since} /> : r.now}
+        </td>
+      );
+    case "paused":
+    case "unreachable":
+      return (
+        <td colSpan={2} className={r.now === "unreachable" || r.now === "paused" ? "sub wide crew-wide" : "wide crew-wide"}>
+          {r.now}
+        </td>
+      );
+    default:
+      return noCrewState(r);
+  }
+}
+
+const cardOf = (r: CrewRow): CardRef | undefined => {
+  switch (r.state) {
+    case "working":
+    case "waiting":
+      return r.card;
+    case "free":
+    case "idle":
+    case "paused":
+    case "unreachable":
+      return undefined;
+  }
+};
+
+function CrewLine({
+  r,
+  index,
+  rows,
+  since,
+  crewModel,
+  kinds,
+  openQueues,
+  onToggle,
+}: {
+  r: CrewRow;
+  index: number;
+  rows: CrewRow[];
+  since: number;
+  crewModel?: string;
+  kinds: Record<string, string>;
+  openQueues: Set<string>;
+  onToggle: (key: string) => void;
+}) {
+  const card = cardOf(r);
+  const fields = modelFields(r);
+  return (
+    <Fragment>
+      {pinned(r) && !pinned(rows[index - 1]) ? (
+        <tr className="crew-filler">
+          <td colSpan={4} />
+        </tr>
+      ) : null}
+      <tr
+        className={
+          [pinned(r) ? "crew-session" : "", card ? kindClass(kinds[cardKey(card.repo, card.number)]) : ""]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
+        style={pinned(r) ? ({ "--pinned-up": `${rows.length - 1 - index}` } as React.CSSProperties) : undefined}
+      >
+        <td className="position">
+          <span
+            className="crew-agent"
+            data-tip={r.tip}
+            data-tip-title={r.position}
+            data-tip-facts={agentFacts(r, crewModel, since)}
+            tabIndex={0}
+            role="button"
+            aria-label={r.position}
+          >
+            {fields.queued ? (
+              <button
+                type="button"
+                className="crew-queued-toggle"
+                onClick={() => onToggle(r.key)}
+                aria-expanded={openQueues.has(r.key)}
+                aria-label="Show the runs waiting for the gate"
+              >
+                <Icon
+                  name="chev"
+                  className={
+                    openQueues.has(r.key) ? "i crew-i crew-queued-chev open" : "i crew-i crew-queued-chev"
+                  }
+                />
+              </button>
+            ) : (
+              <span className="crew-queued-slot" aria-hidden="true" />
+            )}
+            <Icon key={r.icon} name={r.icon} className={`i crew-i crew-pos-${r.icon}`} />
+            {fields.providerIcon ? (
+              <Icon key={fields.providerIcon} name={fields.providerIcon as IconName} className="i crew-i crew-provider" />
+            ) : null}
+            {fields.number ? (
+              <span className="crew-number" aria-hidden="true">
+                {fields.number}
+              </span>
+            ) : null}
+            {pulsesModel(r) ? null : <ProviderMarkIcon {...modelOf(r)} crewModel={crewModel} />}
+          </span>
+        </td>
+        <DoingCell r={r} since={since} crewModel={crewModel} openQueues={openQueues} />
+        {card ? <td className="kind-col crew-kind-col" aria-hidden="true" /> : null}
+        <td>{r.machine}</td>
+      </tr>
+    </Fragment>
   );
 }
 
@@ -392,127 +685,17 @@ export function CrewPanel() {
               <SkelRows n={3} cols={4} />
             ) : rows.length ? (
               rows.map((r, i) => (
-                <Fragment key={r.key}>
-                  {pinned(r) && !pinned(rows[i - 1]) ? (
-                    <tr className="crew-filler">
-                      <td colSpan={4} />
-                    </tr>
-                  ) : null}
-                  <tr
-                    className={
-                      [
-                        pinned(r) ? "crew-session" : "",
-                        r.card ? kindClass(kinds[cardKey(r.card.repo, r.card.number)]) : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" ") || undefined
-                    }
-                    style={pinned(r) ? ({ "--pinned-up": `${rows.length - 1 - i}` } as React.CSSProperties) : undefined}
-                  >
-                    <td className="position">
-                      <span
-                        className="crew-agent"
-                        data-tip={r.tip}
-                        data-tip-title={r.position}
-                        data-tip-facts={agentFacts(r, crewModel, since)}
-                        tabIndex={0}
-                        role="button"
-                        aria-label={r.position}
-                      >
-                        {r.queued ? (
-                          <button
-                            type="button"
-                            className="crew-queued-toggle"
-                            onClick={() => toggleQueue(r.key)}
-                            aria-expanded={openQueues.has(r.key)}
-                            aria-label="Show the runs waiting for the gate"
-                          >
-                            <Icon
-                              name="chev"
-                              className={
-                                openQueues.has(r.key) ? "i crew-i crew-queued-chev open" : "i crew-i crew-queued-chev"
-                              }
-                            />
-                          </button>
-                        ) : (
-                          <span className="crew-queued-slot" aria-hidden="true" />
-                        )}
-                        <Icon key={r.icon} name={r.icon} className={`i crew-i crew-pos-${r.icon}`} />
-                        {r.providerIcon ? (
-                          <Icon
-                            key={r.providerIcon}
-                            name={r.providerIcon as IconName}
-                            className="i crew-i crew-provider"
-                          />
-                        ) : null}
-                        {r.number ? (
-                          <span className="crew-number" aria-hidden="true">
-                            {r.number}
-                          </span>
-                        ) : null}
-                        {pulsesModel(r) ? null : <ProviderMarkIcon {...modelOf(r)} crewModel={crewModel} />}
-                      </span>
-                    </td>
-                    <td
-                      colSpan={r.card ? 1 : 2}
-                      className={
-                        r.wait
-                          ? "wide crew-wide waiting crew-waiting"
-                          : r.now === "unreachable" || r.now === "paused"
-                            ? "sub wide crew-wide"
-                            : "wide crew-wide"
-                      }
-                    >
-                      {r.card ? (
-                        <span className={r.queued ? "crew-doing crew-queued" : "crew-doing"}>
-                          <span className="crew-lead" {...(r.batch && r.gate ? batchTip(r.gate, r.batchSeconds) : {})}>
-                            {r.gate && !r.batch ? null : pulsesModel(r) ? (
-                              <ProviderMarkIcon
-                                {...modelOf(r)}
-                                crewModel={crewModel}
-                                pulse={livePhase(r.card.repo, r.card.number)}
-                              />
-                            ) : (
-                              <span
-                                className="crew-live"
-                                style={{ animationDelay: livePhase(r.card.repo, r.card.number) }}
-                              />
-                            )}
-                            {r.runWait ? (
-                              <span className="crew-gate waiting crew-waiting">
-                                <MarqueeStep label={runWait({ wait: r.runWait })} />
-                              </span>
-                            ) : r.gate && !r.batch ? (
-                              <GateStep gate={r.gate} />
-                            ) : (
-                              <span className="crew-step" key={r.step}>
-                                {r.step ?? ""}
-                              </span>
-                            )}
-                          </span>
-                          <span className="crew-card">
-                            <RepoCard repo={r.card.repo} number={r.card.number} />
-                          </span>
-                          <span className="crew-time" data-tone={crewTone(r, since) || undefined}>
-                            {r.seconds != null ? tickingShort(r.seconds, since) : r.elapsed}
-                          </span>
-                          {r.stepSeconds != null ? (
-                            <span className="crew-step-time">{tickingShort(r.stepSeconds, since)}</span>
-                          ) : null}
-                          {r.queued && openQueues.has(r.key) ? <QueuedGates queued={r.queued} since={since} /> : null}
-                        </span>
-                      ) : notRunning(r) ? (
-                        <IdleRow r={r} since={since} />
-                      ) : r.nowTitle ? (
-                        <span title={r.nowTitle}>{r.now}</span>
-                      ) : (
-                        r.now
-                      )}
-                    </td>
-                    {r.card ? <td className="kind-col crew-kind-col" aria-hidden="true" /> : null}
-                    <td>{r.machine}</td>
-                  </tr>
-                </Fragment>
+                <CrewLine
+                  key={r.key}
+                  r={r}
+                  index={i}
+                  rows={rows}
+                  since={since}
+                  crewModel={crewModel}
+                  kinds={kinds}
+                  openQueues={openQueues}
+                  onToggle={toggleQueue}
+                />
               ))
             ) : (
               <tr>

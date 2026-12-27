@@ -58,7 +58,7 @@
     color: var(--muted);
     cursor: pointer;
     transition:
-      background var(--duration-hover) var(--ease-out),
+      background var(--duration-hover) ease,
       transform var(--duration-press) var(--ease-out);
   }
   .settings-tick .settings-dot {
@@ -66,7 +66,7 @@
     height: 6px;
     border-radius: 50%;
     background: var(--muted);
-    transition: background var(--duration-hover) var(--ease-out);
+    transition: background var(--duration-hover) ease;
   }
   .settings-tick[aria-pressed="true"] {
     color: var(--green);
