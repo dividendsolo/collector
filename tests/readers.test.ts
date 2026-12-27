@@ -610,6 +610,9 @@ describe("warnings", () => {
         group: "security",
         level: "error",
         text: "13 ports on vps are open to anyone on the internet: udp 5000, udp 5001, udp 5002, udp 5003, udp 5004, udp 5005, udp 5006, udp 5007, udp 5008, udp 5009, and 3 more (see the Network page)",
+        parts: {
+          fact: "13 ports on vps are open to anyone on the internet: udp 5000, udp 5001, udp 5002, udp 5003, udp 5004, udp 5005, udp 5006, udp 5007, udp 5008, udp 5009, and 3 more (see the Network page)",
+        },
       },
     ]);
   });

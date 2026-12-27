@@ -1,6 +1,7 @@
 import { type Check, isMac, type NetworkIn, securityChecks } from "./checks";
 import { clockTime, dateTime } from "./clock";
-import { AI_LOW_PERCENT, clockText, limitLow, resetText } from "./format";
+import { aiPlanFindings, githubLimitFindings, portsFinding, sshFinding } from "./findings";
+import { clockText, limitLow, resetText } from "./format";
 import { moveTime } from "./journey";
 import { jumpHref } from "./jump";
 import { noticeHref } from "./links";
@@ -62,26 +63,20 @@ export function serviceToasts(services: ServiceIn[] | null | undefined): Toast[]
   return out;
 }
 
+const NETWORK_SHOWN = 6;
+
 export function networkToasts(machines: MachineIn[] | null | undefined): Toast[] {
   const out: Toast[] = [];
   for (const m of machines || []) {
-    const seen = new Set<string>();
-    const ports: string[] = [];
-    for (const s of m.network?.sockets || []) {
-      if (s.reach !== "internet") continue;
-      const p = `${s.proto} ${s.port}`;
-      if (seen.has(p)) continue;
-      seen.add(p);
-      ports.push(p);
-    }
-    if (!ports.length) continue;
-    const shown = ports.slice(0, 6).join(", ");
-    const rest = ports.length - Math.min(ports.length, 6);
+    const found = portsFinding(m.name, m.network);
+    if (!found) continue;
+    const shown = found.ports.slice(0, NETWORK_SHOWN).join(", ");
+    const rest = found.count - Math.min(found.count, NETWORK_SHOWN);
     out.push({
       key: `network:${m.name}`,
-      state: [...ports].sort().join(","),
+      state: [...found.ports].sort().join(","),
       level: "error",
-      title: `${ports.length === 1 ? "1 port" : `${ports.length} ports`} on ${m.name} open to the internet`,
+      title: `${found.count === 1 ? "1 port" : `${found.count} ports`} on ${m.name} open to the internet`,
       text: `${shown}${rest ? `, and ${rest} more` : ""}`,
       href: jumpHref("network", `ports:${m.name}:internet`),
     });
@@ -92,12 +87,11 @@ export function networkToasts(machines: MachineIn[] | null | undefined): Toast[]
 export function sshToasts(machines: MachineIn[] | null | undefined): Toast[] {
   const out: Toast[] = [];
   for (const m of machines || []) {
-    const ssh = m.network?.ssh;
-    if (ssh?.source !== "sshd -T") continue;
+    const found = sshFinding(m.name, m.network);
+    if (!found?.flags.length) continue;
     const on: string[] = [];
-    if (ssh.passwordauthentication) on.push("password logins");
-    if (ssh.permitrootlogin) on.push("root login");
-    if (!on.length) continue;
+    if (found.flags.includes("passwordauthentication")) on.push("password logins");
+    if (found.flags.includes("permitrootlogin")) on.push("root login");
     out.push({
       key: `ssh:${m.name}`,
       state: on.join(","),
@@ -157,11 +151,7 @@ export function forgetFixed(
 
 export function internetPortCount(machines: MachineIn[] | null | undefined): number {
   let n = 0;
-  for (const m of machines || []) {
-    const seen = new Set<string>();
-    for (const s of m.network?.sockets || []) if (s.reach === "internet") seen.add(`${s.proto} ${s.port}`);
-    n += seen.size;
-  }
+  for (const m of machines || []) n += portsFinding(m.name, m.network)?.count ?? 0;
   return n;
 }
 
@@ -215,7 +205,6 @@ interface LimitIn {
   reset: number;
 }
 
-const GITHUB_LOW = 500;
 const GITHUB_NAMES = { core: "REST", graphql: "GraphQL" } as const;
 
 const resetTime = (s: number) => clockTime(s * 1000);
@@ -224,19 +213,15 @@ export function githubToasts(
   github: { error?: string | null; core?: LimitIn; graphql?: LimitIn } | null | undefined,
   time: (reset: number) => string = resetTime,
 ): Toast[] {
-  if (!github || github.error) return [];
   const out: Toast[] = [];
-  for (const k of ["core", "graphql"] as const) {
-    const l = github[k];
-    if (!l) continue;
-    const left = Math.max(0, l.limit - l.used);
-    if (left >= GITHUB_LOW) continue;
+  for (const found of githubLimitFindings(github)) {
+    if (!found.low) continue;
     out.push({
-      key: `github:${k}`,
-      state: left === 0 ? "out" : "low",
+      key: found.key,
+      state: found.out ? "out" : "low",
       level: "warn",
-      title: `GitHub ${GITHUB_NAMES[k]} limit ${left === 0 ? "used up" : "nearly gone"}`,
-      text: `${left.toLocaleString()} of ${l.limit.toLocaleString()} left. Resets ${time(l.reset)}.`,
+      title: `GitHub ${GITHUB_NAMES[found.name]} limit ${found.out ? "used up" : "nearly gone"}`,
+      text: `${found.left.toLocaleString()} of ${found.limit.toLocaleString()} left. Resets ${time(found.reset)}.`,
       href: jumpHref("apis", "github-limit"),
       dismissible: true,
     });
@@ -296,7 +281,7 @@ const limitName = (w: { label: string }) => LIMIT_NAMES[w.label] || w.label.toLo
 const theLimits = (ws: { label: string }[]) =>
   `the ${ws.map(limitName).join(" and ")} ${ws.length > 1 ? "limits are" : "limit is"}`;
 
-function whyLow(a: AiIn, now: number, low = (a.windows || []).filter((w) => 100 - w.used < AI_LOW_PERCENT)): string {
+function whyLow(a: AiIn, now: number, low = (a.windows || []).filter((w) => limitLow(w.used))): string {
   if (!low.length) return `${a.left ?? "?"} left`;
   return low
     .map((w) => {
@@ -419,7 +404,7 @@ function nousLimitToast(a: AiIn, now: number): Pick<Toast, "state" | "title" | "
 
 export function aiToasts(ai: AiIn[] | null | undefined, now = Date.now()): Toast[] {
   const out: Toast[] = [];
-  for (const a of ai || []) {
+  for (const a of aiPlanFindings(ai)) {
     const t = AI_TOASTS[a.provider];
     if (!t || !a.low) continue;
     if (a.provider === "nous" && onTopupCredits(a)) continue;
