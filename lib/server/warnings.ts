@@ -1,4 +1,4 @@
-import { clockDateTime } from "../clock";
+import { clockDateTime, clockTime } from "../clock";
 import { GATE_RED_SECONDS, RUN_RED_SECONDS } from "../crew";
 import { ackKey, money } from "../format";
 import { webUrl } from "../links";
@@ -12,6 +12,7 @@ import type { AiRow } from "./ai";
 import { AI_LOW_USD, unknownProviders } from "./ai";
 import { commentKindsError } from "./comment-kinds";
 import { badConfigValues, type Config, isDay, repoNames, unknownConfigKeys } from "./config";
+import type { DeathRecord } from "./deaths";
 import type { Domain } from "./domains";
 import { GATEWAY_SETTLE_S, GATEWAY_START_S, TICKER_STALE_S } from "./hermes";
 import { labelFailureRows } from "./label-failures";
@@ -64,6 +65,7 @@ export interface WarningInputs {
   catalog?: ReadonlySet<string>;
   online?: boolean;
   now?: number;
+  deaths?: DeathRecord[];
 }
 
 const STUCK_REVIEW_S = 3600;
@@ -248,9 +250,47 @@ function withError(row: Warning, error: string | null | undefined): Warning {
 
 export const NO_INTERNET = "No internet connection";
 
+const sameLocalDay = (iso: string, now: number) => {
+  const at = new Date(iso);
+  const today = new Date(now);
+  return (
+    at.getFullYear() === today.getFullYear() && at.getMonth() === today.getMonth() && at.getDate() === today.getDate()
+  );
+};
+
+const upText = (seconds: number) => {
+  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
+  if (seconds < 86400) return `${Math.round(seconds / 3600)} h`;
+  return `${Math.floor(seconds / 86400)} d`;
+};
+
+export function deathWarning(deaths: DeathRecord[], now = Date.now()): Warning | null {
+  const today = deaths.filter((d) => sameLocalDay(d.cameBackAt, now));
+  if (!today.length) return null;
+  const last = today[today.length - 1];
+  const at = clockTime(last.cameBackAt, { hour: "2-digit", minute: "2-digit", hour12: false });
+  const text = `Collector restarted ${today.length} ${today.length === 1 ? "time" : "times"} today, last at ${at}, ${last.cause}`;
+  return {
+    group: "cant-work",
+    level: "warn",
+    text,
+    tip: {
+      title: text,
+      text: "Each record is a run that ended without an update or a stop. An unknown cause was not guessed.",
+      facts: today.map((d) => [
+        clockTime(d.cameBackAt, { hour: "2-digit", minute: "2-digit", hour12: false }),
+        `${d.cause}, last alive ${clockTime(d.lastAliveAt, { hour: "2-digit", minute: "2-digit", hour12: false })}, up ${upText(d.uptimeSeconds)}, ${d.commit ? d.commit.slice(0, 7) : "no build"}`,
+      ]),
+    },
+  };
+}
+
 export function warnings(w: WarningInputs): Warning[] {
   if (w.online === false) return [{ group: "cant-work", level: "error", text: NO_INTERNET }];
   const out: Warning[] = [];
+  const death = deathWarning(w.deaths ?? [], w.now ?? Date.now());
+  if (death) out.push(death);
   const byScript = new Map<string, string[]>();
   const unknown = unknownConfigKeys(w.cfg);
   if (unknown.length)
