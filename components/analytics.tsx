@@ -77,7 +77,7 @@ export function totalRow(d: Analytics | undefined): Row | null {
   const sum = (k: "visitors" | "pageviews") => live.reduce((a, r) => a + (r.stats?.totals[k] || 0), 0);
   const first = live[0];
   return {
-    site: `${live.length} websites`,
+    site: countText(live.length, "website", "websites"),
     id: "all",
     source: "",
     from: first.from,
@@ -233,7 +233,9 @@ function SiteCard({ row }: { row: Row }) {
     : "";
   const body = (
     <>
-      <span className="an-card-name">{row.site}</span>
+      <span className="an-card-name" title={row.site}>
+        {row.site}
+      </span>
       {row.stats ? (
         <svg viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} preserveAspectRatio="none" aria-hidden="true">
           <path className="spark-fill" d={`${line} L${SPARK_W} ${SPARK_H} L0 ${SPARK_H} Z`} />
@@ -332,7 +334,9 @@ function RepoCard({ repo }: { repo: RepoStats }) {
   const body = (
     <>
       <GithubMark />
-      <span className="an-card-name">{repo.repo.split("/").pop()}</span>
+      <span className="an-card-name" title={repo.repo}>
+        {repo.repo.split("/").pop()}
+      </span>
       {repo.daily.length ? (
         <svg viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} preserveAspectRatio="none" aria-hidden="true">
           <path className="spark-fill" d={`${line} L${SPARK_W} ${SPARK_H} L0 ${SPARK_H} Z`} />
@@ -527,7 +531,8 @@ export function WeeklyChart({
                   <circle className="wk-dot-pt" cx="5" cy="5" r="4" />
                 </svg>
                 <span className="wk-tip">
-                  <strong>{impValues[i].toLocaleString()}</strong> impressions
+                  <strong>{impValues[i].toLocaleString()}</strong>
+                  {impValues[i] === 1 ? " impression" : " impressions"}
                   <span className="wk-tip-week">{weekLabel(w.week)}</span>
                 </span>
               </span>
@@ -888,12 +893,14 @@ export function AnalyticsPage() {
             ) : (
               <>
                 <span>
-                  <strong>{quarterTotal.toLocaleString()}</strong> visitors
+                  <strong>{quarterTotal.toLocaleString()}</strong>
+                  {quarterTotal === 1 ? " visitor" : " visitors"}
                   {visitorChange ? <span className="wk-change">{changeText(visitorChange)}</span> : null}
                 </span>
                 {impTotal ? (
                   <span>
-                    <strong>{impTotal.toLocaleString()}</strong> impressions
+                    <strong>{impTotal.toLocaleString()}</strong>
+                    {impTotal === 1 ? " impression" : " impressions"}
                     {impChange ? <span className="wk-change imp">{changeText(impChange)}</span> : null}
                   </span>
                 ) : null}
@@ -925,7 +932,9 @@ export function AnalyticsPage() {
           <span className="sub">
             {all?.stats ? (
               <>
-                <strong>{n(all.stats.totals.visitors)}</strong> visitors in the last {days} days, read every 5 minutes
+                <strong>{n(all.stats.totals.visitors)}</strong>
+                {all.stats.totals.visitors === 1 ? " visitor" : " visitors"} in the last {days} days, read every 5
+                minutes
               </>
             ) : (
               "read from each analytics source every 5 minutes"
