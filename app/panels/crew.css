@@ -225,7 +225,7 @@
     width: 14px;
   }
   .crew-queued-chev {
-    transition: transform var(--duration-press) var(--ease-out);
+    transition: transform var(--duration-press) var(--ease-in-out);
   }
   .crew-queued-list {
     display: flex;
@@ -293,6 +293,9 @@
     }
     .crew-model {
       animation: none;
+    }
+    .crew-queued-chev {
+      transition-duration: 0ms;
     }
     .crew-step.overflow .crew-step-text {
       animation: none;

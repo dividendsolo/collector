@@ -13,7 +13,16 @@ const rulesFor = (selector: string) =>
     )
     .map(([, , body]) => body);
 
-const controls = ["button", ".btn", '[role="button"]', ".seg button", ".chip", ".rail a.item", ".rail .home"];
+const controls = [
+  "button",
+  ".btn",
+  '[role="button"]',
+  ".seg button",
+  ".chip",
+  ".rail a.item",
+  ".rail .home",
+  ".fallback-item",
+];
 
 describe("a long-press on a control does not select its label", () => {
   it.each(controls)("%s is not selectable and opens no callout", (selector) => {
