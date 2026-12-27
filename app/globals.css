@@ -558,6 +558,9 @@
   ::view-transition-group(waiting-head) {
     z-index: 1;
   }
+  ::view-transition-group(proposal-lanes) {
+    overflow: clip;
+  }
   @keyframes pulse {
     50% {
       opacity: 0.35;

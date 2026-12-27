@@ -75,6 +75,8 @@
 
   .wrap.proposals {
     container-type: inline-size;
+    view-transition-name: var(--view-proposal-lanes);
+    view-transition-group: contain;
   }
 
   .proposal-lanes {

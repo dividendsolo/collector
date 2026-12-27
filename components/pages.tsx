@@ -30,6 +30,7 @@ import type { Vendors } from "@/lib/server/vendors";
 import type { WorkStats } from "@/lib/server/workstats";
 import { statusPill } from "@/lib/status-colors";
 import { vendorOrder } from "@/lib/vendors";
+import { transitionName, transitionOut } from "@/lib/view-transition";
 import { AiPanels } from "./ai";
 import { formatMoney } from "./analytics";
 import { FindCard } from "./card-search";
@@ -1107,7 +1108,10 @@ export function ProposalsPage() {
     if (!confirm(`Delete "${p.title}" for ${p.client}?`)) return;
     const r = await fetch(`/api/proposals?id=${encodeURIComponent(p.id)}`, { method: "DELETE" });
     const d = await r.json();
-    if (r.ok) mutate(d, { revalidate: false });
+    if (r.ok)
+      transitionOut(() => {
+        mutate(d, { revalidate: false });
+      });
     else alert(d.why || `HTTP ${r.status}`);
   };
   const send = (p: Proposal) => {
@@ -1127,7 +1131,10 @@ export function ProposalsPage() {
       body: JSON.stringify({ id: p.id, ...decisionEdit(p, decision, said) }),
     });
     const d = await r.json();
-    if (r.ok) mutate(d, { revalidate: false });
+    if (r.ok)
+      transitionOut(() => {
+        mutate(d, { revalidate: false });
+      });
     else alert(d.why || `HTTP ${r.status}`);
   };
   return (
@@ -1184,7 +1191,12 @@ export function ProposalsPage() {
                       items.map((p) => {
                         const checks = checksFor(p);
                         return (
-                          <article className="proposal-card" id={proposalRowId(p.id)} key={p.id}>
+                          <article
+                            className="proposal-card"
+                            id={proposalRowId(p.id)}
+                            key={p.id}
+                            style={{ viewTransitionName: transitionName("proposal", p.id, 0) }}
+                          >
                             <div className="proposal-card-head">
                               <div className="proposal-card-name">
                                 <span className="proposal-client">{p.client}</span>

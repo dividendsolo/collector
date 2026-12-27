@@ -18,4 +18,5 @@
   --view-waiting-rows: waiting-rows;
   --view-waiting-head: waiting-head;
   --view-acked-rule: acked-rule;
+  --view-proposal-lanes: proposal-lanes;
 }
