@@ -209,15 +209,17 @@ describe("Retry", () => {
         calls.push(cmd);
         return { ok: !error, stdout: "", error };
       }) as any;
-    expect(await startCrewRemote("ezio", run(null))).toEqual({ ok: true });
+    expect(await startCrewRemote("ezio", "waiting-crew", run(null))).toEqual({ ok: true });
     expect(calls).toHaveLength(1);
     expect(calls[0]).toContain("ezio");
     expect(calls[0].slice(-4)).toEqual(["systemctl", "--user", "start", "waiting-crew.service"]);
-    expect(await startCrewRemote("ezio", run("no route to host"))).toEqual({
+    expect(await startCrewRemote("ezio", "waiting-crew", run("no route to host"))).toEqual({
       ok: false,
       why: "the waiting crew did not start: no route to host",
     });
-    expect(await startCrewRemote("", run(null))).toMatchObject({ ok: false });
+    expect(await startCrewRemote("", "waiting-crew", run(null))).toMatchObject({ ok: false });
+    expect(await startCrewRemote("ezio", null, run(null))).toMatchObject({ ok: false });
+    expect(await startCrewRemote("ezio", "bad name", run(null))).toMatchObject({ ok: false });
   });
 
   it("reads and removes a remote check's failures over ssh, then starts its crew", async () => {

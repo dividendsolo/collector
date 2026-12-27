@@ -22,7 +22,13 @@ export const POST = write(
     }
     const failures = (target?.label_failures ?? []).filter(canRetry);
     const r = remote
-      ? await retryLabels(failures, () => startCrewRemote(ssh), undefined, undefined, ssh)
+      ? await retryLabels(
+          failures,
+          () => startCrewRemote(ssh, target?.crew?.waiting_profile),
+          undefined,
+          undefined,
+          ssh,
+        )
       : await retryLabels(failures, () => startCrew(target?.jobs ?? [], target?.crew?.waiting_profile));
     snapshot.get({ force: true }).catch(() => {});
     return json(r, r.ok ? 200 : 502);

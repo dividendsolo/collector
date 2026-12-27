@@ -111,7 +111,7 @@ export function labelFailurePrompt(where: string, failures: LabelFailure[]): str
 
 type Outcome = { ok: true } | { ok: false; why: string };
 
-export const WAITING_CREW_SERVICE = "waiting-crew.service";
+const PROFILE = /^[\w][\w.-]*$/;
 
 const REMOTE_DIR = `"$HOME/${LABEL_FAILURES_DIR.slice(2)}/"`;
 
@@ -134,9 +134,15 @@ export async function startCrew(
   return r.error ? { ok: false, why: `the waiting crew did not start: ${r.error}` } : { ok: true };
 }
 
-export async function startCrewRemote(ssh: string, run: typeof runText = runText): Promise<Outcome> {
+export async function startCrewRemote(
+  ssh: string,
+  profile: string | null | undefined,
+  run: typeof runText = runText,
+): Promise<Outcome> {
   if (!ssh) return { ok: false, why: "no ssh target for this machine" };
-  const r = await run(overSsh(ssh, false, ["systemctl", "--user", "start", WAITING_CREW_SERVICE]), {
+  if (!profile || !PROFILE.test(profile))
+    return { ok: false, why: "this machine has no waiting crew profile to start" };
+  const r = await run(overSsh(ssh, false, ["systemctl", "--user", "start", `${profile}.service`]), {
     timeout: 20,
     attempts: 1,
   });
