@@ -39,5 +39,9 @@ export function applyTheme(
   const dark = theme === "dark" || (theme === "system" && prefersDark);
   if (dark) root.classList.add("dark");
   else root.classList.remove("dark");
+  if (typeof document !== "undefined")
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+      m.setAttribute("content", dark ? CHROME.dark : CHROME.light);
+    });
   store.setItem(KEY, theme);
 }

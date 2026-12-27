@@ -17,6 +17,15 @@
     cursor: pointer;
     transition: background var(--duration-hover) var(--ease-out);
   }
+  @media (hover: hover) and (pointer: fine) {
+    .theme-toggle:hover {
+      color: var(--text);
+      background: var(--hover);
+    }
+    .theme-toggle:hover svg.i {
+      color: var(--text);
+    }
+  }
   .theme-toggle:active {
     color: var(--text);
     background: var(--panel-2);
@@ -30,15 +39,5 @@
 
   .theme-toggle:active svg.i {
     color: var(--text);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .theme-toggle:hover {
-      color: var(--text);
-      background: var(--hover);
-    }
-    .theme-toggle:hover svg.i {
-      color: var(--text);
-    }
   }
 }
