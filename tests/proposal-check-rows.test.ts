@@ -94,9 +94,21 @@ describe("a proposal's own four checks (collector#632)", () => {
     expect(rule(/^\s*tr\.checks-row td\s*\{/m)).toMatch(/padding:\s*0;/);
   });
 
-  it("fades the opened row in over 200ms on the strong ease-out, from nothing", () => {
+  it("fades the opened row in over 200ms on the strong ease-out, from nothing and grown out of the row", () => {
     const rule = openRowRule();
     expect(rule).toContain(`opacity ${ref(MOTION.glide)} ${ref(MOTION.easeOut)}`);
-    expect(rule).toMatch(/@starting-style\s*\{\s*opacity: 0;\s*\}/);
+    expect(rule).toContain(`transform ${ref(MOTION.glide)} ${ref(MOTION.easeOut)}`);
+    expect(rule).toMatch(/transform-origin:\s*top center;/);
+    expect(rule).toMatch(/@starting-style\s*\{\s*opacity: 0;\s*transform: scale\(0\.97\);\s*\}/);
+  });
+
+  it("leaves the opened row's entrance untransformed when the reader asks for reduced motion", () => {
+    const media = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{/g)]
+      .map((m) => block(m.index))
+      .find((b) => b.includes("tr.checks-row"));
+    expect(media, "the row has a reduced motion rule").toBeDefined();
+    const base = css.indexOf(media as string);
+    const at = base + (media as string).search(/\btr\.checks-row\s*\{/);
+    expect(block(at)).toMatch(/@starting-style\s*\{\s*transform: none;\s*\}/);
   });
 });
