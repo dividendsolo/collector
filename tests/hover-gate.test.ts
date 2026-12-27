@@ -36,6 +36,7 @@ describe("button hovers do not stick after a tap", () => {
     ".blur-toggle:hover",
     ".release-btn:hover",
     ".seg button:hover",
+    ".kinds button:hover",
     ".theme-toggle:hover",
     ".theme-toggle:hover svg.i",
   ])("%s applies only to a fine pointer that can hover", (selector) => {
