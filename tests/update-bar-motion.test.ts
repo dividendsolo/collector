@@ -97,6 +97,13 @@ describe("the update bar moves while an update is running (collector#61)", () =>
     expect(frames).not.toMatch(/width|height|top:|left:|margin|padding/);
   });
 
+  it("eases the hover colors and keeps ease-out on the press (collector#129)", () => {
+    const button = rule(".update-button");
+    expect(button).toContain("border-color var(--duration-hover) ease,");
+    expect(button).toContain("background-color var(--duration-hover) ease,");
+    expect(button).toContain("transform var(--duration-press) var(--ease-out);");
+  });
+
   it("keeps the bar still for a reader who asked for less motion", () => {
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\) \{\s*\.update-bar\.working::after \{\s*animation: none;\s*opacity: 0;\s*\}/,

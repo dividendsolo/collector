@@ -58,9 +58,57 @@ export interface RowTip {
   facts: [string, string][];
 }
 
+export type Link = Ref & { lane: string };
+
+export interface BlockersView {
+  grouped: boolean;
+  shown: Link[];
+  earlier: Link | null;
+  more: number;
+  singleChain: boolean;
+}
+
+export interface RowParts {
+  subject?: Ref;
+  fact: string;
+  factAfter?: boolean;
+  cardRef?: { repo: string; number: number; lane?: string | null };
+  blockers?: Link[];
+  blockersView?: BlockersView;
+  kind?: string;
+  machine?: string;
+}
+
+export function composeRowText(parts: RowParts): string {
+  const ref = parts.subject ?? parts.cardRef;
+  if (parts.factAfter && ref) return `${ref.repo}#${ref.number} ${parts.fact}`;
+  return parts.fact;
+}
+
+export function seenKeyOf(row: { parts?: RowParts; text?: string }): string {
+  const p = row.parts;
+  const ref = p?.subject ?? p?.cardRef;
+  if (p?.kind && p.machine && ref) return `${p.kind}|${p.machine}|${ref.repo}#${ref.number}`;
+  return row.text ?? "";
+}
+
+export function blockerView(blockers: Link[], chained?: boolean): BlockersView {
+  const grouped = blockers.length > 1 && !chained;
+  const shown = grouped
+    ? blockers.slice(0, BLOCKERS_SHOWN)
+    : blockers.length > BLOCKERS_SHOWN
+      ? blockers.slice(-BLOCKERS_SHOWN)
+      : blockers;
+  const earlier = !grouped && blockers.length > BLOCKERS_SHOWN ? blockers[blockers.length - BLOCKERS_SHOWN - 1] : null;
+  const more = grouped && blockers.length > BLOCKERS_SHOWN ? blockers.length - BLOCKERS_SHOWN : 0;
+  const singleChain = blockers.length > 0 && !grouped;
+  return { grouped, shown, earlier, more, singleChain };
+}
+
 export interface PriorityRowBase {
   level: "error" | "warn";
   text: string;
+  parts?: RowParts;
   tip?: RowTip;
   group?: PriorityGroup;
   url?: string;
@@ -146,11 +194,14 @@ export function triageRow(
   const n = cards.length;
   if (!n) return null;
   const only = n === 1 && cards[0].repo && cards[0].number ? cards[0] : null;
+  const text = `${n} ${n === 1 ? "card needs" : "cards need"} triage`;
+  const cardRef = only ? { repo: String(only.repo).split("/").pop() ?? "", number: Number(only.number) } : null;
+  const parts: RowParts | undefined = cardRef ? { subject: cardRef, fact: text, factAfter: false, cardRef } : undefined;
   return {
     level: "warn" as const,
     group: "triage" as const,
-    text: `${n} ${n === 1 ? "card needs" : "cards need"} triage`,
-    ...(only ? { cardRef: { repo: String(only.repo).split("/").pop() ?? "", number: Number(only.number) } } : {}),
+    text,
+    ...(cardRef && parts ? { cardRef, parts } : {}),
     jump: "waiting-panel",
     filter: TRIAGE_LANE,
     since: openedAt(cards),
@@ -191,26 +242,34 @@ export function p0Rows(
 ): PrioritySourceRow[] {
   return tickets
     .filter((t) => t.priority === "P0" && !held(t))
-    .map((t) => ({
-      level: "error" as const,
-      group: "p0" as const,
-      text: `P0: ${plainTitle(t.title)}`,
-      url: t.url,
-      ...(t.repo && t.number
-        ? { cardRef: { repo: String(t.repo).split("/").pop() ?? "", number: Number(t.number), lane: t.lane } }
-        : {}),
-      ...(t.kind ? { kind: t.kind } : {}),
-      since: openedAt([t]),
-      ...(t.repo && t.number
-        ? {
-            act: {
-              kind: "debug" as const,
-              debug: { unblock: { repo: fullRepo(t), number: Number(t.number) } },
-              label: "Unblock",
-            },
-          }
-        : {}),
-    }));
+    .map((t) => {
+      const text = `P0: ${plainTitle(t.title)}`;
+      const cardRef =
+        t.repo && t.number
+          ? { repo: String(t.repo).split("/").pop() ?? "", number: Number(t.number), lane: t.lane }
+          : null;
+      const subject = cardRef ? { repo: cardRef.repo, number: cardRef.number } : null;
+      const parts: RowParts | undefined =
+        cardRef && subject ? { subject, fact: text, factAfter: false, cardRef } : undefined;
+      return {
+        level: "error" as const,
+        group: "p0" as const,
+        text,
+        url: t.url,
+        ...(cardRef && parts ? { cardRef, parts } : {}),
+        ...(t.kind ? { kind: t.kind } : {}),
+        since: openedAt([t]),
+        ...(t.repo && t.number
+          ? {
+              act: {
+                kind: "debug" as const,
+                debug: { unblock: { repo: fullRepo(t), number: Number(t.number) } },
+                label: "Unblock",
+              },
+            }
+          : {}),
+      };
+    });
 }
 
 export const FOLLOW_UP_DAYS = 4;
@@ -264,8 +323,6 @@ export function ageTone(at: string | number | null | undefined, now = Date.now()
   const s = now - t;
   return s > AGE_STUCK_S ? "stuck" : s > AGE_LONG_S ? "long" : "";
 }
-
-type Link = Ref & { lane: string };
 
 const dayCount = (s: number) => {
   const n = Math.floor(s / 86_400);
@@ -373,16 +430,27 @@ export function weekWaitRows(
           : blockers.length
             ? keyOf(blockers[0])
             : "";
-      const state = blockers.length ? `blocked by ${listed}${tail}` : c.lane;
+      const fact = why
+        ? `${c.lane}, ${why}`
+        : blockers.length
+          ? `blocked by ${listed}${tail}, ${days(open)} days on the board`
+          : `${c.lane}, ${days(open)} days on the board`;
+      const subject = { repo: c.repo, number: c.number };
+      const parts: RowParts = {
+        subject,
+        fact,
+        factAfter: true,
+        blockers,
+        blockersView: blockerView(blockers, chained),
+      };
       const tone = ageTone(now - open, now);
       const queue = queueOf.get(queueKey(c.repo, c.number));
       return {
         level: tone === "stuck" ? ("error" as const) : ("warn" as const),
         group: "stale" as const,
-        text: why
-          ? `${c.repo}#${c.number} ${c.lane}, ${why}`
-          : `${c.repo}#${c.number} ${state}, ${days(open)} days on the board`,
-        card: { repo: c.repo, number: c.number },
+        text: composeRowText(parts),
+        parts,
+        card: subject,
         ...(c.reason ? { reason: c.reason } : {}),
         lane: c.lane,
         blockers,
@@ -435,19 +503,24 @@ export function sessionCardRows(
 ): PrioritySourceRow[] {
   return cards
     .filter((c) => c.lane === "ready-for-agent" && c.labels?.includes(INTERACTIVE_SESSION_LABEL))
-    .map((c) => ({
-      level: "warn" as const,
-      group: "stale" as const,
-      text: `${c.repo}#${c.number} waits for you in a session: ${c.title}`,
-      card: { repo: c.repo, number: c.number },
-      lane: c.lane,
-      ...(c.kind ? { kind: c.kind } : {}),
-      tip: {
-        title: "Interactive session",
-        text: "An interactive session: no builder or reviewer takes this card. Work it with an agent in a session.",
-        facts: [["Label", INTERACTIVE_SESSION_LABEL]],
-      },
-    }));
+    .map((c) => {
+      const subject = { repo: c.repo, number: c.number };
+      const parts: RowParts = { subject, fact: `waits for you in a session: ${c.title}`, factAfter: true };
+      return {
+        level: "warn" as const,
+        group: "stale" as const,
+        text: composeRowText(parts),
+        parts,
+        card: subject,
+        lane: c.lane,
+        ...(c.kind ? { kind: c.kind } : {}),
+        tip: {
+          title: "Interactive session",
+          text: "An interactive session: no builder or reviewer takes this card. Work it with an agent in a session.",
+          facts: [["Label", INTERACTIVE_SESSION_LABEL]],
+        },
+      };
+    });
 }
 
 export type WeekCard = Parameters<typeof weekWaitRows>[0][number] & { labels?: string[] };

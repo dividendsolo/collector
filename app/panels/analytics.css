@@ -88,6 +88,10 @@
     .wk-dot-pt-box.imp:hover .wk-dot-pt {
       fill: var(--pink);
     }
+    .wk-dot-pt-box:hover .wk-tip {
+      opacity: 1;
+      scale: 1;
+    }
   }
   .wk-tip {
     position: absolute;
@@ -123,7 +127,6 @@
   .wk-tip-week {
     color: var(--faint);
   }
-  .wk-dot-pt-box:hover .wk-tip,
   .wk-dot-pt-box:active .wk-tip {
     opacity: 1;
     scale: 1;
@@ -211,8 +214,11 @@
     .wk-bar-box:hover .wk-bar {
       filter: brightness(1.25);
     }
+    .wk-bar-box:hover .wk-tip {
+      opacity: 1;
+      scale: 1;
+    }
   }
-  .wk-bar-box:hover .wk-tip,
   .wk-bar-box:active .wk-tip {
     opacity: 1;
     scale: 1;
@@ -391,7 +397,7 @@
     text-decoration: none;
   }
   a.an-card:active {
-    transform: scale(0.99);
+    transform: scale(0.97);
     border-color: var(--line-2);
   }
   .an-card:focus-visible {

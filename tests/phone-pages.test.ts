@@ -15,7 +15,7 @@ vi.mock("@/components/data", async () => {
 });
 
 const { ProjectsPage } = await import("@/components/projects");
-const { ProposalsPage } = await import("@/components/pages");
+const { ProposalsPage } = await import("@/components/proposals");
 
 const rules = { ...DEFAULT_CHECK_RULES, minimumBudget: 2_000 };
 
