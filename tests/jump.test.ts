@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { jumpHref, jumpTargetOf, withoutJump } from "@/lib/jump";
+import { MOTION, ref } from "@/lib/motion";
 import { checkToasts, githubToasts, serviceToasts } from "@/lib/toasts";
 import { PAGE_CSS } from "./page-css";
 
@@ -61,7 +62,9 @@ describe("the toast links", () => {
 
 describe("the jump flash under reduced motion", () => {
   it("flashes the target for every user", () => {
-    expect(css.replace(/\s+/g, " ")).toContain(`.jump-flash, tr.jump-flash td { animation: jump-flash 250ms ease-out;`);
+    expect(css.replace(/\s+/g, " ")).toContain(
+      `.jump-flash, tr.jump-flash td { animation: jump-flash ${ref(MOTION.flash)} ease;`,
+    );
   });
 
   it("keeps the flash when a user asks for less motion, since it is colour and not movement", () => {
@@ -72,5 +75,13 @@ describe("the jump flash under reduced motion", () => {
   it("still drops the glide, which is the movement", () => {
     expect(reducedMotionBlocks(css).join("\n")).toMatch(/html \{\s*scroll-behavior:\s*auto;/);
     expect(src("jump.tsx")).toMatch(/behavior: still \? "auto" : "smooth"/);
+  });
+
+  it("waits for the scroll to settle before it flashes", () => {
+    const jump = src("jump.tsx");
+    expect(jump).toContain('document.addEventListener("scrollend"');
+    expect(jump).toContain("capture: true");
+    expect(jump).toContain("setTimeout(settle, 400)");
+    expect(jump).toContain("if (still)");
   });
 });

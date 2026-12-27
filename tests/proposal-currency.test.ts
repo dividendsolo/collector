@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ProposalForm } from "@/components/pages";
+import { ProposalForm } from "@/components/proposal-form";
 
 const draft = {
   client: "",

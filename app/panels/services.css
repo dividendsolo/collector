@@ -63,7 +63,7 @@
     cursor: pointer;
     color: inherit;
     border-radius: 4px;
-    transition: color var(--duration-tip) ease;
+    transition: color var(--duration-hover) ease;
   }
 
   .health.cols li.head button.on {

@@ -6,14 +6,31 @@ import { jumpTargetOf, withoutJump } from "@/lib/jump";
 const WAIT_MS = 8000;
 const STEP_MS = 100;
 
+function flash(el: HTMLElement) {
+  el.classList.remove("jump-flash");
+  void el.offsetWidth;
+  el.classList.add("jump-flash");
+}
+
 function glide(id: string): boolean {
   const el = document.getElementById(id);
   if (!el) return false;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   el.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
-  el.classList.remove("jump-flash");
-  void el.offsetWidth;
-  el.classList.add("jump-flash");
+  if (still) {
+    flash(el);
+    return true;
+  }
+  let done = false;
+  const settle = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    document.removeEventListener("scrollend", settle, true);
+    flash(el);
+  };
+  const timer = setTimeout(settle, 400);
+  document.addEventListener("scrollend", settle, { once: true, capture: true });
   return true;
 }
 
