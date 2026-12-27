@@ -83,7 +83,6 @@
   }
   @media (hover: hover) and (pointer: fine) {
     .wk-dot-pt-box:hover .wk-dot-pt {
-      transform: scale(1.43);
       fill: var(--blue-2);
     }
     .wk-dot-pt-box.imp:hover .wk-dot-pt {
