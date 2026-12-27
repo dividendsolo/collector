@@ -19,6 +19,8 @@ export function SettingsPage() {
   const [saving, setSaving] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [why, setWhy] = useState<string | null>(null);
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(savedTimer.current), []);
   const save: Save = async (id, value) => {
     setSaving(id);
     setWhy(null);
@@ -35,7 +37,8 @@ export function SettingsPage() {
       }
       await mutate(body, { revalidate: false });
       setSaved(id);
-      setTimeout(() => setSaved((one) => (one === id ? null : one)), 2500);
+      clearTimeout(savedTimer.current);
+      savedTimer.current = setTimeout(() => setSaved((one) => (one === id ? null : one)), 2500);
     } catch (e) {
       setWhy(e instanceof Error ? e.message : String(e));
     } finally {
