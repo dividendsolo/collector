@@ -1,5 +1,5 @@
 @layer components {
-  .blur-toggle {
+  .ui-blur-toggle {
     display: inline-grid;
     place-items: center;
     width: 26px;
@@ -13,12 +13,12 @@
     transition: transform var(--duration-press) var(--ease-out);
   }
   @media (hover: hover) and (pointer: fine) {
-    .blur-toggle:hover {
+    .ui-blur-toggle:hover {
       color: var(--text);
       background: var(--hover);
     }
   }
-  .blur-toggle[aria-pressed="true"] {
+  .ui-blur-toggle[aria-pressed="true"] {
     color: var(--blue-2);
     border-color: var(--blue-line);
     background: var(--blue-bg);
@@ -29,23 +29,23 @@
     user-select: none;
   }
 
-  .panel-head h2 + .blur-toggle {
+  .panel-head h2 + .ui-blur-toggle {
     margin-left: auto;
   }
 
-  .skel.w1 {
+  .ui-skel.w1 {
     width: 120px;
   }
 
-  .skel.w3 {
+  .ui-skel.w3 {
     width: 64px;
   }
 
-  .panel-head .fetched + .blur-toggle {
+  .panel-head .fetched + .ui-blur-toggle {
     margin-left: 0;
   }
   @media (max-width: 480px) {
-    .panel-head .fetched + .blur-toggle {
+    .panel-head .fetched + .ui-blur-toggle {
       margin-left: auto;
     }
   }

@@ -120,7 +120,7 @@ describe("the Analytics page shows one card per site, like DataFast's dashboard"
     expect(html).toContain('<span class="an-card-name" title="down.com">down.com</span>');
     expect(html).toContain('<a class="an-card" href="#/analytics/most.com">');
     expect(html).not.toContain('href="#/analytics/all"');
-    expect(html).toContain('<div class="an-card off">');
+    expect(html).toContain('<div class="an-card off analytics-off">');
     expect(html).not.toContain("<strong>70</strong> visitors");
     expect(html).toContain("<strong>69</strong> visitors");
     expect(html).toContain("HTTP 500");
@@ -397,7 +397,7 @@ describe("the Analytics site page shows each funnel's steps", () => {
     expect(html.match(/class="panel an-funnel"/g)).toHaveLength(2);
     expect(html).toContain("Landing to paid");
     expect(html).toContain("Scorecard to paid");
-    expect(html).toContain('class="num mono">6</td><td class="num mono">16.7%</td><td class="num mono">83.3%</td>');
+    expect(html).toContain('class="num mono inbox-mono network-mono running-mono settings-mono">6</td><td class="num mono inbox-mono network-mono running-mono settings-mono">16.7%</td><td class="num mono inbox-mono network-mono running-mono settings-mono">83.3%</td>');
     expect(html).toContain("goal view_pricing");
     expect(html).toContain("payment");
     expect(html).toContain("0% conversion");
@@ -413,7 +413,7 @@ describe("the Analytics site page shows each funnel's steps", () => {
         funnels: [{ ...FUNNEL, steps: [FUNNEL.steps[0], { ...FUNNEL.steps[1], dropoff: null }] }],
       }),
     );
-    expect(html).toContain('<td class="num mono">—</td>');
+    expect(html).toContain('<td class="num mono inbox-mono network-mono running-mono settings-mono">—</td>');
   });
 
   it("puts the funnels under the breakdowns on the site page", () => {

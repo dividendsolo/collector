@@ -64,7 +64,7 @@ describe("a chain of blockers", () => {
     const html = renderToStaticMarkup(
       createElement(PriorityTasksPanel, { rows: [chained] as never, acknowledged: [], ready: true }),
     );
-    expect(html).toMatch(/class="row-copy card-tip"[^>]*data-repo="situation"[^>]*data-card="2000"/);
+    expect(html).toMatch(/class="row-copy card-tip priority-tasks-card-tip crew-card-tip running-card-tip"[^>]*data-repo="situation"[^>]*data-card="2000"/);
     expect(html.match(/card-jump card-tip/g)).toBeNull();
   });
 });
@@ -83,7 +83,7 @@ describe("a card referenced in a row's text", () => {
 describe("a Priority tasks card, which is also a jump link", () => {
   it("keeps the link cursor instead of the tooltip's help cursor", async () => {
     const css = PAGE_CSS;
-    expect(css).toMatch(/\.card-jump\.card-tip \{\s*cursor: pointer;\s*border-bottom: 0;/);
+    expect(css).toMatch(/\.card-jump\.priority-tasks-card-tip \{\s*cursor: pointer;\s*border-bottom: 0;/);
   });
 });
 
@@ -108,7 +108,7 @@ describe("a P0 card's row", () => {
     const html = renderToStaticMarkup(
       createElement(PriorityTasksPanel, { rows: [p0] as never, acknowledged: [], ready: true }),
     );
-    expect(html).toMatch(/class="row-copy card-tip"[^>]*data-repo="beacon"[^>]*data-card="178"/);
+    expect(html).toMatch(/class="row-copy card-tip priority-tasks-card-tip crew-card-tip running-card-tip"[^>]*data-repo="beacon"[^>]*data-card="178"/);
     expect(html).toContain("P0: beacon: main fails its checks");
   });
 });

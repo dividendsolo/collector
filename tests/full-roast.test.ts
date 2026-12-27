@@ -388,7 +388,7 @@ describe("the Roast pill reads only the full teardown (collector#371)", () => {
   });
 
   it("shows N/A for a site with no teardown", () => {
-    expect(render([svc(null)])).toMatch(/<span class="col-roast sub"><span class="faint">N\/A<\/span><\/span>/);
+    expect(render([svc(null)])).toMatch(/<span class="col-roast sub services-sub analytics-sub inbox-sub pages-sub roast-sub running-sub waiting-sub"><span class="faint">N\/A<\/span><\/span>/);
     expect(render([svc(null)])).not.toContain("—");
   });
 

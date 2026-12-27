@@ -119,7 +119,7 @@ describe("the kind filter is also the colour key", () => {
     const html = renderToStaticMarkup(
       createElement(KindFilter, { cards: [{ kind: "seo" }, { kind: "seo" }], kind: null, setKind: () => {} }),
     );
-    expect(html).toMatch(/<span class="kind-swatch"[^>]*><\/span>SEO <span class="sub">2<\/span>/);
+    expect(html).toMatch(/<span class="kind-swatch"[^>]*><\/span>SEO <span class="sub running-sub analytics-sub inbox-sub pages-sub roast-sub services-sub waiting-sub">2<\/span>/);
   });
 
   it("carries an idea card like every other kind, so the board draws its chip (collector#472)", async () => {
@@ -129,7 +129,7 @@ describe("the kind filter is also the colour key", () => {
     const html = renderToStaticMarkup(
       createElement(KindFilter, { cards: [{ kind: "idea" }], kind: null, setKind: () => {} }),
     );
-    expect(html).toMatch(/<span class="kind-swatch"[^>]*><\/span>Ideas <span class="sub">1<\/span>/);
+    expect(html).toMatch(/<span class="kind-swatch"[^>]*><\/span>Ideas <span class="sub running-sub analytics-sub inbox-sub pages-sub roast-sub services-sub waiting-sub">1<\/span>/);
   });
 
   it("tints the rows of Current work, Running and Crew by the card they work on", () => {

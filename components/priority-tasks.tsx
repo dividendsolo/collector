@@ -43,10 +43,10 @@ function AlertAction({ action, done }: { action: Extract<PriorityAction, { kind:
   };
   return (
     <span className="act">
-      {why ? <span className="why">{why}</span> : null}
+      {why ? <span className="why priority-tasks-why">{why}</span> : null}
       {action.icon ? (
         <button
-          className="btn icon-btn"
+          className="btn priority-tasks-btn icon-btn priority-tasks-icon-btn"
           type="button"
           onClick={click}
           disabled={busy}
@@ -57,7 +57,7 @@ function AlertAction({ action, done }: { action: Extract<PriorityAction, { kind:
           <Icon name={action.icon} />
         </button>
       ) : (
-        <button className="btn" type="button" onClick={click} disabled={busy}>
+        <button className="btn priority-tasks-btn" type="button" onClick={click} disabled={busy}>
           {busy ? (action.busy ?? "Starting…") : action.label}
         </button>
       )}
@@ -101,20 +101,20 @@ function LoginAction({ login }: { login: { machine: string; provider: string; la
   };
   return (
     <span className="act">
-      {why ? <span className="why">{why}</span> : null}
+      {why ? <span className="why priority-tasks-why">{why}</span> : null}
       {link ? (
-        <a className="btn" href={link} target="_blank" rel="noreferrer">
+        <a className="btn priority-tasks-btn" href={link} target="_blank" rel="noreferrer">
           Approve in Nous (10 min)
         </a>
       ) : signedIn ? (
         <span className="text-muted-foreground">Signed in</span>
       ) : reused ? (
-        <span className="why">
+        <span className="why priority-tasks-why">
           Reused the login already on {login.machine} — no approval was needed. If agents still fall back, run hermes
           auth logout {login.provider} there and sign in again.
         </span>
       ) : (
-        <button className="btn" type="button" onClick={click} disabled={busy}>
+        <button className="btn priority-tasks-btn" type="button" onClick={click} disabled={busy}>
           {busy ? "Starting…" : login.label}
         </button>
       )}
@@ -142,7 +142,7 @@ function CardJump({
   const short = repo.split("/").pop();
   return (
     <a
-      className={tip && !pr ? "plain card-jump card-tip" : "plain card-jump"}
+      className={tip && !pr ? "plain card-jump card-tip priority-tasks-card-tip" : "plain card-jump"}
       href={pr ? href : page ? `#/card/${short}/${number}` : jumpHref("dashboard", cardRowId(repo, number))}
       aria-label={`${pr ? "PR " : ""}${repo}#${number}`}
       data-repo={short}
@@ -301,7 +301,10 @@ function nextRun(iso: string): string {
 
 function Since({ at, tone }: { at?: number; tone?: string }) {
   return at ? (
-    <span className={tone ? `since ${tone}` : "since"} title={clockDateTime(at * 1000)}>
+    <span
+      className={tone ? `since priority-tasks-since ${tone}` : "since priority-tasks-since"}
+      title={clockDateTime(at * 1000)}
+    >
       {ago(at * 1000, Date.now(), { bare: true })}
     </span>
   ) : null;
@@ -313,7 +316,7 @@ export function RowAction({ action, done }: { action: PriorityAction; done: (pos
     return (
       <span className="act">
         <a
-          className="btn icon-btn"
+          className="btn priority-tasks-btn icon-btn priority-tasks-icon-btn"
           href={action.href}
           data-tip=""
           data-tip-title={action.label || "Open settings"}
@@ -333,7 +336,7 @@ export function RowAction({ action, done }: { action: PriorityAction; done: (pos
   return (
     <span className="act">
       <button
-        className="btn icon-btn"
+        className="btn priority-tasks-btn icon-btn priority-tasks-icon-btn"
         type="button"
         data-tip=""
         data-tip-title="Acknowledge"
@@ -360,9 +363,9 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
       <PanelHead icon="alert" title="Priority tasks">
         <span className={`count${rows.length && hot ? " hot" : ""}`}>{rows.length}</span>
       </PanelHead>
-      <div className="alerts">
+      <div className="alerts priority-tasks-alerts">
         {!ready ? (
-          <div className="alert skel-row">
+          <div className="alert priority-tasks-alert skel-row">
             <span className="skel w2" />
           </div>
         ) : rows.length ? (
@@ -370,7 +373,7 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
             const tipCard = chainTip(x);
             return (
               <div
-                className={`alert ${x.level}${x.kind ? ` kind-${x.kind}` : ""}${x.href ? " row-go" : ""}`}
+                className={`alert priority-tasks-alert ${x.level}${x.kind ? ` kind-${x.kind}` : ""}${x.href ? " row-go" : ""}`}
                 key={x.view}
                 style={{ viewTransitionName: x.view }}
                 onClick={(e) => {
@@ -380,7 +383,9 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
                 <span className="n">{i + 1}</span>
                 {x.group === "stale" ? null : <Icon name="alert" />}
                 <span
-                  className={x.tip ? "row-copy row-tip" : tipCard ? "row-copy card-tip" : "row-copy"}
+                  className={
+                    x.tip ? "row-copy row-tip" : tipCard ? "row-copy card-tip priority-tasks-card-tip" : "row-copy"
+                  }
                   {...(x.tip
                     ? {
                         "data-tip": x.tip.text,
@@ -396,7 +401,7 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
                     <PriorityRowText x={x} />
                   </Marquee>
                 </span>
-                <span className="kind-col" aria-hidden="true" />
+                <span className="kind-col priority-tasks-kind-col" aria-hidden="true" />
                 {x.aside ? (
                   <span className="aside">
                     <BlurText text={x.aside} />
@@ -419,19 +424,19 @@ export function PriorityTasksPanel({ rows, acknowledged, ready, onDone = () => {
         {ready && acknowledged.length ? <hr className="acked-rule" /> : null}
         {ready
           ? acknowledged.map((x) => (
-              <div className="alert acked" key={x.ack.key} style={{ viewTransitionName: x.view }}>
+              <div className="alert priority-tasks-alert acked" key={x.ack.key} style={{ viewTransitionName: x.view }}>
                 <span className="n" />
                 <Icon name="check" />
                 <span>
                   {x.text}
-                  <span className="note">
+                  <span className="note priority-tasks-note">
                     Acknowledged{x.ack.next ? `. Waiting for the next run, ${nextRun(x.ack.next)}` : ""}.
                   </span>
                 </span>
                 <Since at={x.since} />
                 <span className="act">
                   <button
-                    className="btn"
+                    className="btn priority-tasks-btn"
                     type="button"
                     onClick={() => withViewTransition(() => setAck(x.ack.key, false))}
                   >

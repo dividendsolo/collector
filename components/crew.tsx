@@ -198,14 +198,14 @@ export function GateStep({ gate, title, label: fixed }: { gate: GateProgress; ti
   const read = parts ? `${heading}: ${gate.doing}, ${parts.done} of ${parts.total} done` : `${heading}: ${gate.doing}`;
   return (
     <span
-      className="crew-gate"
+      className="crew-gate fixes-crew-gate"
       data-tip=""
       data-tip-title={title ?? "The foreman's checks"}
       data-tip-items={JSON.stringify(gateItems(gate))}
     >
       <MarqueeStep key={label} label={label} />
       <span
-        className="crew-segs"
+        className="crew-segs fixes-crew-segs"
         onAnimationIteration={(e) => {
           if (lead && (e.target as HTMLElement).dataset.check === lead) setPulse((p) => p + 1);
         }}
@@ -383,7 +383,7 @@ export function CrewPanel() {
             <tr>
               <th>Agent</th>
               <th>Doing now</th>
-              <th className="kind-col" />
+              <th className="kind-col crew-kind-col" />
               <th>Machine</th>
             </tr>
           </thead>
@@ -429,15 +429,21 @@ export function CrewPanel() {
                           >
                             <Icon
                               name="chev"
-                              className={openQueues.has(r.key) ? "i crew-queued-chev open" : "i crew-queued-chev"}
+                              className={
+                                openQueues.has(r.key) ? "i crew-i crew-queued-chev open" : "i crew-i crew-queued-chev"
+                              }
                             />
                           </button>
                         ) : (
                           <span className="crew-queued-slot" aria-hidden="true" />
                         )}
-                        <Icon key={r.icon} name={r.icon} className={`i crew-pos-${r.icon}`} />
+                        <Icon key={r.icon} name={r.icon} className={`i crew-i crew-pos-${r.icon}`} />
                         {r.providerIcon ? (
-                          <Icon key={r.providerIcon} name={r.providerIcon as IconName} className="i crew-provider" />
+                          <Icon
+                            key={r.providerIcon}
+                            name={r.providerIcon as IconName}
+                            className="i crew-i crew-provider"
+                          />
                         ) : null}
                         {r.number ? (
                           <span className="crew-number" aria-hidden="true">
@@ -450,7 +456,11 @@ export function CrewPanel() {
                     <td
                       colSpan={r.card ? 1 : 2}
                       className={
-                        r.wait ? "wide waiting" : r.now === "unreachable" || r.now === "paused" ? "sub wide" : "wide"
+                        r.wait
+                          ? "wide crew-wide waiting crew-waiting"
+                          : r.now === "unreachable" || r.now === "paused"
+                            ? "sub wide crew-wide"
+                            : "wide crew-wide"
                       }
                     >
                       {r.card ? (
@@ -469,7 +479,7 @@ export function CrewPanel() {
                               />
                             )}
                             {r.runWait ? (
-                              <span className="crew-gate waiting">
+                              <span className="crew-gate waiting crew-waiting">
                                 <MarqueeStep label={runWait({ wait: r.runWait })} />
                               </span>
                             ) : r.gate && !r.batch ? (
@@ -499,7 +509,7 @@ export function CrewPanel() {
                         r.now
                       )}
                     </td>
-                    {r.card ? <td className="kind-col" aria-hidden="true" /> : null}
+                    {r.card ? <td className="kind-col crew-kind-col" aria-hidden="true" /> : null}
                     <td>{r.machine}</td>
                   </tr>
                 </Fragment>
@@ -514,7 +524,7 @@ export function CrewPanel() {
           </tbody>
         </table>
       </div>
-      {noCrew ? <div className="note sub">Nothing is orchestrating these agents yet.</div> : null}
+      {noCrew ? <div className="note crew-note sub">Nothing is orchestrating these agents yet.</div> : null}
     </section>
   );
 }

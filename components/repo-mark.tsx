@@ -12,7 +12,13 @@ const GITHUB_MARK =
 function GitHubMark({ name }: { name: string }) {
   return (
     <span className="repo-github" data-tip-title={name}>
-      <svg className="repo-mark github" viewBox="0 0 24 24" width={16} height={16} aria-hidden="true">
+      <svg
+        className="repo-mark github analytics-repo-mark card-tip-repo-mark running-repo-mark"
+        viewBox="0 0 24 24"
+        width={16}
+        height={16}
+        aria-hidden="true"
+      >
         <path fill="currentColor" d={GITHUB_MARK} />
       </svg>
     </span>
@@ -21,7 +27,11 @@ function GitHubMark({ name }: { name: string }) {
 
 export function RepoLetter({ repo }: { repo: string }) {
   return (
-    <span className="repo-mark initial" aria-hidden="true" data-tip-title={shortRepo(repo)}>
+    <span
+      className="repo-mark initial analytics-repo-mark card-tip-repo-mark running-repo-mark"
+      aria-hidden="true"
+      data-tip-title={shortRepo(repo)}
+    >
       {repoInitial(repo)}
     </span>
   );
@@ -40,7 +50,7 @@ export function RepoMark({ repo, missing: failed = false }: { repo: string; miss
   if (missing) return <RepoLetter repo={repo} />;
   return (
     <img
-      className="repo-mark"
+      className="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark"
       src={repoIconUrl(repo)}
       alt=""
       data-tip-title={name}
@@ -66,7 +76,7 @@ export function RepoCard({
 }) {
   if (number == null && !repo) return <Dash />;
   return (
-    <span className="repo-card">
+    <span className="repo-card running-repo-card">
       {repo ? <RepoMark repo={repo} missing={missing} /> : null}
       {number == null ? null : <CardRef repo={repo} number={number} label={label} href={href} />}
     </span>

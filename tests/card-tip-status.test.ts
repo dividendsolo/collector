@@ -32,29 +32,27 @@ describe("a card's status in the tooltip header", () => {
 
   it("wears the same pill and colours as the Current work and Waiting tables", () => {
     const html = draw({ title: "Fix it", repo: "agent-stack", status: "code-review" });
-    expect(html).toContain(`class="pill ${statusPill("code-review")}"`);
-    expect(html).toContain('class="pill board-blue"');
+    expect(html).toContain(`class="pill card-tip-pill cron-pill journey-pill network-pill pages-pill projects-pill running-pill waiting-pill ${statusPill("code-review")}"`);
+    expect(html).toContain('class="pill card-tip-pill cron-pill journey-pill network-pill pages-pill projects-pill running-pill waiting-pill board-blue"');
     expect(html).toContain(">code-review<");
   });
 
   it("says closed for a closed card", () => {
     const html = draw({ title: "Fix it", repo: "agent-stack", status: "closed" });
-    expect(html).toContain('class="pill"');
+    expect(html).toContain('class="pill card-tip-pill cron-pill journey-pill network-pill pages-pill projects-pill running-pill waiting-pill"');
     expect(html).toContain(">closed<");
   });
 
   it("shows no label for a card with no status", () => {
     const html = draw({ title: "Fix it", repo: "agent-stack" });
     expect(html).toContain('class="tip-repo"');
-    expect(html).not.toContain('class="pill');
-    expect(html).not.toContain("undefined");
+    expect(html).not.toContain('class="pill'); expect(html).not.toContain("undefined");
   });
 
   it("leaves a tooltip that is not about a card alone", () => {
     const html = draw({ title: "Running now", status: "code-review" });
     expect(html).not.toContain("repo-mark");
-    expect(html).not.toContain('class="pill');
-    expect(html).toContain("Running now");
+    expect(html).not.toContain('class="pill'); expect(html).toContain("Running now");
   });
 });
 
@@ -128,7 +126,7 @@ describe("the status /api/card sends", () => {
 
 describe("the tooltip header's layout and colours", () => {
   it("puts the pill at the right end and never shrinks it", () => {
-    const own = rule(cardTipCss, "#card-tip .tip-repo .pill");
+    const own = rule(cardTipCss, "#card-tip .tip-repo .card-tip-pill");
     expect(own).toMatch(/flex:\s*none/);
     expect(own).toMatch(/margin-left:\s*auto/);
   });

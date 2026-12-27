@@ -103,12 +103,12 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .net-table td.mono {
+  .net-table td.network-mono {
     white-space: normal;
     overflow-wrap: anywhere;
   }
 
-  .net-shield.ok {
+  .net-shield.network-ok {
     color: var(--green);
   }
 
@@ -124,7 +124,7 @@
     color: var(--faint);
   }
 
-  .net-verdict.ok {
+  .net-verdict.network-ok {
     color: var(--green);
   }
 
@@ -140,7 +140,7 @@
     color: var(--muted);
   }
 
-  .check-dot.ok {
+  .check-dot.network-ok {
     background: var(--green);
     box-shadow: 0 0 6px var(--green);
   }
@@ -159,20 +159,20 @@
     background: var(--faint);
   }
 
-  .pill.net-tailnet {
+  .network-pill.net-tailnet {
     color: var(--green);
     background: var(--green-bg);
     border-color: var(--green-line);
   }
-  .pill.net-tailnet .dot {
+  .pill.net-tailnet .network-dot {
     background: var(--green);
   }
-  .pill.net-firewalled {
+  .network-pill.net-firewalled {
     color: var(--blue-2);
     background: var(--blue-bg);
     border-color: var(--blue-line);
   }
-  .pill.net-firewalled .dot {
+  .pill.net-firewalled .network-dot {
     background: var(--blue);
   }
 }

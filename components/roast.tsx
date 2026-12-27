@@ -22,11 +22,11 @@ export function RoastPage({ url }: { url: string }) {
     <div className="page">
       <section className="panel briefs-panel brief-panel roast-panel">
         <PanelHead icon="server" title={data?.name || host}>
-          <span className="sub">
+          <span className="sub roast-sub">
             <a href={page} target="_blank" rel="noopener">
               {host}
             </a>
-            {data?.at ? <span className="when"> · {fullRoastText(data.at)}</span> : null}
+            {data?.at ? <span className="when roast-when"> · {fullRoastText(data.at)}</span> : null}
           </span>
           <div className="tools">
             <a className="btn ghost back" href="#/services" title="Back to Services">
@@ -43,7 +43,7 @@ export function RoastPage({ url }: { url: string }) {
         {data?.text ? (
           <Markdown text={data.text} />
         ) : data || error ? null : (
-          <div className="sub">Reading the teardown…</div>
+          <div className="sub roast-sub">Reading the teardown…</div>
         )}
       </section>
     </div>

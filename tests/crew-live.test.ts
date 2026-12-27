@@ -70,7 +70,7 @@ describe("the Crew panel shows the work moving", () => {
     expect(rule("table.crew.settled .crew-step")).toContain(
       `animation: crew-step ${ref(MOTION.glide)} ${ref(MOTION.easeOut)}`,
     );
-    expect(rule("table.crew.settled td.position svg.i")).toContain(
+    expect(rule("table.crew.settled td.position svg.crew-i")).toContain(
       `animation: crew-icon ${ref(MOTION.glide)} ${ref(MOTION.easeOut)}`,
     );
     expect(css).toMatch(/@keyframes crew-icon \{\s*from \{\s*opacity: 0;\s*transform: scale\(0\.9\);/);
@@ -78,7 +78,7 @@ describe("the Crew panel shows the work moving", () => {
   });
 
   it("plays no motion on the first draw, only when a row changes after it", () => {
-    expect(rule("table.crew td.position svg.i")).not.toMatch(/animation/);
+    expect(rule("table.crew td.position svg.crew-i")).not.toMatch(/animation/);
     const crew = readFileSync(path.join(process.cwd(), "components", "crew.tsx"), "utf8");
     expect(crew).toMatch(/className=\{settled \? "crew settled" : "crew"\}/);
   });

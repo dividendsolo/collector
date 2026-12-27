@@ -130,7 +130,7 @@ describe("the leaving card on the Crew picture (collector#509)", () => {
     expect(html).toMatch(/<span class="crew-out">.*#509<\/a><\/span><\/span><\/div>$/);
     expect(html).not.toMatch(/merged|failed|released|1:00/);
     const after = renderToStaticMarkup(createElement(CrewFigure, { row: rowOf(rows, "workmac-build-1"), since: 0 }));
-    expect(after).toContain('class="crew-figure free"');
+    expect(after).toContain('class="crew-figure crew-page-crew-figure free"');
     expect(after).not.toContain("crew-out");
   });
 

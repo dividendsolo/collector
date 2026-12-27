@@ -14,11 +14,11 @@ const rule = (selector: string) => {
 
 describe("the Running table's Task column (collector#312)", () => {
   it("caps the Task cell, so a long wait reason wraps instead of widening the table", () => {
-    const r = rule("#running td.task");
+    const r = rule("#running td.running-task");
     expect(r).not.toBe("");
     expect(r).toMatch(/max-width:\s*\d+px/);
     expect(r).toMatch(/white-space:\s*normal/);
-    expect(r).toContain("#current-work td.task");
+    expect(r).toContain("#current-work td.running-task");
   });
 
   it("marks every Task cell so the cap reaches it", () => {

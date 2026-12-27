@@ -40,7 +40,7 @@ describe("which repo is public", () => {
 describe("the mark itself", () => {
   it("draws the GitHub mark for a public repo, not its own favicon", () => {
     const html = mark("example-org/skillz", ["skillz"]);
-    expect(html).toContain('class="repo-mark github"');
+    expect(html).toContain('class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark github"');
     expect(html).toContain('data-tip-title="skillz"');
     expect(html).not.toContain("/api/repo-icon/skillz");
     expect(html).not.toContain("repo-name");
@@ -49,7 +49,7 @@ describe("the mark itself", () => {
 
   it("keeps a private repo's own icon, which two repos can share, and names the repo on hover", () => {
     const html = mark("example-org/field-log", ["skillz"]);
-    expect(html).toContain('class="repo-mark"');
+    expect(html).toContain('class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark"');
     expect(html).toContain("/api/repo-icon/field-log");
     expect(html).toContain('data-tip-title="field-log"');
     expect(html).not.toContain("repo-mark github");
@@ -59,7 +59,7 @@ describe("the mark itself", () => {
 
   it("draws the letter badge for a no-icon repo instead of spelling its name", () => {
     const html = mark("example-org/pointy");
-    expect(html).toContain('class="repo-mark initial"');
+    expect(html).toContain('class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark initial"');
     expect(html).toContain('data-tip-title="pointy"');
     expect(html).not.toContain("repo-name");
     expect(html).not.toContain(">pointy<");
@@ -68,7 +68,7 @@ describe("the mark itself", () => {
 
   it("draws the letter badge when an icon fails to load, with the name only on hover", () => {
     const html = mark("example-org/agent-stack", [], true);
-    expect(html).toContain('class="repo-mark initial"');
+    expect(html).toContain('class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark initial"');
     expect(html).toContain('data-tip-title="agent-stack"');
     expect(html).not.toContain("repo-name");
     expect(html).not.toContain(">agent-stack<");
@@ -77,7 +77,7 @@ describe("the mark itself", () => {
 
   it("names the repo on the one letter a repo with no icon falls back to", () => {
     const html = renderToStaticMarkup(createElement(RepoLetter, { repo: "example-org/pointy" }));
-    expect(html).toContain('class="repo-mark initial"');
+    expect(html).toContain('class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark initial"');
     expect(html).toContain('data-tip-title="pointy"');
     expect(html.replace(/<[^>]+>/g, "")).toBe("P");
   });
@@ -85,7 +85,7 @@ describe("the mark itself", () => {
   it("shows a favicon and number without spelling the repo, and keeps repo#number as its accessible name", () => {
     hooks.missing = false;
     const html = renderToStaticMarkup(createElement(RepoCard, { repo: "example-org/field-log", number: 1234 }));
-    expect(html).toContain('class="repo-mark"');
+    expect(html).toContain('class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark"');
     expect(html).toContain('aria-label="example-org/field-log#1234"');
     expect(html).toContain('href="#/card/field-log/1234"');
     expect(html.replace(/<[^>]+>/g, "")).toBe("#1234");
@@ -93,7 +93,7 @@ describe("the mark itself", () => {
 
   it("draws the letter badge for a repo with no favicon instead of spelling its name", () => {
     const html = renderToStaticMarkup(createElement(RepoCard, { repo: "example-org/pointy", number: 70 }));
-    expect(html).toContain('class="repo-mark initial"');
+    expect(html).toContain('class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark initial"');
     expect(html).toContain('data-tip-title="pointy"');
     expect(html).not.toContain("repo-name");
     expect(html).toContain('aria-label="example-org/pointy#70"');
@@ -102,7 +102,7 @@ describe("the mark itself", () => {
 
   it("draws the letter badge when its favicon fails to load", () => {
     const html = renderToStaticMarkup(createElement(RepoMark, { repo: "example-org/field-log", missing: true }));
-    expect(html).toContain('class="repo-mark initial"');
+    expect(html).toContain('class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark initial"');
     expect(html).toContain('data-tip-title="field-log"');
     expect(html).not.toContain("repo-name");
     expect(html).not.toContain("<img");

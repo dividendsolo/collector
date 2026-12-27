@@ -70,7 +70,7 @@ describe("a roast score is coloured by its band (collector#321)", () => {
   });
 
   it("sets the whole cell in the mono face, with the date grey so only the scores carry colour", () => {
-    expect(css).toMatch(/\.health \.col-roast\.sub \{[^}]*font-family: var\(--mono\);/);
+    expect(css).toMatch(/\.health \.col-roast\.services-sub \{[^}]*font-family: var\(--mono\);/);
     expect(css).not.toMatch(/\.health \.col-roast \{[^}]*font-family/);
     expect(css).toMatch(/\.health \.col-roast \.roast-day \{[^}]*color: var\(--faint\);/);
   });

@@ -131,7 +131,7 @@ export function CrewFigure({
   const note = noteOf({ ...row, state });
   return (
     <div
-      className={`crew-figure ${state}`}
+      className={`crew-figure crew-page-crew-figure ${state}`}
       data-state={state}
       data-figure-key={row.key}
       data-tip={row.tip}
@@ -191,7 +191,7 @@ export function CrewFloor({ machines, since }: { machines: any[] | null; since: 
   return figures === null ? (
     <div className="crew-floor">
       {[0, 1, 2, 3].map((i) => (
-        <div className="crew-figure" key={i}>
+        <div className="crew-figure crew-page-crew-figure" key={i}>
           <span className="skel short" />
         </div>
       ))}

@@ -11,7 +11,7 @@ describe("a jump row", () => {
         x: { text: "2 cards need triage", jump: "waiting-panel", filter: "needs-triage" },
       }),
     );
-    expect(html).toContain('class="plain row-link"');
+    expect(html).toContain('class="plain projects-plain running-plain services-plain row-link"');
     expect(html).toContain('href="#/dashboard?to=waiting-panel&amp;lane=needs-triage"');
   });
 });

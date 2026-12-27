@@ -19,16 +19,16 @@ describe("the teardown page header on a phone (425 wide)", () => {
   });
 
   it("wraps the header instead of pushing the Services button past the card", () => {
-    expect(block).toMatch(/\.roast-panel > \.panel-head \{[^}]*flex-wrap: wrap;/);
+    expect(block).toMatch(/\.roast-panel > \.roast-panel-head \{[^}]*flex-wrap: wrap;/);
   });
 
   it("puts the address and the date on their own line under the name", () => {
-    expect(block).toMatch(/\.roast-panel > \.panel-head \.sub \{[^}]*order: 1;[^}]*flex-basis: 100%;/);
-    expect(block).toMatch(/\.roast-panel > \.panel-head \.sub \{[^}]*overflow-wrap: anywhere;/);
+    expect(block).toMatch(/\.roast-panel > \.roast-panel-head \.roast-sub \{[^}]*order: 1;[^}]*flex-basis: 100%;/);
+    expect(block).toMatch(/\.roast-panel > \.roast-panel-head \.roast-sub \{[^}]*overflow-wrap: anywhere;/);
   });
 
   it("keeps the date in one piece when the line wraps", () => {
     expect(tsx).toMatch(/<span className="when">/);
-    expect(css).toMatch(/\.roast-panel \.sub \.when \{\s*white-space: nowrap;/);
+    expect(css).toMatch(/\.roast-panel \.sub \.roast-when \{\s*white-space: nowrap;/);
   });
 });

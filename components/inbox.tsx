@@ -33,12 +33,12 @@ export async function postHandled(machine: string, id: string, handled: boolean)
 const Held = ({ m }: { m: InboxMessage }) => {
   if (m.handled)
     return (
-      <span className="sub">
+      <span className="sub inbox-sub">
         {isCardRow(m) ? "read by" : "handled by"} {m.by}
         {m.note ? `: ${m.note}` : ""}
       </span>
     );
-  if (m.lease) return <span className="sub">being handled by {m.lease.agent}</span>;
+  if (m.lease) return <span className="sub inbox-sub">being handled by {m.lease.agent}</span>;
   return null;
 };
 
@@ -61,7 +61,7 @@ export const InboxRow = ({ m }: { m: InboxMessage }) => {
       <td className="to" title={m.to}>
         {m.to}
       </td>
-      <td className="wide">
+      <td className="wide inbox-wide">
         {href ? (
           <a className="plain" href={href}>
             {m.text}
@@ -69,7 +69,7 @@ export const InboxRow = ({ m }: { m: InboxMessage }) => {
         ) : (
           m.text
         )}
-        {m.replyTo ? <span className="sub">answers {m.replyTo}</span> : null}
+        {m.replyTo ? <span className="sub inbox-sub">answers {m.replyTo}</span> : null}
         <Held m={m} />
         {why ? (
           <span className="err" role="alert">
@@ -78,10 +78,10 @@ export const InboxRow = ({ m }: { m: InboxMessage }) => {
           </span>
         ) : null}
       </td>
-      <td className="mono">{inboxTime(m.at)}</td>
-      <td className="actions">
+      <td className="mono inbox-mono">{inboxTime(m.at)}</td>
+      <td className="actions inbox-actions">
         {card ? null : (
-          <button className="btn ghost" type="button" disabled={busy || m.lease !== null} onClick={toggle}>
+          <button className="btn inbox-btn ghost" type="button" disabled={busy || m.lease !== null} onClick={toggle}>
             {m.handled ? "Undo" : "Handled"}
           </button>
         )}
@@ -156,10 +156,10 @@ export function InboxPage() {
       <section className="panel briefs-panel inbox-panel">
         <PanelHead icon="inbox">
           <Count n={data?.unhandled ?? 0} title={`${data?.unhandled ?? 0} unhandled`} />
-          <span className="sub">unhandled</span>
+          <span className="sub inbox-sub">unhandled</span>
         </PanelHead>
         {data?.why ? (
-          <p className="err wide" role="alert">
+          <p className="err wide inbox-wide" role="alert">
             {data.why}
           </p>
         ) : null}
@@ -171,7 +171,7 @@ export function InboxPage() {
                 <th className="to">To</th>
                 <th>Message</th>
                 <th className="when">When</th>
-                <th className="actions" />
+                <th className="actions inbox-actions" />
               </tr>
             </thead>
             <tbody>

@@ -65,17 +65,14 @@ const draw = async (machines: ReadMachine[], at = 0) => {
 describe("the Crew page draws one picture of the work (collector#506)", () => {
   it("gives every held slot a figure with its card and its elapsed time", async () => {
     const html = await draw([WORKMAC]);
-    expect(html).toContain('class="crew-figure working"');
+    expect(html).toContain('class="crew-figure crew-page-crew-figure working"');
     expect(html).toContain("#920");
     expect(html).toContain("34:00");
     expect(html).toContain("#55");
     expect(html).toContain("6:00");
-    expect(html.match(/class="crew-figure /g)).toHaveLength(crewRows([WORKMAC], NOW).length - 1);
-  });
-
-  it("shows every free slot as an empty place", async () => {
+    expect(html.match(/class="crew-figure crew-page-crew-figure /g)).toHaveLength(crewRows([WORKMAC], NOW).length - 1); }); it("shows every free slot as an empty place", async () => {
     const html = await draw([WORKMAC]);
-    expect(html).toContain('class="crew-figure free"');
+    expect(html).toContain('class="crew-figure crew-page-crew-figure free"');
     expect(html).toContain(">free<");
   });
 
@@ -135,11 +132,7 @@ describe("the Crew page draws one picture of the work (collector#506)", () => {
   it("says so in one line when no foreman is anywhere", async () => {
     const html = await draw([machine({ name: "laptop", crew: null })]);
     expect(html).toContain("No foreman on any machine.");
-    expect(html).not.toContain('class="crew-figure');
-  });
-});
-
-describe("the Crew page's place in the app (collector#506)", () => {
+    expect(html).not.toContain('class="crew-figure'); }); }); describe("the Crew page's place in the app (collector#506)", () => {
   it("is in the sidebar like the other pages", () => {
     expect(NAV.find((n) => n.page === "crew")).toMatchObject({
       page: "crew",

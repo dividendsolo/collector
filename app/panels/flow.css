@@ -50,7 +50,7 @@
     flex-direction: column;
     gap: 1px;
   }
-  .flow-box.dim {
+  .flow-box.flow-dim {
     opacity: 0.3;
   }
   .flow-tip {
@@ -165,8 +165,8 @@
     background: var(--panel-2);
   }
 
-  .flow-box.live,
-  .flow-box.now {
+  .flow-box.flow-live,
+  .flow-box.flow-now {
     border-color: var(--flow-tone);
     box-shadow:
       0 0 0 1px var(--flow-tone),
@@ -229,7 +229,7 @@
   .health.statuses li > div:first-child {
     flex: 1 1 260px;
   }
-  .health.statuses .right {
+  .health.statuses .flow-right {
     flex: 0 1 auto;
     flex-wrap: wrap;
     gap: 6px;

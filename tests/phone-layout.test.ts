@@ -168,7 +168,7 @@ describe("the page at 412px (a Pixel 8 Pro)", () => {
     expect(at).toBeGreaterThan(-1);
     const head = html.slice(at, html.indexOf("</section>", at));
     for (const text of ["Add provider", "Add fallback", "blur-toggle"]) expect(head, text).toContain(text);
-    expect(rule(".ai-usage .panel-head")).toMatch(/flex-wrap:\s*wrap/);
-    expect(rule(".ai-usage .panel-head .tools")).toMatch(/flex-wrap:\s*wrap/);
+    expect(rule(".ai-usage .ai-panel-head")).toMatch(/flex-wrap:\s*wrap/);
+    expect(rule(".ai-usage .ai-panel-head .ai-tools")).toMatch(/flex-wrap:\s*wrap/);
   });
 });

@@ -42,9 +42,9 @@ import { useSide } from "./side";
 import { BlurToggle, Count, Icon, Money, PanelHead, PriorityPill, SkelItems, SkelRows } from "./ui";
 
 function DaysCell({ days, warnAt, failAt }: { days: number | null; warnAt: number; failAt: number }) {
-  if (days == null) return <span className="sub">—</span>;
+  if (days == null) return <span className="sub pages-sub">—</span>;
   const cls = days <= failAt ? "failed" : days <= warnAt ? "warning" : "";
-  return cls ? <span className={`pill ${cls}`}>{days}</span> : days;
+  return cls ? <span className={`pill pages-pill ${cls}`}>{days}</span> : days;
 }
 
 export function DomainsPage() {
@@ -59,9 +59,9 @@ export function DomainsPage() {
       <section className="panel">
         <PanelHead icon="globe">
           <span className="count">{list.length}</span>
-          <span className="sub">from the public registry (RDAP or whois), checked every 12 hours</span>
+          <span className="sub pages-sub">from the public registry (RDAP or whois), checked every 12 hours</span>
         </PanelHead>
-        <div className="wrap">
+        <div className="wrap pages-wrap">
           <table>
             <thead>
               <tr>
@@ -97,9 +97,9 @@ export function DomainsPage() {
                         {x.auto_renew === true ? (
                           "On"
                         ) : x.auto_renew === false ? (
-                          <span className="pill warning">Off</span>
+                          <span className="pill pages-pill warning">Off</span>
                         ) : (
-                          <span className="sub">—</span>
+                          <span className="sub pages-sub">—</span>
                         )}
                       </td>
                       <td className="mono">{x.ssl_expires || "—"}</td>
@@ -112,11 +112,11 @@ export function DomainsPage() {
                       <td className="mono">{x.name}</td>
                       <td colSpan={7}>
                         {x.error ? (
-                          <span className="pill warning">{x.error}</span>
+                          <span className="pill pages-pill warning">{x.error}</span>
                         ) : (
                           <>
-                            <span className="pill failed">Not registered</span>{" "}
-                            <span className="sub">anyone can buy it</span>
+                            <span className="pill pages-pill failed">Not registered</span>{" "}
+                            <span className="sub pages-sub">anyone can buy it</span>
                           </>
                         )}
                       </td>
@@ -125,7 +125,7 @@ export function DomainsPage() {
                 )
               ) : (
                 <tr>
-                  <td colSpan={8} className="sub">
+                  <td colSpan={8} className="sub pages-sub">
                     No domains yet. Add them to &quot;domains&quot; in config.json.
                   </td>
                 </tr>
@@ -136,13 +136,13 @@ export function DomainsPage() {
       </section>
       {showKeys ? (
         <section className="panel" id="dom-keys">
-          <div className="panel-head">
+          <div className="panel-head pages-panel-head">
             <Icon name="globe" />
             <h2>Cloudflare key for auto-renew</h2>
-            <span className="sub mono">{cf?.key || "CLOUDFLARE_REGISTRAR_TOKEN"}</span>
-            <div className="tools">
-              <span className={`pill ${cls}`}>
-                <span className="dot" />
+            <span className="sub pages-sub mono">{cf?.key || "CLOUDFLARE_REGISTRAR_TOKEN"}</span>
+            <div className="tools pages-tools">
+              <span className={`pill pages-pill ${cls}`}>
+                <span className="dot pages-dot" />
                 {word}
               </span>
             </div>
@@ -268,7 +268,7 @@ function LimitStat({
           </div>
         </>
       ) : null}
-      {note ? <span className="sub">{note}</span> : null}
+      {note ? <span className="sub pages-sub">{note}</span> : null}
     </div>
   );
 }
@@ -298,7 +298,7 @@ function ActionsMinutes({ a }: { a?: any }) {
     return (
       <div className="stat">
         <span className="label">Actions minutes</span>
-        <span className="sub">Could not read: {a.error}</span>
+        <span className="sub pages-sub">Could not read: {a.error}</span>
       </div>
     );
   const pct = Math.min(100, Math.round((a.used / a.limit) * 100));
@@ -325,7 +325,7 @@ export function JogMinutes({ j }: { j?: any }) {
     return (
       <div className="stat">
         <span className="label">Jog minutes</span>
-        <span className="sub">
+        <span className="sub pages-sub">
           <SetUpNote text="No Jog token yet." id="service-jog" what="Jog" />
         </span>
       </div>
@@ -334,7 +334,7 @@ export function JogMinutes({ j }: { j?: any }) {
     return (
       <div className="stat">
         <span className="label">Jog minutes</span>
-        <span className="sub">Could not read: {j.error}</span>
+        <span className="sub pages-sub">Could not read: {j.error}</span>
       </div>
     );
   const pct = Math.min(100, Math.round((j.used / j.limit) * 100));
@@ -372,9 +372,9 @@ function JogCredits({ j }: { j?: any }) {
       <div className={`bar ${pct >= 90 ? "low" : ""}`}>
         <span style={{ width: `${pct}%` }} />
       </div>
-      <span className="sub">The amount is the JOG_TOPUP_USD setting, not a Jog balance.</span>
+      <span className="sub pages-sub">The amount is the JOG_TOPUP_USD setting, not a Jog balance.</span>
       {c.missingBefore ? (
-        <span className="sub">
+        <span className="sub pages-sub">
           Runs before {clockDay(c.missingBefore * 1000, { month: "short", day: "numeric", year: "numeric" })} are not
           counted: Jog keeps 30 days, and Collector stores runs only from its first read.
         </span>
@@ -412,7 +412,7 @@ function XUsage({ x }: { x: any }) {
       {c.total == null ? null : (
         <div className="stat">
           <span className="label">Credits left</span>
-          <span className={`value${c.total < 5 ? " stuck" : ""}`}>
+          <span className={`value${c.total < 5 ? " stuck pages-stuck" : ""}`}>
             {usd(c.total)}{" "}
             <small>
               {usd(c.prepaid || 0)} prepaid + {usd(c.free || 0)} free
@@ -447,7 +447,7 @@ export function ApisPage() {
       <section className="panel">
         <PanelHead icon="server" title="Vendor status">
           <span className="count">{list?.length ?? 0}</span>
-          <span className="sub" style={{ marginLeft: 8 }}>
+          <span className="sub pages-sub" style={{ marginLeft: 8 }}>
             from each vendor&apos;s status page, checked every 5 minutes
           </span>
         </PanelHead>
@@ -465,11 +465,11 @@ export function ApisPage() {
                       {v.criticality ? (
                         <>
                           {" "}
-                          <span className="pill">{v.criticality}</span>
+                          <span className="pill pages-pill">{v.criticality}</span>
                         </>
                       ) : null}
                     </div>
-                    <div className="sub">
+                    <div className="sub pages-sub">
                       <a href={v.url} target="_blank" rel="noopener">
                         {v.url.replace(/^https?:\/\//, "")}
                       </a>
@@ -478,15 +478,15 @@ export function ApisPage() {
                       const when = incidentWhen(i);
                       return (
                         <div key={k}>
-                          <div className="sub">
+                          <div className="sub pages-sub">
                             <a href={i.url} target="_blank" rel="noopener">
                               {i.name}
                             </a>{" "}
                             · {i.impact}
                           </div>
                           {when ? (
-                            <div className="sub">
-                              {i.stale ? <span className="pill warning">Stale</span> : null} {when}
+                            <div className="sub pages-sub">
+                              {i.stale ? <span className="pill pages-pill warning">Stale</span> : null} {when}
                             </div>
                           ) : null}
                         </div>
@@ -495,12 +495,12 @@ export function ApisPage() {
                   </div>
                   <div className="right">
                     {pill ? (
-                      <span className={`pill ${pill[0]}`}>
-                        <span className="dot" />
+                      <span className={`pill pages-pill ${pill[0]}`}>
+                        <span className="dot pages-dot" />
                         {pill[1]}
                       </span>
                     ) : (
-                      <span className="sub">No status feed</span>
+                      <span className="sub pages-sub">No status feed</span>
                     )}
                   </div>
                 </li>
@@ -508,7 +508,7 @@ export function ApisPage() {
             })
           ) : (
             <li>
-              <div className="sub">
+              <div className="sub pages-sub">
                 <SetUpNote text="No status pages watched yet." id="vendors" what="the status pages" />
               </div>
             </li>
@@ -522,8 +522,8 @@ export function ApisPage() {
       {state?.x ? (
         <section className="panel" id="x-limit">
           <PanelHead icon="gauge" title="X API usage">
-            <span className="sub">developer.x.com, the X wire</span>
-            <div className="tools">
+            <span className="sub pages-sub">developer.x.com, the X wire</span>
+            <div className="tools pages-tools">
               <BlurToggle />
             </div>
           </PanelHead>
@@ -549,12 +549,12 @@ export function SubscriptionsPage() {
       <section className="panel">
         <PanelHead icon="receipt" title="Subscriptions">
           <span className="count">{active.length}</span>
-          <span className="sub">from config.json</span>
-          <div className="tools">
+          <span className="sub pages-sub">from config.json</span>
+          <div className="tools pages-tools">
             <BlurToggle />
           </div>
         </PanelHead>
-        <div className="wrap">
+        <div className="wrap pages-wrap">
           <table className="subs">
             <thead>
               <tr>
@@ -574,7 +574,7 @@ export function SubscriptionsPage() {
                   <tr key={`${x.name}-${i}`}>
                     <td>{x.name}</td>
                     <td>{x.billing === "annual" ? "Annual" : "Monthly"}</td>
-                    <td className="mono">{x.renews || <span className="sub">—</span>}</td>
+                    <td className="mono">{x.renews || <span className="sub pages-sub">—</span>}</td>
                     <td className="num mono">
                       <M n={x.amount} cur={x.currency} />
                     </td>
@@ -642,8 +642,8 @@ function HeatMap() {
   return (
     <section className="panel">
       <PanelHead icon="activity" title="GitHub contributions">
-        <span className="sub">{c ? `${c.total.toLocaleString()} in the last year` : ""}</span>
-        <a className="more" href="https://github.com" target="_blank" rel="noopener">
+        <span className="sub pages-sub">{c ? `${c.total.toLocaleString()} in the last year` : ""}</span>
+        <a className="more pages-more" href="https://github.com" target="_blank" rel="noopener">
           GitHub &rarr;
         </a>
       </PanelHead>
@@ -698,18 +698,18 @@ export function WorkPage() {
       <section className="panel">
         <PanelHead icon="list" title="Open cards">
           <span className="count">{cards.length}</span>
-          <span className="sub">
+          <span className="sub pages-sub">
             {d?.error
               ? `Some statuses did not load: ${d.error}`
               : focused.active
                 ? focusCaption(focused.label, focused.outside.length)
                 : "every open card, by status"}
           </span>
-          <div className="tools">
+          <div className="tools pages-tools">
             <KindFilter cards={focused.shown} kind={kind} setKind={setKind} />
           </div>
         </PanelHead>
-        <div className="wrap">
+        <div className="wrap pages-wrap">
           <table>
             <thead>
               <tr>
@@ -732,24 +732,24 @@ export function WorkPage() {
                     </td>
                     <td className="wide">{t.title}</td>
                     <td>
-                      <span className={`pill ${statusPill(t.lane)}`}>{t.lane}</span>
+                      <span className={`pill pages-pill ${statusPill(t.lane)}`}>{t.lane}</span>
                     </td>
                     <td>
                       <PriorityPill priority={t.priority} />
                     </td>
-                    <td className="sub">{(t.labels || []).join(", ") || "—"}</td>
+                    <td className="sub pages-sub">{(t.labels || []).join(", ") || "—"}</td>
                     <td className="num">{daysAgo(t.created)}</td>
                   </tr>
                 ))
               ) : focused.active && !focused.shown.length ? (
                 <tr>
-                  <td colSpan={6} className="sub">
+                  <td colSpan={6} className="sub pages-sub">
                     {focusEmptyText(focused.label, focused.outside.length)}
                   </td>
                 </tr>
               ) : (
                 <tr>
-                  <td colSpan={6} className="sub">
+                  <td colSpan={6} className="sub pages-sub">
                     No open cards.
                   </td>
                 </tr>
@@ -1046,7 +1046,7 @@ export function ProposalForm({
             {error}
           </p>
         ) : null}
-        <div className="wide actions">
+        <div className="wide actions pages-actions">
           <button className="btn ghost" type="button" onClick={onCancel}>
             Cancel
           </button>
@@ -1069,7 +1069,7 @@ function ProposalWorkRow({ proposal, work }: { proposal: Proposal; work?: Propos
     <div className="proposal-card-meta">
       {work ? (
         <span
-          className={finished(work) ? "sub proposal-work done" : "sub proposal-work"}
+          className={finished(work) ? "sub pages-sub proposal-work done pages-done" : "sub pages-sub proposal-work"}
           data-tip={"why" in work ? work.why : (proposal.repo ?? "")}
           data-tip-title={"why" in work ? "Cards not read" : "Cards in"}
         >
@@ -1135,9 +1135,9 @@ export function ProposalsPage() {
       <section className="panel">
         <PanelHead icon="brief">
           <Count n={list.length} />
-          <span className="sub">kept in {data?.kept ?? "proposals.json beside config.json"}</span>
+          <span className="sub pages-sub">kept in {data?.kept ?? "proposals.json beside config.json"}</span>
           {mac ? (
-            <div className="tools">
+            <div className="tools pages-tools">
               <button className="btn" type="button" onClick={() => setForm(BLANK)}>
                 Add proposal
               </button>
@@ -1158,10 +1158,10 @@ export function ProposalsPage() {
               </span>
             ))
           ) : (
-            <span className="sub">Nothing open with a client yet.</span>
+            <span className="sub pages-sub">Nothing open with a client yet.</span>
           )}
         </div>
-        <div className="wrap proposals">
+        <div className="wrap pages-wrap proposals">
           <div className="proposal-lanes">
             {PROPOSAL_STATUSES.map((s) => {
               const items = list.filter((p) => p.status === s);
@@ -1188,7 +1188,7 @@ export function ProposalsPage() {
                             <div className="proposal-card-head">
                               <div className="proposal-card-name">
                                 <span className="proposal-client">{p.client}</span>
-                                {p.email ? <span className="sub">{p.email}</span> : null}
+                                {p.email ? <span className="sub pages-sub">{p.email}</span> : null}
                               </div>
                               <span className="proposal-card-amount">
                                 <Money>{money(p.amount, p.currency)}</Money>
@@ -1231,7 +1231,7 @@ export function ProposalsPage() {
                                 ) : null}
                                 {p.inquiry_at ? (
                                   <span
-                                    className="sub proposal-inquiry"
+                                    className="sub pages-sub proposal-inquiry"
                                     data-tip={p.inquiry_at}
                                     data-tip-title="Inquiry received"
                                   >
@@ -1250,7 +1250,7 @@ export function ProposalsPage() {
                               <div className="proposal-card-foot">
                                 {p.source ? (
                                   <a
-                                    className="plain sub"
+                                    className="plain sub pages-sub"
                                     href={`/api/proposals/source?path=${encodeURIComponent(p.source)}`}
                                     target="_blank"
                                     rel="noopener"
@@ -1259,7 +1259,7 @@ export function ProposalsPage() {
                                   </a>
                                 ) : null}
                                 {mac ? (
-                                  <div className="actions">
+                                  <div className="actions pages-actions">
                                     {p.status === "draft" ? (
                                       <button
                                         className="btn icon-btn"

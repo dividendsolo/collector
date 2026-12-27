@@ -65,7 +65,7 @@ describe("the page letterboxes inside the safe area instead of painting edge to 
   });
 
   it("grows the rail's head by the top inset, so the logo clears the status bar and its line meets the top bar's", () => {
-    const home = ruleInApp(".rail .home");
+    const home = ruleInApp(".rail .app-home");
     expect(home).toContain(`height: calc(48px + ${ref(INSET.top)});`);
     expect(home).toContain(`padding-top: ${ref(INSET.top)};`);
     expect(home).toContain("flex: none;");

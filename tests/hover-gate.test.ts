@@ -33,7 +33,7 @@ describe("button hovers do not stick after a tap", () => {
   it.each([
     ".btn:hover:not(:disabled)",
     ".btn.danger:hover",
-    ".blur-toggle:hover",
+    ".ui-blur-toggle:hover",
     ".release-btn:hover",
     ".seg button:hover",
     ".kinds button:hover",

@@ -17,7 +17,11 @@ export function CardRef({
   const text = label ?? `#${number}`;
   if (!repo)
     return (
-      <span className="plain mono card-tip" tabIndex={0} data-card={number}>
+      <span
+        className="plain mono card-tip projects-plain running-plain services-plain inbox-mono network-mono running-mono settings-mono crew-card-tip priority-tasks-card-tip running-card-tip"
+        tabIndex={0}
+        data-card={number}
+      >
         {text}
       </span>
     );
@@ -26,7 +30,7 @@ export function CardRef({
   const external = /^https?:/.test(link);
   return (
     <a
-      className="plain mono card-tip"
+      className="plain mono card-tip projects-plain running-plain services-plain inbox-mono network-mono running-mono settings-mono crew-card-tip priority-tasks-card-tip running-card-tip"
       href={link}
       aria-label={`${repo}#${number}`}
       data-repo={short}

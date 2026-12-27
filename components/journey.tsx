@@ -180,14 +180,14 @@ export function JourneyPage({ repo, number }: { repo: string; number: number }) 
                 {moves.map((m, i) => (
                   <tr
                     key={`${m.at}-${i}`}
-                    className={`journey-row${hoverNode === m.status ? " hot" : ""}`}
+                    className={`journey-row${hoverNode === m.status ? " hot journey-hot" : ""}`}
                     onPointerEnter={() => setHoverNode(m.status)}
                     onPointerLeave={() => setHoverNode(null)}
                   >
                     <td className="mono">{moveTime(m.at)}</td>
                     <td className="journey-status">
                       {m.from ? <span className="sub">{m.from} → </span> : null}
-                      <span className="pill">{m.status}</span>
+                      <span className="pill journey-pill">{m.status}</span>
                     </td>
                     <td>{m.who ?? <span className="sub">—</span>}</td>
                     <td className="num">{stayText(m.seconds)}</td>

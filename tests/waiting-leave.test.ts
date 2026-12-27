@@ -123,7 +123,7 @@ describe("a Waiting on you row", () => {
 
 describe("the view transition a row leaves through", () => {
   it("stays inside the Waiting on you scroll box, under its column heads", () => {
-    const box = css.slice(css.indexOf("#waiting-panel .wrap.scroll {"));
+    const box = css.slice(css.indexOf("#waiting-panel .waiting-wrap.waiting-scroll {"));
     expect(box.slice(0, box.indexOf("}")).replace(/\s+/g, " ")).toContain(
       `view-transition-name: ${ref(TRANSITION.waitingRows)}; view-transition-group: contain;`,
     );

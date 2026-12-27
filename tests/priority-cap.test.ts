@@ -9,7 +9,7 @@ const panel = src.slice(src.indexOf("function PriorityTasksPanel"));
 
 describe("Priority tasks and Crew are the same fixed height of ten rows (the owner, 2026-12-09)", () => {
   it("gives both panels one fixed height of ten rows and scrolls the rest inside", () => {
-    for (const selector of ["#attention .alerts", "#crew .crew-rows"]) {
+    for (const selector of ["#attention .priority-tasks-alerts", "#crew .crew-rows"]) {
       const at = css.indexOf(`  ${selector} {`);
       expect(at, `${selector} has a rule`).toBeGreaterThan(-1);
       const rule = css.slice(at, css.indexOf("}", at));
