@@ -6,6 +6,10 @@ import type { Analytics } from "@/lib/server/analytics";
 import { PAGE_CSS } from "./page-css";
 
 const css = PAGE_CSS;
+const hoverMedia = [...css.matchAll(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n  \}/g)]
+  .map((m) => m[1])
+  .join("\n");
+const baseCss = css.replace(/@media \(hover: hover\) and \(pointer: fine\) \{[\s\S]*?\n  \}/g, "");
 
 const stats = (days: Record<string, number>) => ({
   totals: { visitors: Object.values(days).reduce((a, b) => a + b, 0), pageviews: 0 },
@@ -143,7 +147,9 @@ describe("the weekly chart panel", () => {
     expect(html).toContain("Nov 2");
     expect(css).not.toMatch(/\.wk-dot-pt \{[^}]*opacity: 0;/);
     expect(css).toMatch(/\.wk-tip \{[^}]*opacity: 0;/);
-    expect(css).toMatch(/\.wk-dot-pt-box:hover \.wk-tip[^{]*\{[^}]*opacity: 1;/);
+    expect(hoverMedia).toMatch(/\.wk-dot-pt-box:hover \.wk-tip \{[^}]*opacity: 1;/);
+    expect(css).toMatch(/\.wk-dot-pt-box:active \.wk-tip \{[^}]*opacity: 1;/);
+    expect(baseCss).not.toMatch(/\.wk-dot-pt-box:hover \.wk-tip[^{]*\{[^}]*\}/);
   });
 
   it("names each app's own visitors in a tip on its piece of a bar", () => {
@@ -153,7 +159,9 @@ describe("the weekly chart panel", () => {
     expect(tips).toHaveLength(4);
     expect(html).toContain("<strong>8</strong> visitors");
     expect(html).toContain("northwind.example");
-    expect(css).toMatch(/\.wk-bar-box:hover \.wk-tip[^{]*\{[^}]*opacity: 1;/);
+    expect(hoverMedia).toMatch(/\.wk-bar-box:hover \.wk-tip \{[^}]*opacity: 1;/);
+    expect(css).toMatch(/\.wk-bar-box:active \.wk-tip \{[^}]*opacity: 1;/);
+    expect(baseCss).not.toMatch(/\.wk-bar-box:hover \.wk-tip[^{]*\{[^}]*\}/);
   });
 
   it("pulls the first and last week's tip inside the plot, so the panel never clips it", () => {
