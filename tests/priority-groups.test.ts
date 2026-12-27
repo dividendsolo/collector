@@ -167,6 +167,12 @@ describe("the P0 rows", () => {
         text: "P0: Card 1",
         url: card(1, "", "").url,
         cardRef: { repo: "situation", number: 1, lane: "ready-for-human" },
+        parts: {
+          subject: { repo: "situation", number: 1 },
+          fact: "P0: Card 1",
+          factAfter: false,
+          cardRef: { repo: "situation", number: 1, lane: "ready-for-human" },
+        },
       },
       {
         level: "error",
@@ -174,6 +180,12 @@ describe("the P0 rows", () => {
         text: "P0: Card 3",
         url: card(3, "", "").url,
         cardRef: { repo: "situation", number: 3, lane: "needs-manual-qa" },
+        parts: {
+          subject: { repo: "situation", number: 3 },
+          fact: "P0: Card 3",
+          factAfter: false,
+          cardRef: { repo: "situation", number: 3, lane: "needs-manual-qa" },
+        },
       },
     ]);
     expect(

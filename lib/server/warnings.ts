@@ -1,8 +1,16 @@
-import { clockDateTime } from "../clock";
+import { clockDateTime, clockTime } from "../clock";
 import { GATE_RED_SECONDS, RUN_RED_SECONDS } from "../crew";
 import { ackKey, money } from "../format";
 import { webUrl } from "../links";
-import { type PriorityAction, type PrioritySourceRow, priorityRow, type RowTip, rowIdentity } from "../priority";
+import {
+  composeRowText,
+  type PriorityAction,
+  type PrioritySourceRow,
+  priorityRow,
+  type RowParts,
+  type RowTip,
+  rowIdentity,
+} from "../priority";
 import { providerLimit } from "../provider-limit";
 import { cleanError, NO_REASON, reasonOr, spokenName } from "../reasons";
 import { setupHref } from "../setup";
@@ -12,6 +20,7 @@ import type { AiRow } from "./ai";
 import { AI_LOW_USD, unknownProviders } from "./ai";
 import { commentKindsError } from "./comment-kinds";
 import { badConfigValues, type Config, isDay, repoNames, unknownConfigKeys } from "./config";
+import type { DeathRecord } from "./deaths";
 import type { Domain } from "./domains";
 import { GATEWAY_SETTLE_S, GATEWAY_START_S, TICKER_STALE_S } from "./hermes";
 import { labelFailureRows } from "./label-failures";
@@ -22,6 +31,18 @@ import type { VendorRow } from "./vendors";
 import type { XUsage } from "./x";
 
 export type Warning = PrioritySourceRow;
+
+const cardWarning = (
+  kind: string,
+  machine: string,
+  ref: { repo: string; number: number; lane?: string | null },
+  fact: string,
+) => {
+  const cardRef = { repo: ref.repo, number: ref.number, ...(ref.lane ? { lane: ref.lane } : {}) };
+  const subject = { repo: cardRef.repo, number: cardRef.number };
+  const parts: RowParts = { subject, fact, factAfter: true, cardRef, kind, machine };
+  return { text: composeRowText(parts), parts, cardRef };
+};
 
 const JOB_LATE_S = 10 * 60;
 
@@ -64,6 +85,7 @@ export interface WarningInputs {
   catalog?: ReadonlySet<string>;
   online?: boolean;
   now?: number;
+  deaths?: DeathRecord[];
 }
 
 const STUCK_REVIEW_S = 3600;
@@ -248,10 +270,48 @@ function withError(row: Warning, error: string | null | undefined): Warning {
 
 export const NO_INTERNET = "No internet connection";
 
+const sameLocalDay = (iso: string, now: number) => {
+  const at = new Date(iso);
+  const today = new Date(now);
+  return (
+    at.getFullYear() === today.getFullYear() && at.getMonth() === today.getMonth() && at.getDate() === today.getDate()
+  );
+};
+
+const upText = (seconds: number) => {
+  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
+  if (seconds < 86400) return `${Math.round(seconds / 3600)} h`;
+  return `${Math.floor(seconds / 86400)} d`;
+};
+
+export function deathWarning(deaths: DeathRecord[], now = Date.now()): Warning | null {
+  const today = deaths.filter((d) => sameLocalDay(d.cameBackAt, now));
+  if (!today.length) return null;
+  const last = today[today.length - 1];
+  const at = clockTime(last.cameBackAt, { hour: "2-digit", minute: "2-digit", hour12: false });
+  const text = `Collector restarted ${today.length} ${today.length === 1 ? "time" : "times"} today, last at ${at}, ${last.cause}`;
+  return {
+    group: "cant-work",
+    level: "warn",
+    text,
+    tip: {
+      title: text,
+      text: "Each record is a run that ended without an update or a stop. An unknown cause was not guessed.",
+      facts: today.map((d) => [
+        clockTime(d.cameBackAt, { hour: "2-digit", minute: "2-digit", hour12: false }),
+        `${d.cause}, last alive ${clockTime(d.lastAliveAt, { hour: "2-digit", minute: "2-digit", hour12: false })}, up ${upText(d.uptimeSeconds)}, ${d.commit ? d.commit.slice(0, 7) : "no build"}`,
+      ]),
+    },
+  };
+}
+
 export function warnings(w: WarningInputs): Warning[] {
   if (w.online === false) return [priorityRow({ group: "cant-work", level: "error", text: NO_INTERNET })];
   const out: Warning[] = [];
   const push = (...rows: Warning[]) => out.push(...rows.map((r) => priorityRow(r)));
+  const death = deathWarning(w.deaths ?? [], w.now ?? Date.now());
+  if (death) push(death);
   const byScript = new Map<string, string[]>();
   const unknown = unknownConfigKeys(w.cfg);
   if (unknown.length)
@@ -323,8 +383,12 @@ export function warnings(w: WarningInputs): Warning[] {
       push({
         group: "cant-work",
         level: "error",
-        text: `has a leftover process on ${m.name}: ${r.name || "one"}${r.port ? ` on port ${r.port}` : ""} has run for ${runAge(Number(r.seconds) || 0)} and no agent uses it`,
-        cardRef: { repo: String(r.repo).split("/").pop() ?? "", number: Number(r.card) },
+        ...cardWarning(
+          "leftover",
+          m.name,
+          { repo: String(r.repo).split("/").pop() ?? "", number: Number(r.card) },
+          `has a leftover process on ${m.name}: ${r.name || "one"}${r.port ? ` on port ${r.port}` : ""} has run for ${runAge(Number(r.seconds) || 0)} and no agent uses it`,
+        ),
         act: { kind: "debug", debug: { leftover: { machine: m.name, repo: String(r.repo), card: Number(r.card) } } },
       });
     }
@@ -334,8 +398,12 @@ export function warnings(w: WarningInputs): Warning[] {
       push({
         group: "cant-work",
         level: "warn",
-        text: `has waited ${ageText(waited)} for a reviewer: the last one stopped on ${m.name}`,
-        cardRef: { repo: String(r.repo).split("/").pop() ?? "", number: Number(r.number) },
+        ...cardWarning(
+          "stuck-review",
+          m.name,
+          { repo: String(r.repo).split("/").pop() ?? "", number: Number(r.number) },
+          `has waited ${ageText(waited)} for a reviewer: the last one stopped on ${m.name}`,
+        ),
       });
     }
     const tailnetDown = !!m.tailscale && m.tailscale !== "Running";
@@ -449,10 +517,14 @@ export function warnings(w: WarningInputs): Warning[] {
       push({
         group: "jobs",
         level: "error",
-        text: queued
-          ? `has waited over ${GATE_RED_SECONDS / 60} min for its final checks on ${m.name}: another card's checks are running`
-          : `has been in its final checks on ${m.name} for over ${GATE_RED_SECONDS / 60} min`,
-        cardRef: { repo: g.repo, number: g.card },
+        ...cardWarning(
+          "gate",
+          m.name,
+          { repo: g.repo, number: g.card },
+          queued
+            ? `has waited over ${GATE_RED_SECONDS / 60} min for its final checks on ${m.name}: another card's checks are running`
+            : `has been in its final checks on ${m.name} for over ${GATE_RED_SECONDS / 60} min`,
+        ),
         since: Date.now() / 1000 - seconds,
       });
     }
@@ -478,8 +550,12 @@ export function warnings(w: WarningInputs): Warning[] {
       push({
         group: "jobs",
         level: "error",
-        text: `has been with ${r.doing} on ${m.name} for over ${RUN_RED_SECONDS / 3600} h`,
-        cardRef: { repo: r.repo, number: r.card },
+        ...cardWarning(
+          "crew-run",
+          m.name,
+          { repo: r.repo, number: r.card },
+          `has been with ${r.doing} on ${m.name} for over ${RUN_RED_SECONDS / 3600} h`,
+        ),
         since: now - r.seconds,
       });
     }

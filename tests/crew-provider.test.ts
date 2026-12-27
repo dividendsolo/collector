@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { type CrewMachine, crewRows, type ModelFallback, type ModelSwitch } from "@/lib/crew";
+import { type CrewMachine, crewRows, type ModelFallback, type ModelSwitch, type WorkingCrewRow } from "@/lib/crew";
 import { providerMark } from "@/lib/provider-mark";
 import { PAGE_CSS } from "./page-css";
 
@@ -174,7 +174,7 @@ describe("Crew pulses the model's mark where the live dot was (the owner, 2026-1
     const [row] = crewRows(
       [building({ model: "claude-opus-5-5", provider: "anthropic" })] as unknown as CrewMachine[],
       NOW,
-    );
+    ) as WorkingCrewRow[];
     expect(row.model).toBe("claude-opus-5-5");
     expect(row.provider).toBe("anthropic");
   });

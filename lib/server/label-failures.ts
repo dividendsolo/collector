@@ -7,6 +7,7 @@ import { providerLimit } from "../provider-limit";
 import { cleanError, reasonOr } from "../reasons";
 import { isRead, type Job, type LabelFailure, type MachineRecord } from "../snapshot";
 import { gatewayPid } from "./hermes";
+import { overSsh, shellQuote } from "./host";
 import { expandHome } from "./paths";
 import { runText } from "./run";
 
@@ -16,7 +17,7 @@ export const canRetry = (f: LabelFailure): boolean =>
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-export function retryAction(failures: LabelFailure[]): PriorityAction {
+export function retryAction(failures: LabelFailure[], machine?: string): PriorityAction {
   const checks = failures.filter((f) => f.action === "check").length;
   const labels = failures.length - checks;
   const what = [
@@ -28,7 +29,7 @@ export function retryAction(failures: LabelFailure[]): PriorityAction {
     icon: "retry",
     label: `Retry ${what.join(" and ")}`,
     ...(checks ? { tip: `The crew checks ${checks === 1 ? "it" : "them"} again right away.` } : {}),
-    post: "/api/label-retry",
+    post: machine ? `/api/label-retry?machine=${encodeURIComponent(machine)}` : "/api/label-retry",
   };
 }
 
@@ -88,10 +89,9 @@ export function labelFailureRows(machines: MachineRecord[], now = Date.now(), he
         text,
         tip: { title: text, text: cleanError(last.error), facts: [["Cards", refs]] },
         since: fails[0].at,
-        act:
-          m.local && canRetry(last)
-            ? retryAction((m.label_failures ?? []).filter(canRetry))
-            : { kind: "debug", debug: { labels: { machine: m.name } } },
+        act: canRetry(last)
+          ? retryAction((m.label_failures ?? []).filter(canRetry), m.local ? undefined : m.name)
+          : { kind: "debug", debug: { labels: { machine: m.name } } },
       });
     });
   });
@@ -111,6 +111,14 @@ export function labelFailurePrompt(where: string, failures: LabelFailure[]): str
 
 type Outcome = { ok: true } | { ok: false; why: string };
 
+const PROFILE = /^[\w][\w.-]*$/;
+
+const REMOTE_DIR = `"$HOME/${LABEL_FAILURES_DIR.slice(2)}/"`;
+
+const remoteFile = (f: LabelFailure) => `${REMOTE_DIR}${shellQuote(path.basename(f.file))}`;
+
+const REMOTE_STATUS = '"$HOME/.local/bin/status"';
+
 export async function startCrew(
   jobs: Job[],
   profile: string | null | undefined,
@@ -126,11 +134,27 @@ export async function startCrew(
   return r.error ? { ok: false, why: `the waiting crew did not start: ${r.error}` } : { ok: true };
 }
 
+export async function startCrewRemote(
+  ssh: string,
+  profile: string | null | undefined,
+  run: typeof runText = runText,
+): Promise<Outcome> {
+  if (!ssh) return { ok: false, why: "no ssh target for this machine" };
+  if (!profile || !PROFILE.test(profile))
+    return { ok: false, why: "this machine has no waiting crew profile to start" };
+  const r = await run(overSsh(ssh, false, ["systemctl", "--user", "start", `${profile}.service`]), {
+    timeout: 20,
+    attempts: 1,
+  });
+  return r.error ? { ok: false, why: `the waiting crew did not start: ${r.error}` } : { ok: true };
+}
+
 export async function retryLabels(
   failures: LabelFailure[],
   start: () => Promise<Outcome>,
   run: typeof runText = runText,
   dir = path.join(homedir(), LABEL_FAILURES_DIR.slice(2)),
+  ssh = "",
 ): Promise<Outcome> {
   const status = expandHome("~/.local/bin/status");
   const fileOf = (f: LabelFailure) => path.join(dir, path.basename(f.file));
@@ -138,12 +162,42 @@ export async function retryLabels(
   for (const f of failures.filter((x) => x.action !== "check")) {
     if (!REPO.test(f.repo) || !LABEL.test(f.label)) return { ok: false, why: `not a card label: ${labelRef(f)}` };
     for (const step of RETRY_STEPS[f.action as "add" | "remove"]) {
-      const r = await run([status, "label", labelRef(f), step, f.label], { timeout: 30, attempts: 1 });
+      const r = ssh
+        ? await run(overSsh(ssh, false, [REMOTE_STATUS, "label", shellQuote(labelRef(f)), step, shellQuote(f.label)]), {
+            timeout: 30,
+            attempts: 1,
+          })
+        : await run([status, "label", labelRef(f), step, f.label], { timeout: 30, attempts: 1 });
       if (r.error) return { ok: false, why: `${labelRef(f)}: ${r.error}` };
     }
-    await fs.rm(fileOf(f), { force: true });
+    if (ssh) {
+      const r = await run(overSsh(ssh, false, ["rm", "-f", remoteFile(f)]), { timeout: 30, attempts: 1 });
+      if (r.error) return { ok: false, why: `${labelRef(f)}: ${r.error}` };
+    } else await fs.rm(fileOf(f), { force: true });
   }
   if (!checks.length) return { ok: true };
+  if (ssh) {
+    const kept: [LabelFailure, string][] = [];
+    for (const f of checks) {
+      const r = await run(overSsh(ssh, false, ["cat", remoteFile(f)]), { timeout: 30, attempts: 1 });
+      if (r.error) return { ok: false, why: `${ssh} did not answer: ${r.error}` };
+      kept.push([f, r.stdout]);
+    }
+    const restore = (f: LabelFailure, text: string) =>
+      run(overSsh(ssh, false, [`cat > ${remoteFile(f)}`]), { timeout: 30, attempts: 1, input: text });
+    const removed: [LabelFailure, string][] = [];
+    for (const [f, text] of kept) {
+      const r = await run(overSsh(ssh, false, ["rm", "-f", remoteFile(f)]), { timeout: 30, attempts: 1 });
+      if (r.error) {
+        for (const [g, t] of removed) await restore(g, t);
+        return { ok: false, why: `${ssh} did not answer: ${r.error}` };
+      }
+      removed.push([f, text]);
+    }
+    const started = await start();
+    if (!started.ok) for (const [f, text] of removed) await restore(f, text);
+    return started;
+  }
   const kept = await Promise.all(checks.map(async (f) => [fileOf(f), await fs.readFile(fileOf(f), "utf8")] as const));
   await Promise.all(kept.map(([file]) => fs.rm(file, { force: true })));
   const started = await start();

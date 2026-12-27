@@ -15,7 +15,7 @@ vi.mock("@/components/data", async () => {
   };
 });
 
-const { ProposalsPage } = await import("@/components/pages");
+const { ProposalsPage } = await import("@/components/proposals");
 
 const base = (id: string, status: Proposal["status"], over: Partial<Proposal> = {}): Proposal => ({
   id,

@@ -3,7 +3,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { type CrewMachine, crewRows, ticking } from "@/lib/crew";
+import { type CrewMachine, crewRows, ticking, type WorkingCrewRow } from "@/lib/crew";
 import { MOTION, ref } from "@/lib/motion";
 import { PAGE_CSS } from "./page-css";
 
@@ -62,19 +62,23 @@ describe("the Crew panel shows the work moving", () => {
     expect(ticking(187, 0)).toBe("3:07");
     expect(ticking(187, 5)).toBe("3:12");
     expect(ticking(3840, 0)).toBe("1 h 04 min");
-    const [row] = crewRows([machine] as unknown as CrewMachine[], NOW);
+    const [row] = crewRows([machine] as unknown as CrewMachine[], NOW) as WorkingCrewRow[];
     expect(row.seconds).toBe(187);
   });
 
   it("fades a new step in with a 2 px rise and scales a swapped icon in, with the strong ease-out, under 300 ms", () => {
-    expect(rule("table.crew.settled .crew-step")).toContain(
-      `animation: crew-step ${ref(MOTION.glide)} ${ref(MOTION.easeOut)}`,
+    const glide = `var(--duration-glide) ${ref(MOTION.easeOut)}`;
+    const text = (selector: string) => rule(selector).replace(/\s+/g, " ");
+    expect(text("table.crew.settled .crew-step")).toContain(`transition: opacity ${glide}, transform ${glide};`);
+    expect(text("table.crew.settled .crew-step")).toContain(
+      "@starting-style { opacity: 0; transform: translateY(2px);",
     );
-    expect(rule("table.crew.settled td.position svg.i")).toContain(
-      `animation: crew-icon ${ref(MOTION.glide)} ${ref(MOTION.easeOut)}`,
+    expect(text("table.crew.settled td.position svg.i")).toContain(`transition: opacity ${glide}, transform ${glide};`);
+    expect(text("table.crew.settled td.position svg.i")).toContain(
+      "@starting-style { opacity: 0; transform: scale(0.9);",
     );
-    expect(css).toMatch(/@keyframes crew-icon \{\s*from \{\s*opacity: 0;\s*transform: scale\(0\.9\);/);
-    expect(css).toMatch(/@keyframes crew-step \{\s*from \{\s*opacity: 0;\s*transform: translateY\(2px\);/);
+    expect(rule("table.crew.settled .crew-step")).not.toMatch(/animation:/);
+    expect(rule("table.crew.settled td.position svg.i")).not.toMatch(/animation:/);
   });
 
   it("plays no motion on the first draw, only when a row changes after it", () => {
@@ -278,7 +282,7 @@ describe("the gate bar splits the code checks from the features with a gap (the 
 
   it("names the feature check for two pulses, then the unit tests on Jog for two, then back (the owner, 2026-12-09)", async () => {
     const { gateLabel } = await import("@/lib/crew");
-    const [row] = crewRows([grouped] as unknown as CrewMachine[], NOW);
+    const [row] = crewRows([grouped] as unknown as CrewMachine[], NOW) as WorkingCrewRow[];
     const gate = row.gate;
     if (!gate) throw new Error("no gate");
     expect([0, 1, 2, 3, 4, 5, 6, 7].map((pulse) => gateLabel(gate, pulse))).toEqual([

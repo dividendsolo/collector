@@ -1,10 +1,12 @@
 import { activeCardSessionCards, cardStartOf, withCardSessions } from "@/lib/card-start";
+import { seenKeyOf } from "@/lib/priority";
 import { isRead, type MachineRecord } from "@/lib/snapshot";
 import { lastAi } from "./ai";
 import { boardError } from "./board";
 import { readCardSessions } from "./card-sessions";
 import { catalogProviders } from "./catalog";
 import { config, crewModelOf } from "./config";
+import { readDeaths } from "./deaths";
 import { openFixes } from "./debug-fix";
 import { lastDomains } from "./domains";
 import { firstSeen } from "./first-seen";
@@ -75,9 +77,10 @@ export async function state() {
     jog: snap.jog ?? null,
     catalog,
     online: reach,
+    deaths: readDeaths(),
   });
   await fileAgentReadyNotices(list as never[]);
-  const seen = firstSeen(list.map((w) => w.text));
+  const seen = firstSeen(list.map((w) => seenKeyOf(w)));
   return {
     at: snap.at,
     online: reach,
@@ -91,6 +94,6 @@ export async function state() {
     card_start: cardStartOf(cfg.card_start),
     crew_model: crewModelOf(cfg),
     card_sessions: activeCardSessionCards(sessions, opens),
-    warnings: list.map((w) => ({ ...w, since: w.since ?? seen[w.text] })),
+    warnings: list.map((w) => ({ ...w, since: w.since ?? seen[seenKeyOf(w)] })),
   };
 }
