@@ -15,7 +15,7 @@
     text-align: left;
     white-space: nowrap;
     cursor: pointer;
-    transition: background var(--duration-hover) var(--ease-out);
+    transition: background var(--duration-hover) ease;
   }
   @media (hover: hover) and (pointer: fine) {
     .theme-toggle:hover {
