@@ -24,11 +24,19 @@ describe("the Archived section opens as one change (collector#280)", () => {
     );
   });
 
-  it("fades the archived rows in together, from no opacity, over 200ms", () => {
+  it("brings the archived rows out from under the toggle together, over 200ms", () => {
     const fade = rule(".briefs tr.brief-archived");
-    expect(fade).toContain(`transition: opacity ${ref(MOTION.glide)} ${ref(MOTION.easeOut)}`);
-    expect(fade).toMatch(/@starting-style \{\s*opacity: 0;/);
+    expect(fade).toContain("transform-origin: top center;");
+    expect(fade).toContain(`opacity ${ref(MOTION.glide)} ${ref(MOTION.easeOut)}`);
+    expect(fade).toContain(`transform ${ref(MOTION.glide)} ${ref(MOTION.easeOut)}`);
+    expect(fade).toMatch(/@starting-style \{\s*opacity: 0;\s*transform: scale\(0\.97\);/);
     expect(fade).not.toMatch(/delay/);
+  });
+
+  it("drops the archived rows' scale for a reader who asked for less motion and keeps the fade", () => {
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.briefs tr\.brief-archived \{\s*@starting-style \{\s*transform: none;\s*\}\s*\}\s*\}/,
+    );
   });
 
   it("marks only the archived rows for the fade", () => {

@@ -15,9 +15,21 @@
   }
 
   .briefs tr.brief-archived {
-    transition: opacity var(--duration-glide) var(--ease-out);
+    transform-origin: top center;
+    transition:
+      opacity var(--duration-glide) var(--ease-out),
+      transform var(--duration-glide) var(--ease-out);
     @starting-style {
       opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .briefs tr.brief-archived {
+      @starting-style {
+        transform: none;
+      }
     }
   }
 

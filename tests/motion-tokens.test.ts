@@ -47,7 +47,7 @@ describe("motion tokens", () => {
     const tick = rule(".settings-tick");
     expect(tick).toContain("background var(--duration-hover) ease,");
     expect(tick).toContain("transform var(--duration-press) var(--ease-out)");
-    expect(rule(".settings-tick .dot")).toContain("transition: background var(--duration-hover) ease;");
+    expect(rule(".settings-tick .settings-dot")).toContain("transition: background var(--duration-hover) ease;");
     const update = rule(".update-button");
     expect(update).toContain("border-color var(--duration-hover) ease,");
     expect(update).toContain("background-color var(--duration-hover) ease,");

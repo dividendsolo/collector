@@ -7,7 +7,7 @@ import { cardRowId, jumpHref } from "@/lib/jump";
 import { TRANSITION_EMPTY } from "@/lib/motion";
 import {
   type AcknowledgedRow,
-  BLOCKERS_SHOWN,
+  blockerView,
   type PriorityAction,
   type PriorityRow,
   type PrioritySourceRow,
@@ -158,26 +158,33 @@ function CardJump({
 
 type RowPaint = { text?: string; reason?: { text?: string } | null } & Pick<
   PrioritySourceRow,
-  "card" | "blockers" | "chained" | "cardRef" | "lane" | "queue" | "jump" | "filter" | "href" | "url" | "tip"
+  "card" | "parts" | "blockers" | "chained" | "cardRef" | "lane" | "queue" | "jump" | "filter" | "href" | "url" | "tip"
 >;
 
 export function PriorityRowText({ x }: { x: RowPaint }) {
   const text = x.text ?? "";
-  if (x.card) {
-    const blockers: { repo: string; number: number; lane: string; pr?: boolean; url?: string }[] = x.blockers ?? [];
-    const grouped = blockers.length > 1 && !x.chained;
-    const shown = grouped
-      ? blockers.slice(0, BLOCKERS_SHOWN)
-      : blockers.length > BLOCKERS_SHOWN
-        ? blockers.slice(-BLOCKERS_SHOWN)
-        : blockers;
-    const earlier =
-      !grouped && blockers.length > BLOCKERS_SHOWN ? blockers[blockers.length - BLOCKERS_SHOWN - 1] : null;
-    const more = grouped && blockers.length > BLOCKERS_SHOWN ? blockers.length - BLOCKERS_SHOWN : 0;
-    const singleChain = blockers.length > 0 && !grouped;
+  const parts = x.parts;
+  const cardRef = parts?.cardRef ?? x.cardRef;
+  if (cardRef) {
+    const fact = parts?.fact ?? text;
+    const after = parts?.factAfter === true;
     return (
       <span className="chain">
-        <CardJump repo={x.card.repo} number={x.card.number} tip={!singleChain} ask={x.reason?.text || x.tip?.text} />
+        {after ? null : <span>{fact}</span>}
+        <CardJump repo={cardRef.repo} number={cardRef.number} />
+        {cardRef.lane ? <span className="sub">{cardRef.lane}</span> : null}
+        {after ? <span>{fact}</span> : null}
+      </span>
+    );
+  }
+  const card = parts?.subject ?? x.card;
+  if (card) {
+    const blockers: { repo: string; number: number; lane: string; pr?: boolean; url?: string }[] =
+      parts?.blockers ?? x.blockers ?? [];
+    const { grouped, shown, earlier, more, singleChain } = parts?.blockersView ?? blockerView(blockers, x.chained);
+    return (
+      <span className="chain">
+        <CardJump repo={card.repo} number={card.number} tip={!singleChain} ask={x.reason?.text || x.tip?.text} />
         {blockers.length ? null : (
           <span className="sub">
             {x.lane}
@@ -242,15 +249,6 @@ export function PriorityRowText({ x }: { x: RowPaint }) {
       </span>
     );
   }
-  if (x.cardRef)
-    return (
-      <span className="chain">
-        {text.startsWith("has ") ? null : <span>{x.text}</span>}
-        <CardJump repo={x.cardRef.repo} number={x.cardRef.number} />
-        {x.cardRef.lane ? <span className="sub">{x.cardRef.lane}</span> : null}
-        {text.startsWith("has ") ? <span>{x.text}</span> : null}
-      </span>
-    );
   if (x.jump)
     return (
       <a className="plain row-link" href={`${jumpHref("dashboard", x.jump)}&${WAITING_FILTER}=${x.filter}`}>
@@ -283,6 +281,18 @@ function chainTip(x: PriorityRow): { repo: string; number: number } | null {
 }
 
 export function rowLabel(x: PriorityRow): string {
+  const parts = x.parts;
+  if (parts) {
+    const end = parts.blockersView?.singleChain ? parts.blockers?.at(-1) : undefined;
+    if (end) {
+      return `${end.pr ? "PR " : ""}${end.repo}#${end.number}${end.lane && end.lane !== "blocked" ? ` ${end.lane}` : ""}`;
+    }
+    const ref = parts.cardRef ?? parts.subject;
+    const card = ref && !parts.factAfter ? `${ref.repo}#${ref.number}` : "";
+    return [parts.factAfter && ref ? `${ref.repo}#${ref.number} ${parts.fact}` : parts.fact, card, x.lane]
+      .filter(Boolean)
+      .join(" ");
+  }
   const end = x.blockers?.at(-1);
   if (end && (x.chained || x.blockers?.length === 1)) {
     return `${end.pr ? "PR " : ""}${end.repo}#${end.number}${end.lane && end.lane !== "blocked" ? ` ${end.lane}` : ""}`;

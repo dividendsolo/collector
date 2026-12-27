@@ -67,14 +67,18 @@ describe("the Crew panel shows the work moving", () => {
   });
 
   it("fades a new step in with a 2 px rise and scales a swapped icon in, with the strong ease-out, under 300 ms", () => {
-    expect(rule("table.crew.settled .crew-step")).toContain(
-      `animation: crew-step ${ref(MOTION.glide)} ${ref(MOTION.easeOut)}`,
+    const glide = `var(--duration-glide) ${ref(MOTION.easeOut)}`;
+    const text = (selector: string) => rule(selector).replace(/\s+/g, " ");
+    expect(text("table.crew.settled .crew-step")).toContain(`transition: opacity ${glide}, transform ${glide};`);
+    expect(text("table.crew.settled .crew-step")).toContain(
+      "@starting-style { opacity: 0; transform: translateY(2px);",
     );
-    expect(rule("table.crew.settled td.position svg.crew-i")).toContain(
-      `animation: crew-icon ${ref(MOTION.glide)} ${ref(MOTION.easeOut)}`,
+    expect(text("table.crew.settled td.position svg.crew-i")).toContain(`transition: opacity ${glide}, transform ${glide};`);
+    expect(text("table.crew.settled td.position svg.crew-i")).toContain(
+      "@starting-style { opacity: 0; transform: scale(0.9);",
     );
-    expect(css).toMatch(/@keyframes crew-icon \{\s*from \{\s*opacity: 0;\s*transform: scale\(0\.9\);/);
-    expect(css).toMatch(/@keyframes crew-step \{\s*from \{\s*opacity: 0;\s*transform: translateY\(2px\);/);
+    expect(rule("table.crew.settled .crew-step")).not.toMatch(/animation:/);
+    expect(rule("table.crew.settled td.position svg.crew-i")).not.toMatch(/animation:/);
   });
 
   it("plays no motion on the first draw, only when a row changes after it", () => {
