@@ -26,7 +26,7 @@ describe("every priority sits in the same pill, so P0, P1 and P2 line up", () =>
   });
 
   it("is the one way the dashboard and the tickets page draw a priority", () => {
-    for (const f of ["waiting.tsx", "pages.tsx"]) {
+    for (const f of ["waiting.tsx", "work.tsx"]) {
       expect(src(f)).toContain("<PriorityPill priority={t.priority} />");
       expect(src(f)).not.toMatch(/<span className="mono">\{t\.priority/);
     }

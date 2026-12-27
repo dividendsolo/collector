@@ -8,10 +8,10 @@ import type { Analytics } from "@/lib/server/analytics";
 import { PAGE_CSS } from "./page-css";
 
 const css = PAGE_CSS;
-const hoverMedia = [...css.matchAll(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n  \}/g)]
+const hoverMedia = [...css.matchAll(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n {2}\}/g)]
   .map((m) => m[1])
   .join("\n");
-const baseCss = css.replace(/@media \(hover: hover\) and \(pointer: fine\) \{[\s\S]*?\n  \}/g, "");
+const baseCss = css.replace(/@media \(hover: hover\) and \(pointer: fine\) \{[\s\S]*?\n {2}\}/g, "");
 
 const stats = (days: Record<string, number>) => ({
   totals: { visitors: Object.values(days).reduce((a, b) => a + b, 0), pageviews: 0 },
