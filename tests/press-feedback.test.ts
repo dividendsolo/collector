@@ -37,6 +37,10 @@ describe("a button answers the press", () => {
     expect(rule(releasePress, release)).toContain("transform: scale(0.99);");
   });
 
+  it("the kind filter buttons ease their press with the press token", () => {
+    expect(rule(".kinds button")).toContain(`transform ${ref(MOTION.press)} ${ref(MOTION.easeOut)};`);
+  });
+
   it("the rail logo link shows the press colour", () => {
     expect(rule(".rail .app-home:active")).toContain("background: var(--hover);");
   });

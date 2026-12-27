@@ -49,11 +49,6 @@
     overflow-wrap: anywhere;
     transition: opacity var(--duration-glide) var(--ease-out);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .brief-body .tick-body {
-      transition: none;
-    }
-  }
   .brief-body code {
     font-family: var(--mono);
     font-size: 16px;

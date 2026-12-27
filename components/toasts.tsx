@@ -96,18 +96,12 @@ export function Toasts() {
   const shown = useMemo(() => sortToasts(visibleToasts(all, gone)), [all, gone]);
   const [last, setLast] = useState<Toast[]>([]);
   const [rendered, setRendered] = useState<Shown[]>([]);
-  const [dismissing, setDismissing] = useState<ReadonlySet<string>>(new Set());
   if (last !== shown) {
     setLast(shown);
     setRendered(withLeaving(rendered, shown));
   }
   const onFaded = (t: Shown) => (e: TransitionEvent) => {
-    if (e.target !== e.currentTarget || e.propertyName !== "opacity") return;
-    if (dismissing.has(t.key)) {
-      setDismissing((d) => new Set([...d].filter((k) => k !== t.key)));
-      if (t.acknowledges) setAck(t.key, true);
-      else dismiss(t.key, t.state);
-    } else if (!t.leaving) return;
+    if (e.target !== e.currentTarget || e.propertyName !== "opacity" || !t.leaving) return;
     setRendered((r) => r.filter((x) => x.key !== t.key));
   };
   if (!rendered.length) return null;
@@ -116,7 +110,7 @@ export function Toasts() {
       {rendered.map((t) => (
         <div
           key={t.key}
-          className={`toast ${t.level}${t.level === "warn" ? " toasts-warn" : ""}${t.noDot ? " no-dot" : ""}${t.leaving || dismissing.has(t.key) ? " leaving" : ""}`}
+          className={`toast ${t.level}${t.level === "warn" ? " toasts-warn" : ""}${t.noDot ? " no-dot" : ""}${t.leaving ? " leaving" : ""}`}
           role={t.level === "error" ? "alert" : "status"}
           onTransitionEnd={onFaded(t)}
         >
@@ -133,7 +127,11 @@ export function Toasts() {
             </a>
           ) : null}
           {t.dismissible ? (
-            <button className="btn ghost" type="button" onClick={() => setDismissing((d) => new Set(d).add(t.key))}>
+            <button
+              className="btn ghost"
+              type="button"
+              onClick={() => (t.acknowledges ? setAck(t.key, true) : dismiss(t.key, t.state))}
+            >
               Dismiss
             </button>
           ) : null}
