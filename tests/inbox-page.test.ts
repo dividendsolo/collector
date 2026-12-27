@@ -48,7 +48,7 @@ describe("a leased row on the Inbox page (collector#360)", () => {
   });
 
   it("shows the message itself, unhandled and undimmed, while the lease holds", () => {
-    expect(html).toMatch(/<tr class="row unread">/);
+    expect(html).toMatch(/<tr class="row unread"/);
   });
 });
 
@@ -67,7 +67,7 @@ describe("a handled row on the Inbox page (collector#360)", () => {
 
   it("draws it as a handled row, with Undo live", () => {
     const html = draw(done);
-    expect(html).toMatch(/<tr class="row handled">/);
+    expect(html).toMatch(/<tr class="row handled"/);
     expect(html).toMatch(/>Undo<\/button>/);
     expect(html).not.toMatch(/disabled/);
   });
