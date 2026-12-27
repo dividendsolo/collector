@@ -150,6 +150,11 @@ describe("the view transition a row leaves through", () => {
     expect(block).toContain(`animation-timing-function: ${ref(MOTION.easeInOut)};`);
   });
 
+  it("lets clicks through while the glide overlay is on screen", () => {
+    const r = css.slice(css.indexOf("::view-transition {"));
+    expect(r.slice(0, r.indexOf("}")).replace(/\s+/g, " ")).toContain("pointer-events: none;");
+  });
+
   it("leaves the root crossfade off, so only the rows that moved change", () => {
     const r = css.slice(css.indexOf("::view-transition-old(root)"));
     expect(r.slice(0, r.indexOf("}"))).toContain("::view-transition-new(root)");
