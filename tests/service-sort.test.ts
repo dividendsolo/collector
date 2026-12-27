@@ -88,6 +88,6 @@ describe("Service health sorts by any column", () => {
     expect(css).toMatch(/\.health\.cols li\.head button:hover \{/);
     expect(css).toMatch(/\.health\.cols li\.head button:active \{/);
     expect(css).toMatch(/\.health\.cols li\.head button:focus-visible \{/);
-    expect(css).toMatch(/\.health\.cols li\.head button \{[^}]*transition: color var\(--duration-tip\) ease;/);
+    expect(css).toMatch(/\.health\.cols li\.head button \{[^}]*transition: color var\(--duration-hover\) ease;/);
   });
 });
