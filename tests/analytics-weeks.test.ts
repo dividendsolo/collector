@@ -141,7 +141,8 @@ describe("the weekly chart panel", () => {
     expect(css).toMatch(/\.wk-dot-pt \{[^}]*transition:\s*transform 120ms var\(--ease-out\),\s*fill 120ms ease;/);
     expect(css).not.toMatch(/r: 5/);
     expect(css).toMatch(/\.wk-dot-pt-box:active \.wk-dot-pt \{[^}]*transform: scale\(1\.43\);/);
-    expect(css).toMatch(/\.wk-dot-pt-box:hover \.wk-dot-pt \{[^}]*transform: scale\(1\.43\);/);
+    expect(css).not.toMatch(/\.wk-dot-pt-box:hover \.wk-dot-pt \{[^}]*transform:/);
+    expect(css).toMatch(/\.wk-dot-pt-box:hover \.wk-dot-pt \{[^}]*fill: var\(--blue-2\);/);
   });
 
   it("gives every week a dot of its own", () => {
