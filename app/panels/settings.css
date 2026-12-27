@@ -125,6 +125,13 @@
     max-width: 100%;
     font-family: var(--sans);
   }
+  @media (pointer: coarse) {
+    .settings-field input,
+    .settings-field textarea,
+    .settings-select {
+      font-size: 16px;
+    }
+  }
   .settings-money {
     display: grid;
     gap: 8px;
