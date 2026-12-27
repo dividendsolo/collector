@@ -11,7 +11,7 @@ describe("a jump row", () => {
         x: { text: "2 cards need triage", jump: "waiting-panel", filter: "needs-triage" },
       }),
     );
-    expect(html).toContain('class="plain projects-plain running-plain services-plain row-link"');
+    expect(html).toContain('class="plain row-link"');
     expect(html).toContain('href="#/dashboard?to=waiting-panel&amp;lane=needs-triage"');
   });
 });
@@ -27,7 +27,7 @@ describe("a row's age on a phone", () => {
   it("sits at the right edge when the row has no button", async () => {
     const css = PAGE_CSS;
     expect(css).toMatch(
-      /\.alert > :not\(\.act\) \+ \.since \{\s*flex: 1 0 100%;\s*margin-left: 0;\s*text-align: right;/,
+      /\.alert > :not\(\.act\) \+ \.priority-tasks-since \{\s*flex: 1 0 100%;\s*margin-left: 0;\s*text-align: right;/,
     );
   });
 });

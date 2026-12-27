@@ -22,7 +22,7 @@ describe("the Running table's Task column (collector#312)", () => {
   });
 
   it("marks every Task cell so the cap reaches it", () => {
-    const cells = [...src.matchAll(/<td className="task"/g)];
+    const cells = [...src.matchAll(/<td className="task running-task"/g)];
     expect(cells.length).toBeGreaterThanOrEqual(1);
   });
 

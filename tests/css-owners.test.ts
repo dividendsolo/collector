@@ -63,11 +63,11 @@ describe("bin/css-owners", () => {
     expect(result.output).toContain("ok");
   });
 
-  it("passes when a panel sheet carries a scoped override under its own name", () => {
+  it("passes when a panel sheet carries a scoped override of a globals base class", () => {
     const root = fixture({
       "app/layout.tsx": 'import "./globals.css";\nimport "./panels/inbox.css";\n',
       "app/globals.css": ".btn {\n  color: red;\n}\n",
-      "app/panels/inbox.css": ".inbox-panel .inbox-btn {\n  color: blue;\n}\n",
+      "app/panels/inbox.css": ".inbox-panel .btn {\n  color: blue;\n}\n",
     });
 
     const result = run(root);
@@ -79,8 +79,8 @@ describe("bin/css-owners", () => {
     const root = fixture({
       "app/layout.tsx": 'import "./globals.css";\nimport "./panels/inbox.css";\nimport "./panels/running.css";\n',
       "app/globals.css": ".btn {\n  color: red;\n}\n",
-      "app/panels/inbox.css": ".inbox-panel .sub {\n  color: blue;\n}\n",
-      "app/panels/running.css": "table td.sub {\n  color: green;\n}\n",
+      "app/panels/inbox.css": ".sub {\n  color: blue;\n}\n",
+      "app/panels/running.css": ".sub:hover {\n  color: green;\n}\n",
     });
 
     const result = run(root);

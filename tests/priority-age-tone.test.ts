@@ -57,7 +57,7 @@ describe("Waiting on you colors its Opened column the same way", async () => {
   it("paints a long wait amber and a stuck wait red", () => {
     expect(css).toMatch(/td\.long \{\s*color: var\(--amber\);/);
     expect(css).toMatch(/td\.stuck,\s*\.stuck \{\s*color: var\(--red\);/);
-    expect(css).toMatch(/\.alert \.priority-tasks-since\.long \{\s*color: var\(--amber\);/);
-    expect(css).toMatch(/\.alert \.priority-tasks-since\.stuck \{\s*color: var\(--red\);/);
+    expect(css).toMatch(/\.alert \.since\.long \{\s*color: var\(--amber\);/);
+    expect(css).toMatch(/\.alert \.since\.stuck \{\s*color: var\(--red\);/);
   });
 });

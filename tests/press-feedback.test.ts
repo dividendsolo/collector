@@ -11,7 +11,7 @@ const rule = (selector: string, from = 0) => {
   return css.slice(at + 2, css.indexOf("}", at + 2));
 };
 
-const pressed = [".btn:active:not(:disabled)", ".seg button:active", ".ui-blur-toggle:active"].join(", ");
+const pressed = [".btn:active:not(:disabled)", ".seg button:active", ".blur-toggle:active"].join(", ");
 const releasePress = ".release-btn:active:not(:disabled)";
 
 describe("a button answers the press", () => {

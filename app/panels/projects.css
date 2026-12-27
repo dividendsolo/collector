@@ -76,7 +76,7 @@
     overflow: hidden;
   }
 
-  .alert .projects-since.projects-long {
+  .alert .since.long {
     color: var(--amber);
   }
 

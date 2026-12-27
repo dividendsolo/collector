@@ -44,7 +44,7 @@ describe("Waiting for, on a scheduled card and the cards it blocks", () => {
 
   it("shows the date with no day count and no color", () => {
     for (const one of [march, card(3, "blocked", by(1))]) {
-      expect(cell(one, [march])).toBe('<td class="num mono running-mono inbox-mono network-mono settings-mono waited">Mar 16, 2027</td>');
+      expect(cell(one, [march])).toBe('<td class="num mono running-mono waited">Mar 16, 2027</td>');
     }
   });
 

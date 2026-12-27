@@ -228,7 +228,7 @@
     gap: 6px;
   }
 
-  .alert .pages-since.pages-stuck {
+  .alert .since.stuck {
     color: var(--red);
   }
 

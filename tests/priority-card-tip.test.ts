@@ -41,7 +41,7 @@ describe("every card in a blocked row", () => {
     });
     expect(html).toContain('data-card="146"');
     expect(html).toContain('data-card="959"');
-    expect(html.match(/card-tip/g)?.length).toBe(3);
+    expect(html.match(/card-jump card-tip/g)?.length).toBe(3);
   });
 });
 
@@ -64,7 +64,9 @@ describe("a chain of blockers", () => {
     const html = renderToStaticMarkup(
       createElement(PriorityTasksPanel, { rows: [chained] as never, acknowledged: [], ready: true }),
     );
-    expect(html).toMatch(/class="row-copy card-tip priority-tasks-card-tip crew-card-tip running-card-tip"[^>]*data-repo="situation"[^>]*data-card="2000"/);
+    expect(html).toMatch(
+      /class="row-copy card-tip priority-tasks-card-tip"[^>]*data-repo="situation"[^>]*data-card="2000"/,
+    );
     expect(html.match(/card-jump card-tip/g)).toBeNull();
   });
 });
@@ -108,7 +110,9 @@ describe("a P0 card's row", () => {
     const html = renderToStaticMarkup(
       createElement(PriorityTasksPanel, { rows: [p0] as never, acknowledged: [], ready: true }),
     );
-    expect(html).toMatch(/class="row-copy card-tip priority-tasks-card-tip crew-card-tip running-card-tip"[^>]*data-repo="beacon"[^>]*data-card="178"/);
+    expect(html).toMatch(
+      /class="row-copy card-tip priority-tasks-card-tip"[^>]*data-repo="beacon"[^>]*data-card="178"/,
+    );
     expect(html).toContain("P0: beacon: main fails its checks");
   });
 });

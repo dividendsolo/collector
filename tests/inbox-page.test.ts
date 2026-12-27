@@ -33,7 +33,7 @@ describe("a leased row on the Inbox page (collector#360)", () => {
 
   it("says which agent holds the row", () => {
     expect(html).toMatch(/being handled by build-1/);
-    expect(html).not.toMatch(/<span class="sub inbox-sub analytics-sub pages-sub roast-sub running-sub services-sub waiting-sub">handled by/);
+    expect(html).not.toMatch(/<span class="sub inbox-sub">handled by/);
   });
 
   it("turns its Handled button off, so the owner and an agent never both act on one row", () => {
@@ -43,7 +43,7 @@ describe("a leased row on the Inbox page (collector#360)", () => {
 
   it("keeps the line inside the message cell, the cell the phone keeps too", () => {
     expect(html).toMatch(
-      /<td class="wide inbox-wide">deployed situation 4f2a1c<span class="sub inbox-sub analytics-sub pages-sub roast-sub running-sub services-sub waiting-sub">being handled by build-1<\/span><\/td>/,
+      /<td class="wide inbox-wide">deployed situation 4f2a1c<span class="sub inbox-sub">being handled by build-1<\/span><\/td>/,
     );
   });
 
@@ -61,7 +61,7 @@ describe("a handled row on the Inbox page (collector#360)", () => {
 
   it("names who handled it and nothing more when there is no note", () => {
     expect(draw({ handled: true, by: "the owner", handledAt: 1_763_000_600 })).toMatch(
-      /<span class="sub inbox-sub analytics-sub pages-sub roast-sub running-sub services-sub waiting-sub">handled by the owner<\/span>/,
+      /<span class="sub inbox-sub">handled by the owner<\/span>/,
     );
   });
 
@@ -110,11 +110,13 @@ describe("a message on a card on the Inbox page (collector#551)", () => {
     const html = draw(card());
     expect(html).toMatch(/<td class="from" title="collector-builder">collector-builder<\/td>/);
     expect(html).toMatch(/<td class="to" title="operator">operator<\/td>/);
-    expect(html).toMatch(/<a class="plain projects-plain running-plain services-plain" href="#\/card\/example-org\/collector\/551">/);
+    expect(html).toMatch(/<a class="plain" href="#\/card\/example-org\/collector\/551">/);
   });
 
   it("shows the message it answers", () => {
-    expect(draw(card({ replyTo: "collector#551/9" }))).toMatch(/<span class="sub inbox-sub analytics-sub pages-sub roast-sub running-sub services-sub waiting-sub">answers collector#551\/9<\/span>/);
+    expect(draw(card({ replyTo: "collector#551/9" }))).toMatch(
+      /<span class="sub inbox-sub">answers collector#551\/9<\/span>/,
+    );
   });
 
   it("has no Handled button, since the recipient's message-read comment takes it off the queue", () => {

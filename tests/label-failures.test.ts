@@ -232,7 +232,9 @@ describe("a row's buttons", () => {
   const css = (file: string) => fs.readFileSync(path.join(process.cwd(), "app", file), "utf8");
   it("center their icon and are all one height", () => {
     expect(css("globals.css")).toMatch(/\.btn\.icon-btn \.i \{[^}]*margin: 0;/);
-    expect(css("panels/priority-tasks.css")).toMatch(/\.alert \.act \.btn:not\(\.icon-btn\) \{[^}]*height: 24px;/);
+    expect(css("panels/priority-tasks.css")).toMatch(
+      /\.alert \.act \.priority-tasks-btn:not\(\.icon-btn\) \{[^}]*height: 24px;/,
+    );
     expect(css("panels/priority-tasks.css")).toMatch(/\.alert \.act \{[^}]*margin-block: -2px;/);
   });
   it("let error and status text widen and wrap instead of sitting in a 24px column", () => {

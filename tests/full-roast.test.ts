@@ -330,7 +330,7 @@ describe("the Roast pill reads only the full teardown (collector#371)", () => {
     const p = pill(render([svc(FULL)]));
     expect(p).toContain(`href="${fullRoastHref(ZERO)}"`);
     expect(p).toContain(">74<");
-    expect(p).toContain(`class="roast ${roastBand(74)}"`);
+    expect(p).toContain(`class="roast ${roastBand(74)} services-${roastBand(74)}"`);
     expect(p).not.toContain("quarry.dividendsolo.com");
     expect(p).not.toContain("target=");
   });
@@ -352,7 +352,7 @@ describe("the Roast pill reads only the full teardown (collector#371)", () => {
     const html = render([svc({ ...FULL, after: 86 })]);
     expect(pill(html)).toContain(">74<");
     expect(html).toContain(
-      `<span class="roast-after" title="Score after the top 3 fixes"><span class="arrow">→</span> <span class="${roastBand(86)}">86</span></span>`,
+      `<span class="roast-after" title="Score after the top 3 fixes"><span class="arrow">→</span> <span class="${roastBand(86)} services-${roastBand(86)}">86</span></span>`,
     );
   });
 
@@ -388,7 +388,9 @@ describe("the Roast pill reads only the full teardown (collector#371)", () => {
   });
 
   it("shows N/A for a site with no teardown", () => {
-    expect(render([svc(null)])).toMatch(/<span class="col-roast sub services-sub analytics-sub inbox-sub pages-sub roast-sub running-sub waiting-sub"><span class="faint">N\/A<\/span><\/span>/);
+    expect(render([svc(null)])).toMatch(
+      /<span class="col-roast sub services-sub"><span class="faint">N\/A<\/span><\/span>/,
+    );
     expect(render([svc(null)])).not.toContain("—");
   });
 

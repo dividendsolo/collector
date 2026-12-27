@@ -29,7 +29,9 @@ describe("the long panels scroll inside themselves", () => {
 
   it("uses the scrolling area in Current work and in Waiting on you", () => {
     expect(src("running.tsx")).toMatch(/id="current-work"[\s\S]*?<div className="wrap scroll">/);
-    expect(src("waiting.tsx")).toMatch(/id="waiting-panel"[\s\S]*?<div className="wrap scroll">/);
+    expect(src("waiting.tsx")).toMatch(
+      /id="waiting-panel"[\s\S]*?<div className="wrap waiting-wrap scroll waiting-scroll">/,
+    );
   });
 });
 

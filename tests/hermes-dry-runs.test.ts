@@ -130,7 +130,7 @@ describe("the Hermes jobs reader", () => {
     const { JobPage } = await import("@/components/cron");
     const html = renderToStaticMarkup(createElement(JobPage, { machine: "workmac", id: JOB.id }));
     expect(html).toContain("Dry runs");
-    expect(html).toContain('class="pill cron-pill card-tip-pill journey-pill network-pill pages-pill projects-pill running-pill waiting-pill dry">Dry run</span>');
+    expect(html).toContain('class="pill cron-pill dry">Dry run</span>');
     expect(html).toContain("owner@example.com");
     expect(html).toContain("Weekly Web Analytics: 2026-12-09 to 2026-12-16");
     expect(html).toContain("~/.hermes/briefs/2026-12-16-weekly.md");

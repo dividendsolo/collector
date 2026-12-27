@@ -59,7 +59,7 @@ def split_compounds(selector):
 
 def subject_classes(selector):
     compounds = split_compounds(selector)
-    if not compounds:
+    if len(compounds) != 1:
         return set()
     subject = compounds[-1]
     subject = re.sub(r"::?[\w-]+(?:\([^)]*\))?", "", subject)
