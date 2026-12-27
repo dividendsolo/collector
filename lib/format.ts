@@ -10,10 +10,19 @@ export function ago(
   if (!when) return "—";
   const tail = opts.bare ? "" : " ago";
   const s = Math.max(0, Math.round((now - new Date(when).getTime()) / 1000));
+  if (s < 10) return "just now";
   if (s < 60) return `${s} s${tail}`;
   if (s < 3600) return `${Math.round(s / 60)} min${tail}`;
   if (s < 86400) return `${Math.round(s / 3600)} h${tail}`;
   const days = Math.round(s / 86400);
+  if (days > 7) {
+    const d = new Date(when);
+    const sameYear = d.getFullYear() === new Date(now).getFullYear();
+    return new Intl.DateTimeFormat(
+      undefined,
+      sameYear ? { month: "short", day: "numeric" } : { month: "short", year: "numeric" },
+    ).format(d);
+  }
   return `${days} ${days === 1 ? "day" : "days"}${tail}`;
 }
 

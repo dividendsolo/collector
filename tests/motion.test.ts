@@ -54,6 +54,8 @@ describe("the values the page moves with", () => {
       "waiting-rows",
       "waiting-head",
       "acked-rule",
+      "inbox-rows",
+      "inbox-head",
     ]);
     expect(TRANSITION_EMPTY).toBe("attention-empty");
   });

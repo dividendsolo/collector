@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -126,6 +128,16 @@ describe("the weekly chart panel", () => {
   it("fills each dot in the line's own colour", () => {
     expect(css).toMatch(/\.wk-dot-pt \{[^}]*fill: var\(--blue\);/);
     expect(css).not.toMatch(/\.wk-dot-pt \{[^}]*fill: var\(--panel-2\);/);
+  });
+
+  it("animates the dot with transform instead of its SVG radius", () => {
+    expect(css).toMatch(/\.wk-dot-pt \{[^}]*r: 3\.5;/);
+    expect(css).toMatch(/\.wk-dot-pt \{[^}]*transform-box: fill-box;[^}]*transform-origin: center;/);
+    expect(css).toMatch(/\.wk-dot-pt \{[^}]*vector-effect: non-scaling-stroke;/);
+    expect(css).toMatch(/\.wk-dot-pt \{[^}]*transition:\s*transform 120ms var\(--ease-out\),\s*fill 120ms ease;/);
+    expect(css).not.toMatch(/r: 5/);
+    expect(css).toMatch(/\.wk-dot-pt-box:active \.wk-dot-pt \{[^}]*transform: scale\(1\.43\);/);
+    expect(css).toMatch(/\.wk-dot-pt-box:hover \.wk-dot-pt \{[^}]*transform: scale\(1\.43\);/);
   });
 
   it("gives every week a dot of its own", () => {
@@ -365,5 +377,32 @@ describe("the weekly chart panel", () => {
     expect(css).toMatch(/\.wk-chart \{/);
     expect(css).toMatch(/\.wk-line \{/);
     expect(css).toMatch(/\.wk-bar \{/);
+  });
+});
+
+describe("the weekly chart's tooltip motion (collector#141)", () => {
+  const src = readFileSync(path.join(process.cwd(), "components", "analytics.tsx"), "utf8");
+
+  it("grows each tip in from scale 0.97 on the tooltip duration, out of its bar", () => {
+    expect(css).toMatch(
+      /\.wk-tip \{[^}]*scale: 0\.97;[^}]*transform-origin: bottom center;[^}]*transition:\s*opacity var\(--duration-tip\) var\(--ease-out\),\s*scale var\(--duration-tip\) var\(--ease-out\);/s,
+    );
+    expect(css).toMatch(/\.wk-dot-pt-box:hover \.wk-tip,[^{]*\{[^}]*scale: 1;/);
+    expect(css).toMatch(/\.wk-bar-box:hover \.wk-tip,[^{]*\{[^}]*scale: 1;/);
+  });
+
+  it("anchors the edge tips to the side they open on", () => {
+    expect(css).toMatch(/\.wk-week:first-child \.wk-tip \{[^}]*transform-origin: bottom left;/);
+    expect(css).toMatch(/\.wk-week:last-child \.wk-tip \{[^}]*transform-origin: bottom right;/);
+    expect(css).toMatch(/\.wk-dot-pt-box:first-of-type \.wk-tip \{[^}]*transform-origin: bottom left;/);
+    expect(css).toMatch(/\.wk-dot-pt-box:last-of-type \.wk-tip \{[^}]*transform-origin: bottom right;/);
+  });
+
+  it("swaps tips with no fade while scrubbing nearby bars", () => {
+    expect(css).toMatch(/\.wk-chart\[data-warm\] \.wk-tip \{[^}]*transition: none;/);
+    expect(src).toMatch(/import \{ tipWarm \} from "@\/lib\/flow";/);
+    expect(src).toMatch(/data-warm=\{warm \|\| undefined\}/);
+    expect(src).toMatch(/setWarm\(tipWarm\(performance\.now\(\), left\.current\)\)/);
+    expect(src).toMatch(/left\.current = performance\.now\(\);/);
   });
 });

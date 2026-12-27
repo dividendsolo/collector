@@ -29,9 +29,13 @@ const run = (extra: Partial<WorkRun>): WorkRun => ({
 describe("format", () => {
   it("says how long ago", () => {
     const now = Date.parse("2026-10-21T12:00:00Z");
+    expect(ago("2026-10-21T11:59:55Z", now)).toBe("just now");
     expect(ago("2026-10-21T11:59:30Z", now)).toBe("30 s ago");
     expect(ago("2026-10-21T11:00:00Z", now)).toBe("1 h ago");
     expect(ago("2026-10-20T12:00:00Z", now)).toBe("1 day ago");
+    expect(ago("2026-10-10T12:00:00Z", now)).toBe("Oct 10");
+    expect(ago("2025-09-04T12:00:00Z", now)).toBe("Sep 2025");
+    expect(ago("2025-09-04T12:00:00Z", now, { bare: true })).toBe("Sep 2025");
     expect(ago(null, now)).toBe("—");
     expect(daysAgo("2026-10-21T08:00:00Z", now)).toBe("today");
     expect(daysAgo("2026-10-18T08:00:00Z", now)).toBe("3 days ago");
