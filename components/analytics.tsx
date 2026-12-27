@@ -233,7 +233,9 @@ function SiteCard({ row }: { row: Row }) {
     : "";
   const body = (
     <>
-      <span className="an-card-name">{row.site}</span>
+      <span className="an-card-name" title={row.site}>
+        {row.site}
+      </span>
       {row.stats ? (
         <svg viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} preserveAspectRatio="none" aria-hidden="true">
           <path className="spark-fill" d={`${line} L${SPARK_W} ${SPARK_H} L0 ${SPARK_H} Z`} />
@@ -332,7 +334,9 @@ function RepoCard({ repo }: { repo: RepoStats }) {
   const body = (
     <>
       <GithubMark />
-      <span className="an-card-name">{repo.repo.split("/").pop()}</span>
+      <span className="an-card-name" title={repo.repo}>
+        {repo.repo.split("/").pop()}
+      </span>
       {repo.daily.length ? (
         <svg viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} preserveAspectRatio="none" aria-hidden="true">
           <path className="spark-fill" d={`${line} L${SPARK_W} ${SPARK_H} L0 ${SPARK_H} Z`} />
