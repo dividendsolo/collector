@@ -13,7 +13,7 @@ status, with the contribution heat map under it. It is where a person answers
 
 ## Sub-features
 
-- `work.open`: the Open cards panel (`components/pages.tsx` `WorkPage`): its
+- `work.open`: the Open cards panel (`components/work.tsx` `WorkPage`): its
   count, the line "every open card, by status", and one row per open card —
   the card cell shows the repo's mark and the number, then title, status,
   priority, labels, opened.
@@ -30,7 +30,7 @@ status, with the contribution heat map under it. It is where a person answers
 ## Should see
 
 - `#/work`: the table as it is drawn in the repository
-  (`components/pages.tsx`). No locked reference screenshot yet.
+  (`components/work.tsx`). No locked reference screenshot yet.
 
 ## States to exercise
 
@@ -59,7 +59,7 @@ None. Every path is the app with no `config.json`, so a run seeds nothing.
 
 ## Files
 
-- `components/pages.tsx`
+- `components/work.tsx`
 - `components/app.tsx`
 
 ## Proof

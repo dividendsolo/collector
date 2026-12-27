@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { YoutubePanel } from "@/components/analytics";
-import { JogMinutes } from "@/components/pages";
+import { JogMinutes } from "@/components/limits";
 import { ServiceHealthPanel } from "@/components/services";
 import { SetUp, SetUpNote } from "@/components/setup";
 import { settingsView } from "@/lib/server/settings";
