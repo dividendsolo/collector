@@ -5,6 +5,7 @@ import { boardError } from "./board";
 import { readCardSessions } from "./card-sessions";
 import { catalogProviders } from "./catalog";
 import { config, crewModelOf } from "./config";
+import { readDeaths } from "./deaths";
 import { openFixes } from "./debug-fix";
 import { lastDomains } from "./domains";
 import { firstSeen } from "./first-seen";
@@ -75,6 +76,7 @@ export async function state() {
     jog: snap.jog ?? null,
     catalog,
     online: reach,
+    deaths: readDeaths(),
   });
   await fileAgentReadyNotices(list as never[]);
   const seen = firstSeen(list.map((w) => w.text));

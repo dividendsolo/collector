@@ -721,6 +721,9 @@
     padding: 14px 16px;
     color: var(--muted);
   }
+  ::view-transition {
+    pointer-events: none;
+  }
   ::view-transition-group(*) {
     animation-duration: var(--duration-glide);
     animation-timing-function: var(--ease-in-out);

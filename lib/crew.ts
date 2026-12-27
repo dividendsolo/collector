@@ -184,10 +184,21 @@ const batchCard = (s: GateSource | undefined): { repo: string; number: number } 
 const batchSeconds = (at: number | undefined, nowMs: number): number | undefined =>
   typeof at === "number" ? Math.max(0, nowMs / 1000 - at) : undefined;
 
-function batchNow(
-  s: Crew["waiting"] | undefined,
-  nowMs: number,
-): Pick<CrewRow, "now" | "card" | "elapsed" | "seconds" | "step" | "gate" | "batch" | "batchSeconds"> | null {
+export type CardRef = { repo: string; number: number };
+export type RunWait = { on: string; why?: string | null; until: number };
+
+type BatchContent = {
+  now: string;
+  card: CardRef;
+  elapsed: string;
+  seconds?: number;
+  step: string;
+  gate: GateProgress;
+  batch: true;
+  batchSeconds?: number;
+};
+
+function batchNow(s: Crew["waiting"] | undefined, nowMs: number): BatchContent | null {
   const gate = gateOf(s);
   const card = batchCard(s);
   if (!gate || !card) return null;
@@ -206,7 +217,7 @@ function batchNow(
   };
 }
 
-export interface CrewRow {
+export interface CrewRowBase {
   key: string;
   machine: string;
   position: string;
@@ -215,11 +226,13 @@ export interface CrewRow {
   tip: string;
   filledBy: string;
   now: string;
-  nowTitle?: string;
-  state: CrewState;
+}
+
+export interface WorkingCrewRow extends CrewRowBase {
+  state: "working";
   number?: string;
-  reason?: string;
-  card?: { repo: string; number: number };
+  nowTitle?: string;
+  card?: CardRef;
   elapsed?: string;
   seconds?: number;
   stepSeconds?: number;
@@ -232,17 +245,71 @@ export interface CrewRow {
   provider?: string;
   modelReason?: string;
   modelFallback?: ModelFallback;
-  runWait?: { on: string; why?: string | null; until: number };
+  runWait?: RunWait;
   queued?: QueuedGate[];
-  saidAt?: number;
-  doing?: string;
-  cadence?: string;
   wait?: boolean;
   last?: string;
   next?: string;
   session?: boolean;
   providerIcon?: string;
 }
+
+export interface WaitingCrewRow extends CrewRowBase {
+  state: "waiting";
+  number?: string;
+  card?: CardRef;
+  elapsed?: string;
+  seconds?: number;
+  stepSeconds?: number;
+  step?: string;
+  profile?: string;
+  model?: string;
+  provider?: string;
+  modelReason?: string;
+  modelFallback?: ModelFallback;
+  runWait?: RunWait;
+}
+
+export interface FreeCrewRow extends CrewRowBase {
+  state: "free";
+  number?: string;
+  nowTitle?: string;
+}
+
+export interface IdleCrewRow extends CrewRowBase {
+  state: "idle";
+  wait?: boolean;
+  saidAt?: number;
+  doing?: string;
+  last?: string;
+  next?: string;
+}
+
+export interface PausedCrewRow extends CrewRowBase {
+  state: "paused";
+  number?: string;
+  profile?: string;
+  model?: string;
+  provider?: string;
+  modelReason?: string;
+  modelFallback?: ModelFallback;
+  runWait?: RunWait;
+  wait?: boolean;
+  saidAt?: number;
+  doing?: string;
+  last?: string;
+  next?: string;
+}
+
+export interface UnreachableCrewRow extends CrewRowBase {
+  state: "unreachable";
+  number?: string;
+  reason: string;
+  last?: string;
+  next?: string;
+}
+
+export type CrewRow = WorkingCrewRow | WaitingCrewRow | FreeCrewRow | IdleCrewRow | PausedCrewRow | UnreachableCrewRow;
 
 const SLOT_NAMES: Record<string, string> = { "build-1": "builder 1", "build-2": "builder 2", review: "reviewer" };
 const SLOT_NUMBERS: Record<string, string> = { "builder 1": "1", "builder 2": "2" };
@@ -270,7 +337,8 @@ const cadence = (job: Job) =>
   /^every 60m$/i.test(job.schedule_raw || "") ? "hourly" : schedule(job.schedule_raw || job.schedule);
 const filled = (job: Job) => `${job.agent ? "agent" : "script"}, ${cadence(job)}`;
 const clock = (when: string) => clockTime(when, { hour: "numeric", minute: "2-digit" });
-const times = (job: Job | undefined): Pick<CrewRow, "last" | "next"> => ({
+type RowTimes = { last?: string; next?: string };
+const times = (job: Job | undefined): RowTimes => ({
   ...(job?.last_run_at ? { last: clock(job.last_run_at) } : {}),
   ...(job?.next_run_at ? { next: clock(job.next_run_at) } : {}),
 });
@@ -372,7 +440,9 @@ export const runTone = (seconds: number, since = 0): "" | "amber" | "red" => {
 
 const RUN_ICONS: ReadonlySet<string> = new Set(["builder", "reviewer", "crew"]);
 
-export const crewTone = (row: Pick<CrewRow, "icon" | "seconds">, since = 0): "" | "amber" | "red" => {
+export type CrewToneRow = { icon: PositionIcon; seconds?: number };
+
+export const crewTone = (row: CrewToneRow, since = 0): "" | "amber" | "red" => {
   if (row.seconds == null) return "";
   if (row.icon === "gate") return gateTone(row.seconds, since);
   return RUN_ICONS.has(row.icon) ? runTone(row.seconds, since) : "";
@@ -386,13 +456,16 @@ export function tickingShort(seconds: number, since: number): string {
 
 const SLOT_WORDS: Record<string, string> = { build: "building", review: "reviewing", triage: "triaging" };
 
-function slotNow(
-  s: CrewSlot,
-  paused: boolean,
-): Pick<CrewRow, "now" | "nowTitle" | "card" | "elapsed" | "step" | "seconds" | "gate"> {
-  if (paused) return { now: "paused" };
-  if (s.state !== "held")
-    return { now: "☕ getting coffee", nowTitle: "Not really getting coffee: waiting for a card." };
+type SlotContent = {
+  now: string;
+  card?: CardRef;
+  elapsed?: string;
+  step?: string;
+  seconds?: number;
+  stepSeconds?: number;
+};
+
+function slotNow(s: CrewSlot): SlotContent {
   if (!s.repo || s.card == null) return { now: s.step || "foreman: claiming a card" };
   const elapsed = duration(s.seconds || 0);
   const named = typeof s.step === "string" && s.step ? s.step : SLOT_WORDS[s.role] || "starting";
@@ -410,7 +483,7 @@ function slotNow(
 
 export interface QueuedGate {
   key: string;
-  card: { repo: string; number: number };
+  card: CardRef;
   seconds: number;
   elapsed: string;
 }
@@ -427,7 +500,9 @@ export const queuedGate = (machine: string, g: Gate): QueuedGate => {
   };
 };
 
-export const queuedNow = (queued: QueuedGate[]): Pick<CrewRow, "now" | "card" | "elapsed" | "seconds" | "step"> => {
+type QueuedContent = { now: string; card: CardRef; elapsed: string; seconds: number; step: string };
+
+export const queuedNow = (queued: QueuedGate[]): QueuedContent => {
   const longest = queued.reduce((a, b) => (b.seconds > a.seconds ? b : a), queued[0]);
   const word = "waiting for the gate";
   return {
@@ -439,7 +514,9 @@ export const queuedNow = (queued: QueuedGate[]): Pick<CrewRow, "now" | "card" | 
   };
 };
 
-function gateNow(g: Gate): Pick<CrewRow, "now" | "card" | "elapsed" | "seconds" | "step" | "gate"> {
+type GateContent = { now: string; card: CardRef; elapsed: string; seconds: number; step: string; gate?: GateProgress };
+
+function gateNow(g: Gate): GateContent {
   const gate = gateOf(g);
   const seconds = typeof g.seconds === "number" ? Math.max(0, g.seconds) : 0;
   const elapsed = duration(seconds);
@@ -471,28 +548,27 @@ function machineRows(m: CrewMachine, nowMs: number): CrewRow[] {
   const waiting = waitingProfile
     ? jobs.find((j) => j.profile === waitingProfile || (launchd(j) && j.name === waitingProfile))
     : undefined;
-  const row = (
+  const base = (
     position: string,
     tip: string,
     filledBy: string,
-    state: CrewState,
-    content: Pick<CrewRow, "now" | "nowTitle" | "card" | "elapsed" | "step" | "seconds" | "gate">,
-  ): CrewRow => ({
-    key: `${name}-${position}`,
+    key: string,
+    now: string,
+    figure: CrewFigure = FIGURES[position] ?? "builder",
+  ): CrewRowBase => ({
+    key,
     machine: name,
     position,
     icon: POSITION_ICONS[position] ?? "bot",
-    figure: FIGURES[position] ?? "builder",
+    figure,
     tip,
     filledBy,
-    state,
-    ...(down ? { reason: String(error) } : {}),
-    ...(down ? { now: "unreachable" } : content),
+    now,
   });
   const profileOf = (s: CrewSlot) => (s.state === "held" && s.profile && !down ? s.profile : undefined);
   const heldText = (s: CrewSlot, field: "model" | "provider" | "modelReason") =>
     s.state === "held" && !down && typeof s[field] === "string" && s[field] ? s[field] : undefined;
-  const rows = (crew?.slots || []).map((s) => {
+  const rows: CrewRow[] = (crew?.slots || []).map((s): CrewRow => {
     const position = SLOT_NAMES[s.slot] || s.slot;
     const paused = Boolean(crew?.paused);
     const held = s.state === "held" && !down;
@@ -503,25 +579,57 @@ function machineRows(m: CrewMachine, nowMs: number): CrewRow[] {
     const model = heldText(s, "model");
     const provider = heldText(s, "provider");
     const modelReason = heldText(s, "modelReason");
-    return {
-      ...row(
-        position,
-        handedToForeman ? TIPS[foremanStep] : TIPS[s.role === "review" ? "review" : "build"],
-        held && s.profile ? `agent, ${s.profile}` : "agent",
-        down ? "unreachable" : paused ? "paused" : !held ? "free" : handedToForeman ? "waiting" : "working",
-        slotNow(s, paused),
-      ),
-      key: `${name}-${s.slot}`,
-      ...(number ? { number } : {}),
-      ...(s.step === "verifying" && !down ? { figure: "verify" as CrewFigure } : {}),
+    const modelFallback = held && s.modelFallback && typeof s.modelFallback === "object" ? s.modelFallback : undefined;
+    const runWait =
+      held && s.wait && typeof s.wait.on === "string" && typeof s.wait.until === "number" ? s.wait : undefined;
+    const key = `${name}-${s.slot}`;
+    const tip = handedToForeman ? TIPS[foremanStep] : TIPS[s.role === "review" ? "review" : "build"];
+    const filledBy = held && s.profile ? `agent, ${s.profile}` : "agent";
+    const figure: CrewFigure = s.step === "verifying" && !down ? "verify" : (FIGURES[position] ?? "builder");
+    if (down)
+      return {
+        ...base(position, tip, filledBy, key, "unreachable", FIGURES[position] ?? "builder"),
+        state: "unreachable",
+        reason: String(error),
+        ...(number ? { number } : {}),
+      };
+    const extras = {
       ...(profile ? { profile } : {}),
       ...(model ? { model } : {}),
       ...(provider ? { provider } : {}),
       ...(modelReason ? { modelReason } : {}),
-      ...(held && s.modelFallback && typeof s.modelFallback === "object" ? { modelFallback: s.modelFallback } : {}),
-      ...(held && s.wait && typeof s.wait.on === "string" && typeof s.wait.until === "number"
-        ? { runWait: s.wait }
-        : {}),
+      ...(modelFallback ? { modelFallback } : {}),
+      ...(runWait ? { runWait } : {}),
+    };
+    if (paused)
+      return {
+        ...base(position, tip, filledBy, key, "paused", figure),
+        state: "paused",
+        ...(number ? { number } : {}),
+        ...extras,
+      };
+    if (!held)
+      return {
+        ...base(position, tip, filledBy, key, "☕ getting coffee", figure),
+        state: "free",
+        ...(number ? { number } : {}),
+        nowTitle: "Not really getting coffee: waiting for a card.",
+      };
+    const content = slotNow(s);
+    if (handedToForeman)
+      return {
+        ...base(position, tip, filledBy, key, content.now, figure),
+        ...content,
+        state: "waiting",
+        ...(number ? { number } : {}),
+        ...extras,
+      };
+    return {
+      ...base(position, tip, filledBy, key, content.now, figure),
+      ...content,
+      state: "working",
+      ...(number ? { number } : {}),
+      ...extras,
     };
   });
   const gh = down ? null : ghWait(crew?.gh, nowMs);
@@ -535,36 +643,61 @@ function machineRows(m: CrewMachine, nowMs: number): CrewRow[] {
     .map((g) => queuedGate(name, g))
     .sort((a, b) => b.seconds - a.seconds);
   running.forEach((g, i) => {
+    const content = gateNow(g);
     rows.push({
-      ...row("gate", TIPS.gate, "script", "working", gateNow(g)),
-      key: `${name}-gate-${g.repo}-${g.card}`,
+      ...base("gate", TIPS.gate, "script", `${name}-gate-${g.repo}-${g.card}`, content.now),
+      ...content,
+      state: "working",
       ...(i === 0 && queued.length ? { queued } : {}),
     });
   });
-  if (!running.length && queued.length)
+  if (!running.length && queued.length) {
+    const content = queuedNow(queued);
     rows.push({
-      ...row("gate", TIPS.queued, "script", "working", queuedNow(queued)),
-      key: `${name}-gate-queued`,
+      ...base("gate", TIPS.queued, "script", `${name}-gate-queued`, content.now),
+      ...content,
+      state: "working",
       wait: true,
       queued,
     });
+  }
   const said = down || gh ? null : foremanSaid(crew?.foreman, nowMs);
-  if (foreman || said || replay || (down && !crew))
-    rows.push({
-      ...row(
-        "foreman",
-        TIPS.foreman,
-        foreman && !said ? filled(foreman) : "script",
-        down ? "unreachable" : crew?.paused ? "paused" : "idle",
-        { now: replay ? "replay" : (gh ?? said?.now ?? lastNext(foreman)) },
-      ),
-      ...(gh || said?.quiet ? { wait: true } : {}),
-      ...(said && !said.quiet && typeof crew?.foreman?.at === "number"
+  if (foreman || said || replay || (down && !crew)) {
+    const now = replay ? "replay" : (gh ?? said?.now ?? lastNext(foreman));
+    const filledBy = foreman && !said ? filled(foreman) : "script";
+    const rowTime = times(foreman);
+    const rowWait = gh || said?.quiet ? { wait: true } : {};
+    const rowSaid =
+      said && !said.quiet && typeof crew?.foreman?.at === "number"
         ? { saidAt: Math.max(0, nowMs / 1000 - crew.foreman.at) }
-        : {}),
-      ...(said?.doing ? { doing: said.doing } : {}),
-      ...(replay || gh || (said && !said.quiet) ? {} : times(foreman)),
-    });
+        : {};
+    const rowDoing = said?.doing ? { doing: said.doing } : {};
+    if (down)
+      rows.push({
+        ...base("foreman", TIPS.foreman, filledBy, `${name}-foreman`, "unreachable"),
+        state: "unreachable",
+        reason: String(error),
+        ...(replay || gh || (said && !said.quiet) ? {} : rowTime),
+      });
+    else if (crew?.paused)
+      rows.push({
+        ...base("foreman", TIPS.foreman, filledBy, `${name}-foreman`, now),
+        state: "paused",
+        ...rowWait,
+        ...rowSaid,
+        ...rowDoing,
+        ...(replay || gh || (said && !said.quiet) ? {} : rowTime),
+      });
+    else
+      rows.push({
+        ...base("foreman", TIPS.foreman, filledBy, `${name}-foreman`, now),
+        state: "idle",
+        ...rowWait,
+        ...rowSaid,
+        ...rowDoing,
+        ...(replay || gh || (said && !said.quiet) ? {} : rowTime),
+      });
+  }
   if (waiting) {
     const run = down ? null : liveRun(waiting);
     const launchdRunning = !down && waiting.state === "running";
@@ -576,24 +709,41 @@ function machineRows(m: CrewMachine, nowMs: number): CrewRow[] {
         : null;
     const batch = down ? null : batchNow(crew?.waiting, nowMs);
     const active = Boolean(batch || run || launchdRunning);
-    rows.push({
-      ...row(
-        "waiting crew",
-        TIPS.waiting,
-        filled(waiting),
-        down ? "unreachable" : active ? "working" : "idle",
-        batch ?? {
-          now: active
-            ? `${typeof crew?.waiting?.doing === "string" && crew.waiting.doing ? crew.waiting.doing : "checking the waiting cards"}${elapsed ? ` | ${elapsed}` : ""}`
-            : lastNext(waiting),
-        },
-      ),
-      ...(batch && waitingProfile ? { profile: waitingProfile } : {}),
-      ...(batch && crew?.waiting?.model ? { model: crew.waiting.model } : {}),
-      ...(batch && crew?.waiting?.provider ? { provider: crew.waiting.provider } : {}),
-      ...(batch && crew?.waiting?.modelReason ? { modelReason: crew.waiting.modelReason } : {}),
-      ...(batch || run ? {} : times(waiting)),
-    });
+    const rowTime = batch || run ? {} : times(waiting);
+    const rowBase = (now: string) => base("waiting crew", TIPS.waiting, filled(waiting), `${name}-waiting crew`, now);
+    if (down)
+      rows.push({
+        ...rowBase("unreachable"),
+        state: "unreachable",
+        reason: String(error),
+        ...rowTime,
+      });
+    else if (batch)
+      rows.push({
+        ...rowBase(batch.now),
+        ...batch,
+        state: "working",
+        ...(waitingProfile ? { profile: waitingProfile } : {}),
+        ...(crew?.waiting?.model ? { model: crew.waiting.model } : {}),
+        ...(crew?.waiting?.provider ? { provider: crew.waiting.provider } : {}),
+        ...(crew?.waiting?.modelReason ? { modelReason: crew.waiting.modelReason } : {}),
+      });
+    else if (active) {
+      const doing =
+        typeof crew?.waiting?.doing === "string" && crew.waiting.doing
+          ? crew.waiting.doing
+          : "checking the waiting cards";
+      rows.push({
+        ...rowBase(`${doing}${elapsed ? ` | ${elapsed}` : ""}`),
+        state: "working",
+        ...rowTime,
+      });
+    } else
+      rows.push({
+        ...rowBase(lastNext(waiting)),
+        state: "idle",
+        ...rowTime,
+      });
   }
   return rows;
 }
@@ -602,32 +752,34 @@ const SESSION_BAND = 4;
 
 const ROLE_ORDER: Record<string, number> = { foreman: 0, builder: 1, gate: 2, reviewer: 3, crew: 4, term: 5, bot: 6 };
 
-function sessionRows(m: CrewMachine): CrewRow[] {
+function sessionRows(m: CrewMachine): WorkingCrewRow[] {
   const running: Running[] = "running" in m && Array.isArray(m.running) ? m.running : [];
   return running
     .filter((r) => isSession(r))
-    .map((r, i) => ({
-      key: `${m.name}-session-${i}`,
-      machine: m.name,
-      position: runName(r),
-      icon: "term" as PositionIcon,
-      figure: "builder" as CrewFigure,
-      tip: TIPS.session,
-      filledBy: "you",
-      now: `${runName(r)} | ${SESSION_TIME}`,
-      state: "working" as CrewState,
-      session: true,
-      ...(r.repo && r.card != null ? { card: { repo: r.repo, number: r.card } } : {}),
-      providerIcon: providerIcon(r.provider),
-      ...(r.model ? { model: r.model } : {}),
-      ...(r.provider ? { provider: r.provider } : {}),
-    }));
+    .map(
+      (r, i): WorkingCrewRow => ({
+        key: `${m.name}-session-${i}`,
+        machine: m.name,
+        position: runName(r),
+        icon: "term",
+        figure: "builder",
+        tip: TIPS.session,
+        filledBy: "you",
+        now: `${runName(r)} | ${SESSION_TIME}`,
+        state: "working",
+        session: true,
+        ...(r.repo && r.card != null ? { card: { repo: r.repo, number: r.card } } : {}),
+        providerIcon: providerIcon(r.provider),
+        ...(r.model ? { model: r.model } : {}),
+        ...(r.provider ? { provider: r.provider } : {}),
+      }),
+    );
 }
 
 export const crewRows = (machines: CrewMachine[], nowMs = Date.now()): CrewRow[] => {
   const rows = machines.flatMap((m) => [...machineRows(m, nowMs), ...sessionRows(m)]);
   const band = (r: CrewRow) => {
-    if (r.session) return SESSION_BAND;
+    if (r.state === "working" && r.session) return SESSION_BAND;
     if (r.position === "waiting crew") return SESSION_BAND - 1;
     return 0;
   };
@@ -740,25 +892,32 @@ export const landFlight = (flights: HandoffFlight[], key: string): HandoffFlight
 
 export function foremanFigureKey(rows: CrewRow[], machine: string): string | null {
   const foremen = rows.filter((row) => row.machine === machine && row.position === "foreman");
-  const idle = foremen.find((row) => !row.card);
+  const idle = foremen.find((row) => !(row.state === "working" || row.state === "waiting" ? row.card : undefined));
   return (idle ?? foremen[0])?.key ?? null;
 }
 
 const FIGURE_RANK: Record<string, number> = { verifying: 1, reviewing: 2, merging: 3 };
 
 const figureRank = (row: CrewRow) => {
-  if (row.state === "free") return 4;
-  if (row.position === "gate") return 1;
-  if (row.state === "working" && row.step && FIGURE_RANK[row.step] !== undefined) return FIGURE_RANK[row.step];
-  return row.state === "working" ? 0 : 3;
+  switch (row.state) {
+    case "free":
+      return 4;
+    case "working":
+      if (row.position === "gate") return 1;
+      return row.step && FIGURE_RANK[row.step] !== undefined ? FIGURE_RANK[row.step] : 0;
+    case "waiting":
+    case "idle":
+    case "paused":
+    case "unreachable":
+      return 3;
+  }
 };
+
+const rowSeconds = (row: CrewRow) => (row.state === "working" || row.state === "waiting" ? (row.seconds ?? 0) : 0);
 
 export const crewFigures = (rows: CrewRow[]): CrewRow[] =>
   rows
     .filter((row) => row.position !== "waiting crew")
     .map((row, index) => ({ row, index }))
-    .sort(
-      (a, b) =>
-        figureRank(a.row) - figureRank(b.row) || (b.row.seconds ?? 0) - (a.row.seconds ?? 0) || a.index - b.index,
-    )
+    .sort((a, b) => figureRank(a.row) - figureRank(b.row) || rowSeconds(b.row) - rowSeconds(a.row) || a.index - b.index)
     .map(({ row }) => row);
