@@ -316,6 +316,9 @@
     .crew-gate .crew-step {
       animation: none;
     }
+    .crew-machine:active {
+      transform: scale(0.99);
+    }
   }
   .crew-machines {
     display: inline-flex;
@@ -330,6 +333,10 @@
     color: var(--muted);
     font-size: 12px;
     cursor: pointer;
+    transition: transform var(--duration-press) var(--ease-out);
+  }
+  .crew-machine:active {
+    transform: scale(0.97);
   }
   #crew .crew-rows table.crew:has(tr.crew-filler) {
     height: 100%;
