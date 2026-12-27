@@ -65,11 +65,11 @@ export const pillClass = (r: Run) => (r.wait ? "waiting" : r.type);
 export const ModelCell = ({ model, provider }: { model?: string; provider?: string | null }) =>
   model ? (
     <>
-      <span className="mono">{model.split("/").pop()}</span>
+      <span className="mono running-mono">{model.split("/").pop()}</span>
       {provider ? (
         <>
           {" "}
-          <span className="sub">{provider}</span>
+          <span className="sub running-sub">{provider}</span>
         </>
       ) : null}
     </>
@@ -83,7 +83,7 @@ export function RunningNow() {
   return (
     <section className="panel" id="running">
       <PanelHead icon="play" title="Running now">
-        <span className="count" {...runningTipProps(running)} tabIndex={running?.length ? 0 : undefined}>
+        <span className="count running-count" {...runningTipProps(running)} tabIndex={running?.length ? 0 : undefined}>
           {running?.length ?? 0}
         </span>
       </PanelHead>
@@ -111,26 +111,26 @@ export function RunningNow() {
                     className={r.card == null ? undefined : kindClass(kinds[cardKey(r.repo ?? "", r.card)])}
                   >
                     <td>
-                      <span className={`pill ${pillClass(r)}`}>
+                      <span className={`pill running-pill ${pillClass(r)}${r.wait ? " running-waiting" : ""}`}>
                         <Icon name={r.type === "agent" ? "bot" : "term"} />
                         {r.type}
                       </span>
                     </td>
-                    <td className="mono">{runName(r)}</td>
+                    <td className="mono running-mono">{runName(r)}</td>
                     <td>
                       <ModelCell model={r.model} provider={r.provider} />
                     </td>
-                    <td className="task">
+                    <td className="task running-task">
                       {runWait(r) || runDoing(r)}
                       {r.feature ? (
                         <>
                           {" "}
-                          <span className="sub">{r.feature}</span>
+                          <span className="sub running-sub">{r.feature}</span>
                         </>
                       ) : null}
                     </td>
                     <td>{runMachine(r)}</td>
-                    <td className="mono">
+                    <td className="mono running-mono">
                       <RepoCard repo={r.repo} number={r.card} />
                     </td>
                     <RunTime r={r} />
@@ -139,7 +139,7 @@ export function RunningNow() {
               })
             ) : (
               <tr>
-                <td colSpan={7} className="sub">
+                <td colSpan={7} className="sub running-sub">
                   No agent or script is running.
                 </td>
               </tr>
@@ -154,7 +154,7 @@ export function RunningNow() {
 const SCHEDULED_SHOWN = 10;
 const RunTime = ({ r }: { r: Run }) => (
   <td
-    className={`num mono ${r.kind === "build" && runTone(r.seconds) === "red" ? "stuck" : r.kind === "build" && runTone(r.seconds) === "amber" ? "long" : ""}`}
+    className={`num mono running-mono ${r.kind === "build" && runTone(r.seconds) === "red" ? "stuck" : r.kind === "build" && runTone(r.seconds) === "amber" ? "long" : ""}`}
   >
     {runTime(r)}
   </td>
@@ -166,7 +166,7 @@ const waited = (s: number) =>
 
 export function WaitedTime({ card, cards }: { card: WorkRow["card"]; cards: NonNullable<WorkRow["card"]>[] }) {
   const scheduled = card && card.closed_at == null ? scheduledHold(card, cards) : null;
-  if (scheduled) return <td className="num mono waited">{holdText(scheduled.hold)}</td>;
+  if (scheduled) return <td className="num mono running-mono waited">{holdText(scheduled.hold)}</td>;
   const at = card?.since ? Date.parse(card.since) : Number.NaN;
   const tone = card ? waitTone(card) : "";
   if (!card || card.closed_at != null || Number.isNaN(at))
@@ -177,7 +177,7 @@ export function WaitedTime({ card, cards }: { card: WorkRow["card"]; cards: NonN
     );
   return (
     <td
-      className={tone ? `num mono waited ${tone}` : "num mono waited"}
+      className={tone ? `num mono running-mono waited ${tone}` : "num mono running-mono waited"}
       title={`In ${card.lane} since ${dateTime(at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`}
     >
       {waited(Math.max(0, (Date.now() - at) / 1000))}
@@ -211,7 +211,7 @@ function WaitsOn({ refName, url, moving }: { refName: string; url: string; movin
   if (pull)
     return (
       <a
-        className={`plain${moving ? " moving" : ""}`}
+        className={`plain running-plain${moving ? " moving" : ""}`}
         href={url}
         target="_blank"
         rel="noopener noreferrer"
@@ -223,7 +223,7 @@ function WaitsOn({ refName, url, moving }: { refName: string; url: string; movin
     );
   return (
     <span
-      className={`plain card-tip${moving ? " moving" : ""}`}
+      className={`plain running-plain card-tip running-card-tip${moving ? " moving" : ""}`}
       tabIndex={0}
       role="button"
       aria-label={refName}
@@ -244,15 +244,15 @@ function StateCell({ row }: { row: WorkRow }) {
   const tip = holdTip(hold);
   const deck = row.onDeck ?? [];
   return (
-    <td className="status">
+    <td className="status running-status">
       <div className="work-state">
         {row.run ? (
-          <span className={`pill ${pillClass(row.run)}`}>
+          <span className={`pill running-pill ${pillClass(row.run)}${row.run.wait ? " running-waiting" : ""}`}>
             <Icon name={row.run.type === "agent" ? "bot" : "term"} />
             {row.run.type}
           </span>
         ) : shown === "session" ? (
-          <span className="pill agent">
+          <span className="pill running-pill agent">
             <Icon name="bot" />
             agent
           </span>
@@ -271,7 +271,7 @@ function StateCell({ row }: { row: WorkRow }) {
           </span>
         )}
         {blockers.length || hold?.after.length ? (
-          <span className={`sub${deck.length ? " on-deck" : ""}`}>
+          <span className={`sub running-sub${deck.length ? " on-deck" : ""}`}>
             {blockers.length ? "by\u00a0" : "after\u00a0"}
             {(blockers.length ? blockers : (hold?.after ?? [])).map((a, i) => (
               <span key={a.url}>
@@ -316,10 +316,17 @@ function StartButton({ card, start }: { card: NonNullable<WorkRow["card"]>; star
   };
   return (
     <span className="card-start">
-      {why ? <span className="why">{why}</span> : null}
-      <button type="button" className="btn" onClick={click} disabled={busy} title={title} aria-label={title}>
+      {why ? <span className="why running-why">{why}</span> : null}
+      <button
+        type="button"
+        className="btn running-btn"
+        onClick={click}
+        disabled={busy}
+        title={title}
+        aria-label={title}
+      >
         <Icon name="play" />
-        <span className="label">{busy ? "Starting…" : label}</span>
+        <span className="label running-label">{busy ? "Starting…" : label}</span>
       </button>
     </span>
   );
@@ -352,8 +359,10 @@ export function CurrentWork() {
   return (
     <section className="panel" id="current-work">
       <PanelHead icon="play" title="Current work">
-        <span className="count">{rows?.filter((r) => r.state !== "closed").length ?? 0}</span>
-        {waitingRuns ? <span className="count waiting">{waitingRuns} waiting</span> : null}
+        <span className="count running-count">{rows?.filter((r) => r.state !== "closed").length ?? 0}</span>
+        {waitingRuns ? (
+          <span className="count running-count waiting running-waiting">{waitingRuns} waiting</span>
+        ) : null}
       </PanelHead>
       <div className="wrap scroll">
         <table>
@@ -387,7 +396,7 @@ export function CurrentWork() {
                     }
                   >
                     <StateCell row={row} />
-                    <td className="mono">
+                    <td className="mono running-mono">
                       <RepoCard repo={c?.repo ?? repo} number={num} />
                       {mac && !foremanRuns && c && !r && row.state !== "closed" ? (
                         <StartButton card={c} start={(state.card_start as CardStartConfig | null) ?? null} />
@@ -399,7 +408,7 @@ export function CurrentWork() {
               })
             ) : (
               <tr>
-                <td colSpan={3} className="sub">
+                <td colSpan={3} className="sub running-sub">
                   No open work and nothing running.
                 </td>
               </tr>
@@ -407,7 +416,7 @@ export function CurrentWork() {
             {hidden ? (
               <tr>
                 <td colSpan={3}>
-                  <button type="button" className="btn" onClick={() => setAll(true)}>
+                  <button type="button" className="btn running-btn" onClick={() => setAll(true)}>
                     Show all {scheduled.length} scheduled
                   </button>
                 </td>

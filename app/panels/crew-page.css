@@ -39,7 +39,7 @@
     gap: 12px;
     padding: 16px;
   }
-  .crew-figure {
+  .crew-page-crew-figure {
     display: grid;
     justify-items: center;
     gap: 6px;
@@ -62,16 +62,16 @@
     color: var(--faint);
     font: 11px var(--mono);
   }
-  .crew-figure:focus-visible {
+  .crew-page-crew-figure:focus-visible {
     outline: 2px solid var(--blue-line);
     outline-offset: 2px;
   }
   @media (hover: hover) and (pointer: fine) {
-    .crew-figure:hover {
+    .crew-page-crew-figure:hover {
       border-color: var(--line-2);
     }
   }
-  .crew-figure:active {
+  .crew-page-crew-figure:active {
     border-color: var(--line-2);
   }
 }

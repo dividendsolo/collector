@@ -20,7 +20,7 @@ const block = (selector: string) => {
 
 describe("the Created #N link's entrance (collector#331)", () => {
   it("draws the link only once a card was made, so no entrance runs with the page", () => {
-    expect(waiting).toMatch(/\{made \? \(\s*<a className="plain sub" href=\{made\.url\}/);
+    expect(waiting).toMatch(/\{made \? \(\s*<a className="plain sub waiting-sub" href=\{made\.url\}/);
     expect(waiting).toMatch(/Created #\{made\.number\}/);
   });
 

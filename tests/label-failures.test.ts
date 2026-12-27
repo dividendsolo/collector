@@ -321,7 +321,9 @@ describe("a row's buttons", () => {
   const css = (file: string) => fs.readFileSync(path.join(process.cwd(), "app", file), "utf8");
   it("center their icon and are all one height", () => {
     expect(css("globals.css")).toMatch(/\.btn\.icon-btn \.i \{[^}]*margin: 0;/);
-    expect(css("panels/priority-tasks.css")).toMatch(/\.alert \.act \.btn:not\(\.icon-btn\) \{[^}]*height: 24px;/);
+    expect(css("panels/priority-tasks.css")).toMatch(
+      /\.alert \.act \.priority-tasks-btn:not\(\.icon-btn\) \{[^}]*height: 24px;/,
+    );
     expect(css("panels/priority-tasks.css")).toMatch(/\.alert \.act \{[^}]*margin-block: -2px;/);
   });
   it("let error and status text widen and wrap instead of sitting in a 24px column", () => {
@@ -332,7 +334,7 @@ describe("a row's buttons", () => {
       /\.alert \.act:has\(\.why\),\s*\.alert \.act:has\(\.open-pane\) \{[^}]*flex: 0 1 auto;[^}]*min-width: 0;[^}]*flex-wrap: wrap;/,
     );
     expect(css("panels/priority-tasks.css")).toMatch(
-      /\.alert \.act \.why \{[^}]*flex: 1 1 auto;[^}]*min-width: 0;[^}]*overflow-wrap: anywhere;/,
+      /\.alert \.act \.priority-tasks-why \{[^}]*flex: 1 1 auto;[^}]*min-width: 0;[^}]*overflow-wrap: anywhere;/,
     );
     expect(css("panels/fixes.css")).toMatch(/\.alert \.act \.open-pane \{[^}]*min-width: 0;[^}]*white-space: normal;/);
     expect(css("panels/fixes.css")).toMatch(/\.alert \.act \.open-pane \.open-step \{[^}]*white-space: nowrap;/);

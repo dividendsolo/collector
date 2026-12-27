@@ -1,14 +1,14 @@
 @layer components {
-  .roast-panel .sub .when {
+  .roast-panel .sub .roast-when {
     white-space: nowrap;
   }
 
   @media (max-width: 480px) {
-    .roast-panel > .panel-head {
+    .roast-panel > .roast-panel-head {
       flex-wrap: wrap;
       row-gap: 2px;
     }
-    .roast-panel > .panel-head .sub {
+    .roast-panel > .panel-head .roast-sub {
       order: 1;
       flex-basis: 100%;
       min-width: 0;

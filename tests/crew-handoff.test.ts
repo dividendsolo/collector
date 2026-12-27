@@ -179,7 +179,7 @@ describe("the droid's card reference waits for the dot (collector#507)", () => {
         handoff: { key: "workmac-build-1", machine: "workmac", slot: "build-1", card: BUILD, previous: null },
       }),
     );
-    expect(html).toContain('class="crew-figure free"');
+    expect(html).toContain('class="crew-figure crew-page-crew-figure free"');
     expect(html).toContain(">free<");
     expect(html).not.toContain("collector 507");
   });

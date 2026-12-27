@@ -14,7 +14,7 @@
       margin: 6px 0 0;
     }
   }
-  #current-work td.status {
+  #current-work td.running-status {
     max-width: 320px;
     white-space: normal;
   }
@@ -23,8 +23,8 @@
     padding-block: 8px;
     vertical-align: middle;
   }
-  #current-work .repo-card,
-  .work-state .card-tip {
+  #current-work .running-repo-card,
+  .work-state .running-card-tip {
     vertical-align: middle;
   }
   .work-state {
@@ -33,38 +33,38 @@
     align-items: center;
     gap: 4px 6px;
   }
-  .work-state .sub:not(:has(> span + span)) {
+  .work-state .running-sub:not(:has(> span + span)) {
     display: flex;
     align-items: center;
     white-space: nowrap;
   }
-  .work-state .plain.card-tip {
+  .work-state .running-plain.running-card-tip {
     display: inline-flex;
     align-items: center;
     gap: 4px;
   }
-  .work-state .card-tip .repo-mark {
+  .work-state .card-tip .running-repo-mark {
     margin-right: 0;
   }
-  #current-work tr:has(.pill.deck) > td.status::after {
+  #current-work tr:has(.pill.deck) > td.running-status::after {
     content: none;
   }
-  #running td.task,
-  #current-work td.task {
+  #running td.running-task,
+  #current-work td.running-task {
     max-width: 420px;
     white-space: normal;
   }
-  #current-work tr[class*="kind-"] > td.task::after {
+  #current-work tr[class*="kind-"] > td.running-task::after {
     content: none;
   }
 
-  table td.mono:has(.card-start) {
+  table td.running-mono:has(.card-start) {
     display: flex;
     gap: 8px;
     align-items: center;
   }
 
-  .card-start .btn {
+  .card-start .running-btn {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -73,39 +73,39 @@
     font-size: 11px;
   }
 
-  .card-start .btn svg.i {
+  .card-start .btn svg.running-i {
     width: 12px;
     height: 12px;
   }
 
   @media (max-width: 600px) {
-    .card-start .btn {
+    .card-start .running-btn {
       width: 24px;
       padding: 0;
       justify-content: center;
     }
-    .card-start .btn .label {
+    .card-start .btn .running-label {
       display: none;
     }
   }
 
-  .pill.waiting {
+  .running-pill.running-waiting {
     color: var(--amber);
     background: var(--amber-bg);
     border-color: var(--amber-line);
   }
 
-  .sub.on-deck,
-  .pill.deck {
+  .running-sub.on-deck,
+  .running-pill.deck {
     color: var(--blue);
   }
 
-  .sub.on-deck .plain.moving {
+  .sub.on-deck .running-plain.moving {
     color: var(--blue);
     font-weight: 500;
   }
 
-  .pill.deck {
+  .running-pill.deck {
     background: var(--blue-bg);
     border-color: var(--blue-line);
   }
@@ -113,19 +113,19 @@
   #current-work tr.done td {
     opacity: 0.6;
   }
-  #current-work td.status .pill {
+  #current-work td.status .running-pill {
     white-space: nowrap;
   }
-  #current-work td.status .sub .card-tip {
+  #current-work td.status .sub .running-card-tip {
     white-space: nowrap;
   }
 
   @media (max-width: 600px) {
-    .card-start .why {
+    .card-start .running-why {
       white-space: normal;
     }
   }
-  .count.waiting {
+  .running-count.running-waiting {
     color: var(--amber);
     background: var(--amber-bg);
     border-color: var(--amber-line);

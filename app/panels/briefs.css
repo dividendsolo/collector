@@ -4,7 +4,7 @@
     max-width: 940px;
   }
 
-  .briefs-panel .seg {
+  .briefs-panel .briefs-seg {
     flex-wrap: wrap;
   }
 
@@ -33,30 +33,30 @@
     }
   }
 
-  .brief-skel .skel {
+  .brief-skel .briefs-skel {
     height: 10px;
     margin: 0 0 11px;
   }
 
-  .brief-skel .skel + .skel {
+  .brief-skel .skel + .briefs-skel {
     margin-top: 0;
   }
 
-  .brief-skel .skel.h {
+  .brief-skel .briefs-skel.h {
     width: 42%;
     height: 16px;
     margin-bottom: 18px;
   }
 
-  .brief-skel .skel.l {
+  .brief-skel .briefs-skel.l {
     width: 96%;
   }
 
-  .brief-skel .skel.m {
+  .brief-skel .briefs-skel.m {
     width: 78%;
   }
 
-  .brief-skel .skel.s {
+  .brief-skel .briefs-skel.s {
     width: 46%;
   }
 

@@ -8,10 +8,10 @@ import type { Analytics } from "@/lib/server/analytics";
 import { PAGE_CSS } from "./page-css";
 
 const css = PAGE_CSS;
-const hoverMedia = [...css.matchAll(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n  \}/g)]
+const hoverMedia = [...css.matchAll(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n {2}\}/g)]
   .map((m) => m[1])
   .join("\n");
-const baseCss = css.replace(/@media \(hover: hover\) and \(pointer: fine\) \{[\s\S]*?\n  \}/g, "");
+const baseCss = css.replace(/@media \(hover: hover\) and \(pointer: fine\) \{[\s\S]*?\n {2}\}/g, "");
 
 const stats = (days: Record<string, number>) => ({
   totals: { visitors: Object.values(days).reduce((a, b) => a + b, 0), pageviews: 0 },
@@ -138,7 +138,9 @@ describe("the weekly chart panel", () => {
     expect(css).toMatch(/\.wk-dot-pt \{[^}]*r: 3\.5;/);
     expect(css).toMatch(/\.wk-dot-pt \{[^}]*transform-box: fill-box;[^}]*transform-origin: center;/);
     expect(css).toMatch(/\.wk-dot-pt \{[^}]*vector-effect: non-scaling-stroke;/);
-    expect(css).toMatch(/\.wk-dot-pt \{[^}]*transition:\s*transform 120ms var\(--ease-out\),\s*fill 120ms ease;/);
+    expect(css).toMatch(
+      /\.wk-dot-pt \{[^}]*transition:\s*transform 120ms var\(--ease-out\),\s*fill var\(--duration-hover\) ease;/,
+    );
     expect(css).not.toMatch(/r: 5/);
     expect(css).toMatch(/\.wk-dot-pt-box:active \.wk-dot-pt \{[^}]*transform: scale\(1\.43\);/);
     expect(css).not.toMatch(/\.wk-dot-pt-box:hover \.wk-dot-pt \{[^}]*transform:/);

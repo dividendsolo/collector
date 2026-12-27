@@ -33,7 +33,7 @@ describe("Service health lists every service (collector#314)", () => {
   });
 
   it("scrolls the list instead of growing the panel past its neighbour", () => {
-    const r = rule(".health.scroll");
+    const r = rule(".services-health.services-scroll");
     expect(r).not.toBe("");
     expect(r).toMatch(/overflow-y:\s*auto/);
     expect(r).toMatch(/(max-height|flex)/);

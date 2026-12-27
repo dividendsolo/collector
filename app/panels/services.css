@@ -16,7 +16,7 @@
     white-space: nowrap;
   }
 
-  .health .col-roast.sub {
+  .health .col-roast.services-sub {
     font-family: var(--mono);
   }
 
@@ -63,10 +63,10 @@
     cursor: pointer;
     color: inherit;
     border-radius: 4px;
-    transition: color var(--duration-tip) ease;
+    transition: color var(--duration-hover) ease;
   }
 
-  .health.cols li.head button.on {
+  .health.cols li.head button.services-on {
     color: var(--text);
   }
 
@@ -87,7 +87,7 @@
     min-width: 0;
   }
 
-  .health.cols .col-name .sub {
+  .health.cols .col-name .services-sub {
     display: flex;
     gap: 8px;
     min-width: 0;
@@ -114,7 +114,7 @@
     color: var(--line-2);
   }
 
-  .health.scroll {
+  .services-health.services-scroll {
     overflow-y: auto;
     flex: 1 1 0;
     min-height: 0;
@@ -138,27 +138,27 @@
     }
   }
 
-  .health .col-roast a.bad {
+  .health .col-roast a.services-bad {
     color: var(--red);
   }
 
-  .health .col-roast a.warn {
+  .health .col-roast a.services-warn {
     color: var(--amber);
   }
 
-  .health .col-roast a.good {
+  .health .col-roast a.services-good {
     color: var(--green);
   }
 
-  .health .col-roast .roast-after .bad {
+  .health .col-roast .roast-after .services-bad {
     color: var(--red);
   }
 
-  .health .col-roast .roast-after .warn {
+  .health .col-roast .roast-after .services-warn {
     color: var(--amber);
   }
 
-  .health .col-roast .roast-after .good {
+  .health .col-roast .roast-after .services-good {
     color: var(--green);
   }
 
@@ -169,8 +169,8 @@
     column-gap: 16px;
   }
 
-  .health.cols li.plain,
-  .health.cols li.skel-row {
+  .health.cols li.services-plain,
+  .health.cols li.services-skel-row {
     display: block;
   }
 }

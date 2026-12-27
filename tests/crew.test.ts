@@ -400,7 +400,7 @@ describe("the Position column shows an icon for each position (collector#385)", 
       const rule = css.slice(at, css.indexOf("}", at));
       return [rule.match(/width:\s*(\d+px)/)?.[1], rule.match(/height:\s*(\d+px)/)?.[1]];
     };
-    expect(size("table.crew td.position svg.i")).toEqual(size(".rail a.item svg.i"));
+    expect(size("table.crew td.position svg.crew-i")).toEqual(size(".rail a.item svg.app-i"));
     const { CrewPanel } = await import("@/components/crew");
     live.machines = [WORKMAC];
     expect(renderToStaticMarkup(createElement(CrewPanel))).toMatch(
@@ -703,7 +703,9 @@ describe("the Crew panel's card links", () => {
     const { CrewPanel } = await import("@/components/crew");
     live.machines = [WORKMAC];
     const html = renderToStaticMarkup(createElement(CrewPanel));
-    expect(html).toMatch(/<img[^>]*class="repo-mark"[^>]*src="\/api\/repo-icon\/situation[^"]*"[^>]*>[\s\S]*?>#920</);
+    expect(html).toMatch(
+      /<img[^>]*class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark"[^>]*src="\/api\/repo-icon\/situation[^"]*"[^>]*>[\s\S]*?>#920</,
+    );
     expect(html).toContain('data-repo="situation"');
   });
 });
@@ -931,7 +933,9 @@ describe("the waiting crew names the card it checks now (collector#568)", () => 
     expect(html).toContain('data-tip-title="Triaging card 3 of 15"');
     expect(html).not.toContain("crew-seg");
     expect(html).toMatch(/<span class="crew-time"[^>]*>\d+/);
-    expect(html).toMatch(/<img[^>]*class="repo-mark"[^>]*src="\/api\/repo-icon\/collector[^"]*"[^>]*>[\s\S]*?>#552</);
+    expect(html).toMatch(
+      /<img[^>]*class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark"[^>]*src="\/api\/repo-icon\/collector[^"]*"[^>]*>[\s\S]*?>#552</,
+    );
     expect(html).not.toContain("crew-step-time");
   });
 

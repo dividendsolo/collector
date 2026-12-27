@@ -1,9 +1,9 @@
 @layer components {
-  .journey-row.hot {
+  .journey-row.journey-hot {
     background: var(--hover);
   }
 
-  .journey-row.hot .pill {
+  .journey-row.hot .journey-pill {
     border-color: var(--line-2);
   }
 }

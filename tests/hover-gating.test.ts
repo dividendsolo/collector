@@ -51,13 +51,13 @@ const LISTED = [
   "table.fit tr.row:hover .chev",
   ".alert:has(.row-link):hover",
   ".alert:has(.row-link):hover .row-link",
-  ".rail a.item:hover",
+  ".rail a.app-item:hover",
   ".picks label:hover",
   ".net-checks li:hover",
   ".flow-box:hover",
   "a.stat:hover",
   "a.plain:hover",
-  ".panel-head .more:hover",
+  ".panel-head .pages-more:hover",
   ".health .sub a:not(.roast):hover",
   ".health .sub a.roast:hover",
   ".empty .empty-next:hover",
@@ -88,13 +88,13 @@ describe("a hover state only exists where a pointer can hover", () => {
     expect(rulesFor("table.fit tr.row:hover .chev")[0]?.body).toMatch(/opacity:\s*1/);
     expect(rulesFor(".alert:has(.row-link):hover")[0]?.body).toMatch(/background:\s*var\(--panel-2\)/);
     expect(rulesFor(".alert:has(.row-link):hover .row-link")[0]?.body).toMatch(/color:\s*var\(--blue-2\)/);
-    expect(rulesFor(".rail a.item:hover")[0]?.body).toMatch(/background:\s*var\(--hover\)/);
+    expect(rulesFor(".rail a.app-item:hover")[0]?.body).toMatch(/background:\s*var\(--hover\)/);
     expect(rulesFor(".picks label:hover")[0]?.body).toMatch(/background:\s*var\(--hover\)/);
     expect(rulesFor(".net-checks li:hover")[0]?.body).toMatch(/background:\s*var\(--hover\)/);
     expect(rulesFor(".flow-box:hover")[0]?.body).toMatch(/border-color:\s*var\(--flow-tone\)/);
     expect(rulesFor("a.stat:hover")[0]?.body).toMatch(/background:\s*var\(--hover\)/);
     expect(rulesFor("a.plain:hover")[0]?.body).toMatch(/color:\s*var\(--blue-2\)/);
-    expect(rulesFor(".panel-head .more:hover")[0]?.body).toMatch(/color:\s*var\(--text\)/);
+    expect(rulesFor(".panel-head .pages-more:hover")[0]?.body).toMatch(/color:\s*var\(--text\)/);
     expect(rulesFor(".health .sub a:not(.roast):hover")[0]?.body).toMatch(/color:\s*var\(--text\)/);
     expect(rulesFor(".health .sub a.roast:hover")[0]?.body).toMatch(/text-decoration:\s*underline/);
     expect(rulesFor(".empty .empty-next:hover")[0]?.body).toMatch(/text-decoration:\s*underline/);

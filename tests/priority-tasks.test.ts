@@ -35,6 +35,6 @@ describe("Priority tasks when it is done", () => {
   it("draws a line above the acknowledged rows", () => {
     expect(source).toContain('<hr className="acked-rule" />');
     expect(css).toMatch(/\.acked-rule \{[^}]*border-top: 1px solid var\(--line\)/);
-    expect(css).toMatch(/\.alert:has\(\+ \.acked-rule\) \{\s*border-bottom: 0;/);
+    expect(css).toMatch(/\.priority-tasks-alert:has\(\+ \.acked-rule\) \{\s*border-bottom: 0;/);
   });
 });

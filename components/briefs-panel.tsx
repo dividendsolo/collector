@@ -24,7 +24,7 @@ export function BriefsPanelView({ inbox }: BriefsPanelProps) {
       <div className="alerts">
         {!inbox ? (
           <div className="alert skel-row">
-            <span className="skel w2" />
+            <span className="skel briefs-skel w2" />
           </div>
         ) : rows.length ? (
           rows.slice(0, 5).map((b) => (

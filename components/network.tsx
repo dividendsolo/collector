@@ -153,7 +153,7 @@ function networkFacts(n: MachineNetworks | undefined): string | undefined {
 }
 
 function BytesCell({ c, n, first }: { c: NetworkConnection; n: number | null; first: boolean }) {
-  if (c.bytes_scope !== "process") return <td className="num mono">{bytes(n)}</td>;
+  if (c.bytes_scope !== "process") return <td className="num mono network-mono">{bytes(n)}</td>;
   if (!first)
     return (
       <td className="num sub" title="A Mac counts bytes per process: this process's total is on its first row">
@@ -161,7 +161,7 @@ function BytesCell({ c, n, first }: { c: NetworkConnection; n: number | null; fi
       </td>
     );
   return (
-    <td className="num mono" title="A Mac counts bytes per process: the total of every connection it has">
+    <td className="num mono network-mono" title="A Mac counts bytes per process: the total of every connection it has">
       {bytes(n)}
       <span className="sub net-total"> process total</span>
     </td>
@@ -171,7 +171,7 @@ function BytesCell({ c, n, first }: { c: NetworkConnection; n: number | null; fi
 function ConnectionRow({ c, first }: { c: NetworkConnection; first: boolean }) {
   return (
     <tr className={c.inbound ? "net-in" : undefined}>
-      <td className="mono">
+      <td className="mono network-mono">
         {c.address || "—"}
         {c.port != null ? `:${c.port}` : ""}
       </td>
@@ -305,7 +305,7 @@ function SocketRow({
         ))}
       </td>
       <td className="sub">{protos}</td>
-      <td className="mono">{g.addresses.join(", ")}</td>
+      <td className="mono network-mono">{g.addresses.join(", ")}</td>
       <td>
         {g.process ? (
           <>
@@ -340,7 +340,12 @@ const NetCols = () => (
   </colgroup>
 );
 
-const DOT: Record<string, string> = { green: "ok", amber: "warn", red: "bad", grey: "unread" };
+const DOT: Record<string, string> = {
+  green: "ok network-ok",
+  amber: "warn network-warn",
+  red: "bad network-bad",
+  grey: "unread",
+};
 
 function Checks({ checks }: { checks: Check[] }) {
   return (

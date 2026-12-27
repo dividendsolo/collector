@@ -122,7 +122,11 @@ export function DebugFix({
       <>
         {why ? <span className="why">{why}</span> : null}
         <span
-          className={live.tone === "working" ? "open-pane" : `open-pane ${live.tone}`}
+          className={
+            live.tone === "working"
+              ? "open-pane"
+              : `open-pane ${live.tone}${live.tone === "waiting" ? " fixes-waiting" : ""}`
+          }
           title={`The session runs in tmux pane ${open.pane}`}
         >
           {spinning ? <span className="spinner" aria-hidden="true" /> : null}

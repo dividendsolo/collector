@@ -24,7 +24,7 @@ describe("a Priority tasks row's copy column keeps its fixed width and marquees 
 
   it("draws every row's copy inside the marquee", () => {
     expect(priorityTasks).toContain(
-      'className={x.tip ? "row-copy row-tip" : tipCard ? "row-copy card-tip" : "row-copy"}',
+      'x.tip ? "row-copy row-tip" : tipCard ? "row-copy card-tip priority-tasks-card-tip" : "row-copy"',
     );
     expect(priorityTasks).toContain("<Marquee label={rowLabel(x)} tip={!tipCard && !x.tip}>");
   });

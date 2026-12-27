@@ -29,7 +29,9 @@ describe("the long panels scroll inside themselves", () => {
 
   it("uses the scrolling area in Current work and in Waiting on you", () => {
     expect(src("running.tsx")).toMatch(/id="current-work"[\s\S]*?<div className="wrap scroll">/);
-    expect(src("waiting.tsx")).toMatch(/id="waiting-panel"[\s\S]*?<div className="wrap scroll">/);
+    expect(src("waiting.tsx")).toMatch(
+      /id="waiting-panel"[\s\S]*?<div className="wrap waiting-wrap scroll waiting-scroll">/,
+    );
   });
 });
 
@@ -39,11 +41,11 @@ describe("AI usage sets the height of its row, and Service health scrolls inside
   });
 
   it("lets the second panel add no height to the row, so AI usage ends at its last provider", () => {
-    const r = rule(".pair.fit-first > .panel:last-child");
+    const r = rule(".pair.fit-first > .dashboard-panel:last-child");
     expect(r).toMatch(/contain:\s*size/);
   });
 
   it("drops that on a phone, where the panels stack and the list shows in full", () => {
-    expect(css).toMatch(/@media \(min-width: 900px\)[\s\S]*?\.pair\.fit-first > \.panel:last-child \{/);
+    expect(css).toMatch(/@media \(min-width: 900px\)[\s\S]*?\.pair\.fit-first > \.dashboard-panel:last-child \{/);
   });
 });

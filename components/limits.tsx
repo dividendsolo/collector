@@ -42,7 +42,7 @@ export function LimitStat({
           </div>
         </>
       ) : null}
-      {note ? <span className="sub">{note}</span> : null}
+      {note ? <span className="sub pages-sub">{note}</span> : null}
     </div>
   );
 }
@@ -72,7 +72,7 @@ export function JogMinutes({ j }: { j?: any }) {
     return (
       <div className="stat">
         <span className="label">Jog minutes</span>
-        <span className="sub">
+        <span className="sub pages-sub">
           <SetUpNote text="No Jog token yet." id="service-jog" what="Jog" />
         </span>
       </div>
@@ -81,7 +81,7 @@ export function JogMinutes({ j }: { j?: any }) {
     return (
       <div className="stat">
         <span className="label">Jog minutes</span>
-        <span className="sub">Could not read: {j.error}</span>
+        <span className="sub pages-sub">Could not read: {j.error}</span>
       </div>
     );
   const pct = Math.min(100, Math.round((j.used / j.limit) * 100));
@@ -119,9 +119,9 @@ function JogCredits({ j }: { j?: any }) {
       <div className={`bar ${pct >= 90 ? "low" : ""}`}>
         <span style={{ width: `${pct}%` }} />
       </div>
-      <span className="sub">The amount is the JOG_TOPUP_USD setting, not a Jog balance.</span>
+      <span className="sub pages-sub">The amount is the JOG_TOPUP_USD setting, not a Jog balance.</span>
       {c.missingBefore ? (
-        <span className="sub">
+        <span className="sub pages-sub">
           Runs before {clockDay(c.missingBefore * 1000, { month: "short", day: "numeric", year: "numeric" })} are not
           counted: Jog keeps 30 days, and Collector stores runs only from its first read.
         </span>
@@ -144,7 +144,7 @@ export function LimitsPanelView({ state }: LimitsPanelProps) {
   return (
     <section className="panel">
       <PanelHead icon="activity" title="Jog and GitHub limits">
-        <a className="more" href="#/apis">
+        <a className="more pages-more" href="#/apis">
           All APIs &rarr;
         </a>
       </PanelHead>
@@ -154,7 +154,7 @@ export function LimitsPanelView({ state }: LimitsPanelProps) {
         {g?.error && !g.refusal ? (
           <div className="stat">
             <span className="label">Hourly (board reads)</span>
-            <span className="sub">Could not read: {g.error}</span>
+            <span className="sub pages-sub">Could not read: {g.error}</span>
           </div>
         ) : null}
       </div>

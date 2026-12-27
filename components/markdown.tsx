@@ -3,7 +3,10 @@
 import { Fragment, type MouseEvent, type ReactNode } from "react";
 import { type Align, type Block, type Part, parseMarkdown } from "@/lib/markdown";
 
-const BUTTONS: Record<string, string> = { "Reply on X": "btn primary", "Open the post": "btn" };
+const BUTTONS: Record<string, string> = {
+  "Reply on X": "btn primary markdown-btn",
+  "Open the post": "btn markdown-btn",
+};
 
 const textOf = (parts: Part[]): string => parts.map((p) => (p.kind === "text" ? p.text : "")).join("");
 
@@ -176,7 +179,7 @@ export function Markdown({ text, ticks }: { text: string; ticks?: Ticks }) {
   const blocks = parseMarkdown(text);
   const first = firstItems(blocks);
   return (
-    <div className="brief-body">
+    <div className="brief-body store-card-brief-body">
       {blocks.map((block, i) => (
         <BlockView key={i} block={block} ticks={ticks} first={first[i]} />
       ))}

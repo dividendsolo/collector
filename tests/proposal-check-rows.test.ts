@@ -84,7 +84,7 @@ describe("a proposal's own four checks (collector#632)", () => {
       expect(m?.index, String(selector)).toBeDefined();
       return block(m?.index as number);
     };
-    expect(rule(/^\s*\.wrap\.proposals\s*\{/m)).toMatch(/container-type:\s*inline-size;/);
+    expect(rule(/^\s*\.pages-wrap\.proposals\s*\{/m)).toMatch(/container-type:\s*inline-size;/);
     const body = rule(/^\s*\.checks-body\s*\{/m);
     expect(body).toMatch(/position:\s*sticky;/);
     expect(body).toMatch(/left:\s*0;/);

@@ -43,9 +43,9 @@ describe("the needs-triage chip and the cards the crew has not read", () => {
     expect(rowOf(html, 2)).toContain("#2");
     expect(rowOf(html, 3)).toContain("#3");
     expect(html).toContain('aria-label="1 card the waiting crew has not read"');
-    expect(html).toContain('>not read <span class="sub">1</span>');
-    expect(buttonWith(html, ">All <")).toContain('All <span class="sub">2</span>');
-    expect(buttonWith(html, ">needs-triage <")).toContain('needs-triage <span class="sub">1</span>');
+    expect(html).toContain('>not read <span class="sub waiting-sub">1</span>');
+    expect(buttonWith(html, ">All <")).toContain('All <span class="sub waiting-sub">2</span>');
+    expect(buttonWith(html, ">needs-triage <")).toContain('needs-triage <span class="sub waiting-sub">1</span>');
   });
 
   it("shows no second count when nothing is held back", () => {
