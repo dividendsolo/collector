@@ -45,7 +45,7 @@ const Held = ({ m }: { m: InboxMessage }) => {
   return null;
 };
 
-export const InboxRow = ({ m }: { m: InboxMessage }) => {
+export const InboxRow = ({ m, revealed = false }: { m: InboxMessage; revealed?: boolean }) => {
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState("");
   const card = isCardRow(m);
@@ -58,7 +58,7 @@ export const InboxRow = ({ m }: { m: InboxMessage }) => {
   const href = card ? (m.href ?? undefined) : webUrl(m.href);
   return (
     <tr
-      className={`row ${m.handled ? "handled" : "unread"}${card ? " card" : ""}`}
+      className={`row ${m.handled ? "handled" : "unread"}${card ? " card" : ""}${revealed ? " inbox-revealed" : ""}`}
       style={{ viewTransitionName: transitionName("inbox", `${m.machine}/${m.id}`, 0) }}
     >
       <td className="from" title={m.source || m.machine}>
@@ -129,7 +129,7 @@ const HandledSection = ({
 }) => (
   <>
     <SectionHead label="Handled" n={handled.length} open={open} onToggle={onToggle} />
-    {open ? handled.map((m) => <InboxRow m={m} key={`${m.machine}/${m.id}`} />) : null}
+    {open ? handled.map((m) => <InboxRow m={m} revealed key={`${m.machine}/${m.id}`} />) : null}
   </>
 );
 
@@ -137,14 +137,16 @@ const AgentSection = ({
   messages,
   open,
   onToggle,
+  revealed = false,
 }: {
   messages: InboxMessage[];
   open: boolean;
   onToggle: () => void;
+  revealed?: boolean;
 }) => (
   <>
     <SectionHead label="Agent messages" n={messages.length} open={open} onToggle={onToggle} />
-    {open ? messages.map((m) => <InboxRow m={m} key={`${m.machine}/${m.id}`} />) : null}
+    {open ? messages.map((m) => <InboxRow m={m} revealed={revealed} key={`${m.machine}/${m.id}`} />) : null}
   </>
 );
 
@@ -157,6 +159,7 @@ export function InboxPage() {
   const agents = agentRows(all);
   const [handledOpen, setHandledOpen] = useState(false);
   const [agentsOpen, setAgentsOpen] = useState(true);
+  const [agentsTouched, setAgentsTouched] = useState(false);
   return (
     <div className="page">
       <section className="panel briefs-panel inbox-panel">
@@ -196,7 +199,15 @@ export function InboxPage() {
                 </tr>
               )}
               {data && agents.length ? (
-                <AgentSection messages={agents} open={agentsOpen} onToggle={() => setAgentsOpen((was) => !was)} />
+                <AgentSection
+                  messages={agents}
+                  open={agentsOpen}
+                  revealed={agentsTouched}
+                  onToggle={() => {
+                    setAgentsTouched(true);
+                    setAgentsOpen((was) => !was);
+                  }}
+                />
               ) : null}
               {data ? (
                 <HandledSection handled={handled} open={handledOpen} onToggle={() => setHandledOpen((was) => !was)} />

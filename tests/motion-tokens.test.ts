@@ -69,6 +69,6 @@ describe("motion tokens", () => {
 
   it("leaves no built-in ease-out on a transition or a one-shot entrance", () => {
     const builtIn = css.match(/\b(transition|animation):[^;]*\s(ease-out|ease-in)\s*;/g) ?? [];
-    expect(builtIn.filter((line) => !line.includes("jump-flash"))).toEqual([]);
+    expect(builtIn).toEqual([]);
   });
 });
