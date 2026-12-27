@@ -12,6 +12,7 @@ import {
   retryAction,
   retryLabels,
   startCrew,
+  startCrewRemote,
 } from "@/lib/server/label-failures";
 import { warnings } from "@/lib/server/warnings";
 
@@ -89,9 +90,13 @@ describe("a card label that did not save", () => {
     expect(row.text).toContain(`back at ${clockTime(new Date("2027-01-01T16:08:00Z"))}`);
   });
 
-  it("offers Retry only on the machine that holds the failure, and no button on a phone", () => {
-    const [far] = rowsOf([{ ...mac([fail(55)]), local: false }]);
-    expect(far.act?.kind).toBe("debug");
+  it("offers Retry on a remote machine too, pointing at that machine, and no button on a phone", () => {
+    const [far] = rowsOf([{ ...mac([fail(55)]), name: "ezio", local: false }]);
+    expect(far.act).toMatchObject({
+      kind: "post",
+      icon: "retry",
+      post: "/api/label-retry?machine=ezio",
+    });
     const list = rowsOf([mac([fail(55)])]);
     expect(priorityRows({ warnings: list, mac: true }).live[0]).toMatchObject({
       action: { icon: "retry" },
@@ -195,6 +200,90 @@ describe("Retry", () => {
       why: "the waiting crew did not start: no",
     });
     expect(await startCrew(jobs, null, run(null), async () => "", 501)).toMatchObject({ ok: false });
+  });
+
+  it("starts the waiting crew's systemd service over ssh on a remote machine", async () => {
+    const calls: string[][] = [];
+    const run = (error: string | null) =>
+      (async (cmd: string[]) => {
+        calls.push(cmd);
+        return { ok: !error, stdout: "", error };
+      }) as any;
+    expect(await startCrewRemote("ezio", "waiting-crew", run(null))).toEqual({ ok: true });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("ezio");
+    expect(calls[0].slice(-4)).toEqual(["systemctl", "--user", "start", "waiting-crew.service"]);
+    expect(await startCrewRemote("ezio", "waiting-crew", run("no route to host"))).toEqual({
+      ok: false,
+      why: "the waiting crew did not start: no route to host",
+    });
+    expect(await startCrewRemote("", "waiting-crew", run(null))).toMatchObject({ ok: false });
+    expect(await startCrewRemote("ezio", null, run(null))).toMatchObject({ ok: false });
+    expect(await startCrewRemote("ezio", "bad name", run(null))).toMatchObject({ ok: false });
+  });
+
+  it("reads and removes a remote check's failures over ssh, then starts its crew", async () => {
+    const calls: { cmd: string[]; opts?: any }[] = [];
+    const run = async (cmd: string[], opts?: any) => {
+      calls.push({ cmd, opts });
+      if (cmd.includes("cat")) return { ok: true, stdout: "{}", error: null };
+      return { ok: true, stdout: "", error: null };
+    };
+    let started = 0;
+    const start = async () => {
+      started++;
+      return { ok: true as const };
+    };
+    const check = fail(55, { action: "check" as const }) as any;
+    expect(await retryLabels([check], start, run as any, undefined as any, "ezio")).toEqual({ ok: true });
+    expect(started).toBe(1);
+    expect(calls.map((c) => c.cmd)).toHaveLength(2);
+    for (const c of calls) {
+      expect(c.cmd).toContain("ezio");
+      expect(c.cmd.join(" ")).toContain("beacon-55.json");
+    }
+    expect(calls[0].cmd.slice(-2)).toEqual(["cat", `"$HOME/.hermes/label-failures/"'beacon-55.json'`]);
+    expect(calls[1].cmd.slice(-3)).toEqual(["rm", "-f", `"$HOME/.hermes/label-failures/"'beacon-55.json'`]);
+  });
+
+  it("keeps the failure files when the remote host does not answer", async () => {
+    const calls: string[][] = [];
+    const run = async (cmd: string[]) => {
+      calls.push(cmd);
+      return { ok: false, stdout: "", error: "ssh: connect to host ezio: No route to host" };
+    };
+    let started = 0;
+    const start = async () => {
+      started++;
+      return { ok: true as const };
+    };
+    const check = fail(55, { action: "check" as const }) as any;
+    expect(await retryLabels([check], start, run as any, undefined as any, "ezio")).toEqual({
+      ok: false,
+      why: "ezio did not answer: ssh: connect to host ezio: No route to host",
+    });
+    expect(started).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].slice(-2)[0]).toBe("cat");
+  });
+
+  it("puts a remote failure file back over ssh when its crew does not start", async () => {
+    const calls: { cmd: string[]; opts?: any }[] = [];
+    const run = async (cmd: string[], opts?: any) => {
+      calls.push({ cmd, opts });
+      if (cmd.slice(-2)[0] === "cat") return { ok: true, stdout: '{"x":1}', error: null };
+      return { ok: true, stdout: "", error: null };
+    };
+    const start = async () => ({ ok: false as const, why: "the waiting crew did not start: no" });
+    const check = fail(55, { action: "check" as const }) as any;
+    expect(await retryLabels([check], start, run as any, undefined as any, "ezio")).toEqual({
+      ok: false,
+      why: "the waiting crew did not start: no",
+    });
+    const restore = calls.find((c) => c.opts?.input === '{"x":1}');
+    expect(restore).toBeTruthy();
+    expect(restore?.cmd).toContain("ezio");
+    expect(restore?.cmd.slice(-1)[0]).toContain("cat > ");
   });
 
   it("tries once, keeps the failure and says why when the label still does not save", async () => {
