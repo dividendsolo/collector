@@ -1368,7 +1368,7 @@
     width: 12px;
     height: 12px;
     color: var(--faint);
-    transition: transform var(--duration-glide) var(--ease-out);
+    transition: transform var(--duration-glide) var(--ease-in-out);
   }
   .archived-toggle[aria-expanded="true"] .arch-chev {
     transform: rotate(90deg);
