@@ -127,7 +127,9 @@ export function DebugFix({
         >
           {spinning ? <span className="spinner" aria-hidden="true" /> : null}
           {open.step ? (
-            <span className="open-step">{doing}</span>
+            <span className="open-step" title={doing}>
+              {doing}
+            </span>
           ) : gate ? (
             <GateStep gate={gate} title="The diagnosing-bugs phases" />
           ) : (
