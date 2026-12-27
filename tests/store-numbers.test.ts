@@ -588,6 +588,62 @@ describe("the renumber script's refusals and its way back (collector#73)", () =>
     }
   }, 40_000);
 
+  it("leaves out every card being worked on with --skip-busy, and their old numbers keep working", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "collector-numbers-busy-"));
+    const db = join(dir, "cards.db");
+    const files = join(dir, "files");
+    const booted = await boot(db, files);
+    try {
+      const base = booted.base;
+      setPerRepo(db);
+      const statuses = ["ready-for-agent", "ready-for-agent", "agent-in-progress", "verify-in-progress", "merging"];
+      statuses.push("code-review", "needs-triage", "needs-triage", "closed");
+      for (const [index, status] of statuses.entries()) {
+        const at = `2026-11-0${index + 1}T10:00:00Z`;
+        const attachments = index === 3 ? [{ name: "busy.png", type: "image/png", data: PNG }] : [];
+        await imported(base, { number: index + 1, status, createdAt: at, updatedAt: at, attachments });
+      }
+      const claim = await api(base, "/v1/cards/alpha/one/2/claim", {
+        method: "POST",
+        body: JSON.stringify({ from: "ready-for-agent", to: "ready-for-agent", who: "owner" }),
+      });
+      expect(claim.status).toBe(200);
+      for (const [number, label] of [
+        [6, "agent-reviewing"],
+        [7, "waiting-check"],
+      ]) {
+        const labelled = await api(base, `/v1/cards/alpha/one/${number}`, {
+          method: "PATCH",
+          body: JSON.stringify({ who: "owner", labels: [label] }),
+        });
+        expect(labelled.status).toBe(200);
+      }
+
+      const moves = ["alpha/one#1 -> alpha/one#2001", "alpha/one#8 -> alpha/one#2002"];
+      const dry = renumber(db, files, ["--start", "2001", "--skip-busy", "--dry-run"]);
+      expect(dry.status, dry.stderr).toBe(0);
+      expect(dry.stdout.trim().split("\n")).toEqual(moves);
+      const run = renumber(db, files, ["--start", "2001", "--skip-busy"]);
+      expect(run.status, run.stderr).toBe(0);
+      expect(run.stdout.trim().split("\n")).toEqual(moves);
+      expect(cardRows(db).map((card) => card.number)).toEqual([2001, 2, 3, 4, 5, 6, 7, 2002, 9]);
+      expect(settingsOf(db)).toEqual({ numbering: "one-sequence", nextNumber: 2003 });
+      expect(readdirSync(join(files, "alpha", "one", "4"))).toEqual(["1.png"]);
+
+      const kept = await apiJson<{ card: { number: number } }>(base, "/v1/cards/alpha/one/3");
+      expect(kept.card.number).toBe(3);
+      const finished = await api(base, "/v1/cards/alpha/one/3", {
+        method: "PATCH",
+        body: JSON.stringify({ who: "owner", status: "closed" }),
+      });
+      expect(finished.status).toBe(200);
+      expect(await madeNumbers(base, ["alpha/one", "beta/two"])).toEqual([2003, 2004]);
+    } finally {
+      booted.server.kill();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 40_000);
+
   it("leaves the files and the database as they were when a folder move fails part way", async () => {
     const dir = mkdtempSync(join(tmpdir(), "collector-numbers-rollback-"));
     const db = join(dir, "cards.db");
