@@ -73,7 +73,9 @@ describe("the Crew panel shows the work moving", () => {
     expect(text("table.crew.settled .crew-step")).toContain(
       "@starting-style { opacity: 0; transform: translateY(2px);",
     );
-    expect(text("table.crew.settled td.position svg.crew-i")).toContain(`transition: opacity ${glide}, transform ${glide};`);
+    expect(text("table.crew.settled td.position svg.crew-i")).toContain(
+      `transition: opacity ${glide}, transform ${glide};`,
+    );
     expect(text("table.crew.settled td.position svg.crew-i")).toContain(
       "@starting-style { opacity: 0; transform: scale(0.9);",
     );
