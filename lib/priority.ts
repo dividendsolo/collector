@@ -95,6 +95,32 @@ export type PriorityRow = Omit<PrioritySourceRow, "act"> & {
   view: string;
 };
 
+export interface RowIdentity {
+  key: string;
+  view: string;
+}
+
+const rowView = (identity: string) => `alert-${identity.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+
+export function rowIdentity(source: string, ...parts: (string | number)[]): RowIdentity {
+  const key = [source, ...parts].join("|");
+  return { key, view: rowView(key) };
+}
+
+export function priorityRow<T extends PrioritySourceRow>(fields: T): T;
+export function priorityRow(
+  fields: PrioritySourceRow,
+  identity?: RowIdentity & { next?: string | null; again?: number },
+): PrioritySourceRow;
+export function priorityRow(
+  fields: PrioritySourceRow,
+  identity?: RowIdentity & { next?: string | null; again?: number },
+): PrioritySourceRow {
+  if (!identity) return fields;
+  const { key, again } = identity;
+  return { ...fields, ack: { key, next: identity.next ?? null, ...(again === undefined ? {} : { again }) } };
+}
+
 export function priorityOrder<T extends { group?: PriorityGroup; level?: "error" | "warn" }>(rows: T[]): T[] {
   const rank = (r: T) => {
     const i = r.group ? PRIORITY_GROUPS.indexOf(r.group) : -1;
@@ -109,7 +135,7 @@ export function priorityOrder<T extends { group?: PriorityGroup; level?: "error"
 export function transitionNames(rows: { ack?: { key: string }; text?: string }[]): string[] {
   const used = new Set<string>();
   return rows.map((r) => {
-    const base = `alert-${String(r.ack?.key ?? r.text ?? "").replace(/[^A-Za-z0-9_-]/g, "_")}`;
+    const base = rowView(String(r.ack?.key ?? r.text ?? ""));
     let name = base;
     for (let n = 1; used.has(name); n++) name = `${base}-${n}`;
     used.add(name);
@@ -146,7 +172,7 @@ export function triageRow(
   const n = cards.length;
   if (!n) return null;
   const only = n === 1 && cards[0].repo && cards[0].number ? cards[0] : null;
-  return {
+  return priorityRow({
     level: "warn" as const,
     group: "triage" as const,
     text: `${n} ${n === 1 ? "card needs" : "cards need"} triage`,
@@ -163,18 +189,18 @@ export function triageRow(
           },
         }
       : {}),
-  };
+  });
 }
 
 export function briefsRow(inbox: { read?: boolean }[]): PrioritySourceRow | null {
   const n = inbox.filter((b) => !b.read).length;
   if (!n) return null;
-  return {
+  return priorityRow({
     level: "warn" as const,
     group: "briefs" as const,
     text: `${n} unread ${n === 1 ? "brief" : "briefs"}`,
     href: "#/briefs",
-  };
+  });
 }
 
 export function p0Rows(
@@ -191,26 +217,28 @@ export function p0Rows(
 ): PrioritySourceRow[] {
   return tickets
     .filter((t) => t.priority === "P0" && !held(t))
-    .map((t) => ({
-      level: "error" as const,
-      group: "p0" as const,
-      text: `P0: ${plainTitle(t.title)}`,
-      url: t.url,
-      ...(t.repo && t.number
-        ? { cardRef: { repo: String(t.repo).split("/").pop() ?? "", number: Number(t.number), lane: t.lane } }
-        : {}),
-      ...(t.kind ? { kind: t.kind } : {}),
-      since: openedAt([t]),
-      ...(t.repo && t.number
-        ? {
-            act: {
-              kind: "debug" as const,
-              debug: { unblock: { repo: fullRepo(t), number: Number(t.number) } },
-              label: "Unblock",
-            },
-          }
-        : {}),
-    }));
+    .map((t) =>
+      priorityRow({
+        level: "error" as const,
+        group: "p0" as const,
+        text: `P0: ${plainTitle(t.title)}`,
+        url: t.url,
+        ...(t.repo && t.number
+          ? { cardRef: { repo: String(t.repo).split("/").pop() ?? "", number: Number(t.number), lane: t.lane } }
+          : {}),
+        ...(t.kind ? { kind: t.kind } : {}),
+        since: openedAt([t]),
+        ...(t.repo && t.number
+          ? {
+              act: {
+                kind: "debug" as const,
+                debug: { unblock: { repo: fullRepo(t), number: Number(t.number) } },
+                label: "Unblock",
+              },
+            }
+          : {}),
+      }),
+    );
 }
 
 export const FOLLOW_UP_DAYS = 4;
@@ -224,23 +252,31 @@ export function followUpRows(proposals: FollowUpProposal[], today: string): Prio
   return proposals
     .filter((p) => p.status === "pending" && !!p.sent_at && dayGap(String(p.sent_at), today) >= FOLLOW_UP_DAYS)
     .sort((a, b) => String(a.sent_at).localeCompare(String(b.sent_at)) || a.client.localeCompare(b.client))
-    .map((p) => ({
-      level: "warn" as const,
-      group: "money" as const,
-      text: `Follow up with ${p.client}: sent ${dayText(String(p.sent_at))}`,
-      href: jumpHref("proposals", proposalRowId(p.id)),
-      ack: { key: `proposal|${p.id}|follow-up`, next: null, again: FOLLOW_UP_DAYS * 86_400 },
-    }));
+    .map((p) =>
+      priorityRow(
+        {
+          level: "warn" as const,
+          group: "money" as const,
+          text: `Follow up with ${p.client}: sent ${dayText(String(p.sent_at))}`,
+          href: jumpHref("proposals", proposalRowId(p.id)),
+        },
+        { ...rowIdentity("proposal", p.id, "follow-up"), again: FOLLOW_UP_DAYS * 86_400 },
+      ),
+    );
 }
 
 export const workDoneRows = (proposals: FollowUpProposal[], work: WorkByProposal): PrioritySourceRow[] =>
-  workDone(proposals, work).map(({ proposal: p, count }) => ({
-    level: "warn" as const,
-    group: "money" as const,
-    text: `Tell ${p.client} the work is done`,
-    href: jumpHref("proposals", proposalRowId(p.id)),
-    ack: { key: `proposal|${p.id}|work-done|${count.last}`, next: null },
-  }));
+  workDone(proposals, work).map(({ proposal: p, count }) =>
+    priorityRow(
+      {
+        level: "warn" as const,
+        group: "money" as const,
+        text: `Tell ${p.client} the work is done`,
+        href: jumpHref("proposals", proposalRowId(p.id)),
+      },
+      rowIdentity("proposal", p.id, "work-done", count.last),
+    ),
+  );
 
 export const proposalsForYou = (
   proposals: FollowUpProposal[],
@@ -376,7 +412,7 @@ export function weekWaitRows(
       const state = blockers.length ? `blocked by ${listed}${tail}` : c.lane;
       const tone = ageTone(now - open, now);
       const queue = queueOf.get(queueKey(c.repo, c.number));
-      return {
+      return priorityRow({
         level: tone === "stuck" ? ("error" as const) : ("warn" as const),
         group: "stale" as const,
         text: why
@@ -393,7 +429,7 @@ export function weekWaitRows(
         ...(c.kind ? { kind: c.kind } : {}),
         since: now - open,
         tone,
-      };
+      });
     });
 }
 
@@ -435,19 +471,21 @@ export function sessionCardRows(
 ): PrioritySourceRow[] {
   return cards
     .filter((c) => c.lane === "ready-for-agent" && c.labels?.includes(INTERACTIVE_SESSION_LABEL))
-    .map((c) => ({
-      level: "warn" as const,
-      group: "stale" as const,
-      text: `${c.repo}#${c.number} waits for you in a session: ${c.title}`,
-      card: { repo: c.repo, number: c.number },
-      lane: c.lane,
-      ...(c.kind ? { kind: c.kind } : {}),
-      tip: {
-        title: "Interactive session",
-        text: "An interactive session: no builder or reviewer takes this card. Work it with an agent in a session.",
-        facts: [["Label", INTERACTIVE_SESSION_LABEL]],
-      },
-    }));
+    .map((c) =>
+      priorityRow({
+        level: "warn" as const,
+        group: "stale" as const,
+        text: `${c.repo}#${c.number} waits for you in a session: ${c.title}`,
+        card: { repo: c.repo, number: c.number },
+        lane: c.lane,
+        ...(c.kind ? { kind: c.kind } : {}),
+        tip: {
+          title: "Interactive session",
+          text: "An interactive session: no builder or reviewer takes this card. Work it with an agent in a session.",
+          facts: [["Label", INTERACTIVE_SESSION_LABEL]],
+        },
+      }),
+    );
 }
 
 export type WeekCard = Parameters<typeof weekWaitRows>[0][number] & { labels?: string[] };

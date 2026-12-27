@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { clockTime } from "../clock";
-import type { PriorityAction, PrioritySourceRow } from "../priority";
+import { type PriorityAction, type PrioritySourceRow, priorityRow } from "../priority";
 import { providerLimit } from "../provider-limit";
 import { cleanError, reasonOr } from "../reasons";
 import { isRead, type Job, type LabelFailure, type MachineRecord } from "../snapshot";
@@ -82,7 +82,7 @@ export function labelFailureRows(machines: MachineRecord[], now = Date.now(), he
       const text = usage
         ? `Waiting crew stopped: Hermes usage ran out${hermesBack && m.local ? ". It is back, press Retry" : usageResets(last, now)}. ${fails.length === 1 ? "1 card" : `${fails.length} cards`} not checked`
         : `${last.action === "check" ? "Waiting crew couldn't check" : "Couldn't label"} ${what}: ${reasonOf(last, down)}`;
-      return {
+      return priorityRow({
         group: "cant-work",
         level: "error",
         text,
@@ -92,7 +92,7 @@ export function labelFailureRows(machines: MachineRecord[], now = Date.now(), he
           m.local && canRetry(last)
             ? retryAction((m.label_failures ?? []).filter(canRetry))
             : { kind: "debug", debug: { labels: { machine: m.name } } },
-      };
+      });
     });
   });
 }

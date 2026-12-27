@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type PriorityAction, type PrioritySourceRow, priorityRows } from "@/lib/priority";
+import { type PriorityAction, type PrioritySourceRow, priorityRow, priorityRows, rowIdentity } from "@/lib/priority";
 import { warnings } from "@/lib/server/warnings";
 
 const NOW = Date.parse("2026-12-04T17:00:00Z") / 1000;
@@ -114,6 +114,38 @@ describe("the Priority tasks row list", () => {
   it("gives every row a name of its own, so two rows that read the same still glide apart", () => {
     const { live } = priorityRows({ warnings: [warning({ text: "same" }), warning({ text: "same" })] });
     expect(new Set(live.map((row) => row.view)).size).toBe(2);
+  });
+
+  it("orders server warnings and browser-only sources under the one priority order", () => {
+    const { live } = priorityRows({
+      warnings: [warning({ group: "money", text: "renewal" }), warning({ group: "security", text: "open port" })],
+      inbox: [{ read: false }],
+      now: NOW,
+    });
+    expect(live.map((row) => row.group)).toEqual(["security", "money", "briefs"]);
+  });
+
+  it("builds a row's ack key and view name from one identity, different per source", () => {
+    const a = rowIdentity("proposal", "p1", "follow-up");
+    const b = rowIdentity("tickets", "p1", "follow-up");
+    const rows = [priorityRow(warning(), a), priorityRow(warning({ text: "b" }), b)];
+    expect(rows[0].ack?.key).toBe(a.key);
+    expect(rows[1].ack?.key).toBe(b.key);
+    expect(a.key).not.toBe(b.key);
+    const { live } = priorityRows({ warnings: rows, mac: false });
+    expect(live.map((row) => row.view)).toEqual([a.view, b.view]);
+  });
+
+  it("gives a late-start job warning its Debug and fix action on a Mac", () => {
+    const due = new Date(Date.now() - 20 * 60_000).toISOString();
+    const job = { id: "abc", name: "backup", enabled: true, last_status: "ok", next_run_at: due };
+    const base = { github: {}, cfg: {}, services: [], domains: [], ticketsError: null, x: null, ai: [] } as any;
+    const w = warnings({ ...base, machines: [{ name: "workmac", local: true, jobs: [job] }] });
+    const late = w.filter((row) => row.text.includes("didn't start"));
+    expect(late).toHaveLength(1);
+    expect(late[0].act).toEqual({ kind: "debug", debug: { machine: "workmac", id: "abc" } });
+    const { live } = priorityRows({ warnings: w, mac: true });
+    expect(live[0].action?.kind).toBe("debug");
   });
 });
 
