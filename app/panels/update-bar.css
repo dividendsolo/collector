@@ -53,8 +53,8 @@
     font-size: 12px;
     cursor: pointer;
     transition:
-      border-color var(--duration-hover) var(--ease-out),
-      background-color var(--duration-hover) var(--ease-out),
+      border-color var(--duration-hover) ease,
+      background-color var(--duration-hover) ease,
       transform var(--duration-press) var(--ease-out);
   }
   .update-button:disabled {
