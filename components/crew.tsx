@@ -527,7 +527,10 @@ function DoingCell({
     case "paused":
     case "unreachable":
       return (
-        <td colSpan={2} className={r.now === "unreachable" || r.now === "paused" ? "sub wide crew-wide" : "wide crew-wide"}>
+        <td
+          colSpan={2}
+          className={r.now === "unreachable" || r.now === "paused" ? "sub wide crew-wide" : "wide crew-wide"}
+        >
           {r.now}
         </td>
       );
@@ -605,9 +608,7 @@ function CrewLine({
               >
                 <Icon
                   name="chev"
-                  className={
-                    openQueues.has(r.key) ? "i crew-i crew-queued-chev open" : "i crew-i crew-queued-chev"
-                  }
+                  className={openQueues.has(r.key) ? "i crew-i crew-queued-chev open" : "i crew-i crew-queued-chev"}
                 />
               </button>
             ) : (
@@ -615,7 +616,11 @@ function CrewLine({
             )}
             <Icon key={r.icon} name={r.icon} className={`i crew-i crew-pos-${r.icon}`} />
             {fields.providerIcon ? (
-              <Icon key={fields.providerIcon} name={fields.providerIcon as IconName} className="i crew-i crew-provider" />
+              <Icon
+                key={fields.providerIcon}
+                name={fields.providerIcon as IconName}
+                className="i crew-i crew-provider"
+              />
             ) : null}
             {fields.number ? (
               <span className="crew-number" aria-hidden="true">
