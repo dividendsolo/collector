@@ -96,7 +96,7 @@ describe("a repo's card on the Analytics page", () => {
     expect(html).toContain(
       '<a class="an-card repo" href="https://github.com/acme/tool" target="_blank" rel="noopener">',
     );
-    expect(html).toMatch(/<span class="an-card-name">tool<\/span>/);
+    expect(html).toMatch(/<span class="an-card-name" title="[^"]*">tool<\/span>/);
     expect(html).toMatch(/<svg class="gh-mark"[^>]*aria-label="GitHub repo"/);
   });
 

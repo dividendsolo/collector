@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  AnalyticsPage,
   FunnelPanels,
   RepoCards,
   RepoTotals,
@@ -47,7 +48,55 @@ const DATA: Analytics = {
     },
   ],
 };
+const api = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
+
+vi.mock("@/components/data", async () => {
+  const actual = await vi.importActual<typeof import("@/components/data")>("@/components/data");
+  return { ...actual, useApi: (key: string) => ({ data: api.data[key], mutate: async () => {} }) };
+});
+
 const css = PAGE_CSS;
+
+describe("the Analytics page says 1 website, 1 visitor and 1 impression, not the plural", () => {
+  it("names the all-sites row 1 website for a single site", () => {
+    const one: Analytics = {
+      days: 7,
+      sources: [{ name: "o", from: "a", to: "b", sites: [{ site: "one.com", stats: stats([1]) }] }],
+    };
+    expect(totalRow(one)?.site).toBe("1 website");
+  });
+
+  it("renders 1 visitor in the page head and window line, and 1 impression", () => {
+    const one: Analytics = {
+      days: 7,
+      sources: [{ name: "o", from: "2026-11-16", to: "2026-11-22", sites: [{ site: "one.com", stats: stats([1]) }] }],
+    };
+    const imp = {
+      channels: {
+        from: "2026-11-16",
+        to: "2026-11-16",
+        days: [{ source: "youtube", site: "x", day: "2026-11-16", impressions: 1, clicks: null }],
+        visitors: [],
+        pages: [],
+        referrers: [],
+        terms: [],
+        errors: [],
+      },
+    };
+    api.data = {
+      "/api/analytics?days=7": one,
+      "/api/analytics?days=91": { ...one, channels: imp.channels },
+      "/api/github-repos": { repos: [] },
+    };
+    const html = renderToStaticMarkup(createElement(AnalyticsPage));
+    expect(html).toContain("1</strong> visitor in the last 7 days");
+    expect(html).toContain("1</strong> impression");
+    expect(html).not.toContain("1</strong> visitors in the last 7 days");
+    expect(html).not.toContain("1</strong> impressions");
+    expect(html).toContain("1</strong> visitor");
+    api.data = {};
+  });
+});
 
 describe("the Analytics page shows one card per site, like DataFast's dashboard", () => {
   it("adds up every site's visitors, day by day, for the all-sites card", () => {
@@ -66,8 +115,9 @@ describe("the Analytics page shows one card per site, like DataFast's dashboard"
 
   it("renders the sites by visitors with no all-sites card, each a button with its count", () => {
     const html = renderToStaticMarkup(createElement(SiteCards, { data: DATA }));
-    const names = [...html.matchAll(/<span class="an-card-name">([^<]+)<\/span>/g)].map((m) => m[1]);
+    const names = [...html.matchAll(/<span class="an-card-name" title="[^"]*">([^<]+)<\/span>/g)].map((m) => m[1]);
     expect(names).toEqual(["most.com", "few.com", "down.com"]);
+    expect(html).toContain('<span class="an-card-name" title="down.com">down.com</span>');
     expect(html).toContain('<a class="an-card" href="#/analytics/most.com">');
     expect(html).not.toContain('href="#/analytics/all"');
     expect(html).toContain('<div class="an-card off">');
@@ -162,6 +212,31 @@ describe("the Analytics page splits the apps from the open source", () => {
     expect(html.indexOf("Apps")).toBeLessThan(html.indexOf("Open source"));
   });
 
+  it("gives a truncated name its full text in a title, for sites and repos", () => {
+    const long = "docs.northwind-industries-holdings.example.com";
+    const data: Analytics = {
+      days: 7,
+      sources: [
+        {
+          name: "o",
+          from: "a",
+          to: "b",
+          sites: [
+            { site: long, stats: stats([1]) },
+            { site: "down.example.com", error: "HTTP 500" },
+          ],
+        },
+      ],
+    };
+    const repo = { ...REPOS[0], repo: "example-org/a-very-long-repository-name" };
+    const html = renderToStaticMarkup(createElement(SiteCards, { data, repos: [repo] }));
+    expect(html).toContain(`<span class="an-card-name" title="${long}">${long}</span>`);
+    expect(html).toContain('<span class="an-card-name" title="down.example.com">down.example.com</span>');
+    expect(html).toContain(
+      '<span class="an-card-name" title="example-org/a-very-long-repository-name">a-very-long-repository-name</span>',
+    );
+  });
+
   it("keeps every website card above the Open source heading, and every repo card below it", () => {
     const html = renderToStaticMarkup(createElement(SiteCards, { data: DATA, repos: REPOS }));
     const split = html.indexOf("Open source");
@@ -200,7 +275,7 @@ describe("the Analytics page splits the apps from the open source", () => {
 
   it("names each repo card by its repo name, not its title", () => {
     const html = renderToStaticMarkup(createElement(RepoCards, { repos: REPOS }));
-    expect(html).toContain('<span class="an-card-name">omarchy4mac</span>');
+    expect(html).toContain('<span class="an-card-name" title="example-org/omarchy4mac">omarchy4mac</span>');
     expect(html).not.toContain("Omarchy for Mac");
   });
 

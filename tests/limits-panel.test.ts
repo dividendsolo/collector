@@ -81,6 +81,15 @@ describe("the Dashboard's Jog and GitHub limits panel (collector#186, collector#
     expect(html).toContain("JOG_TOPUP_USD");
   });
 
+  it("formats Jog credits with a thousands separator and a minus before the dollar", () => {
+    const html = render({ graphql: graphql(1400) }, { ...JOG, credit: { used: 1234.5, size: 1500, left: 265.5 } });
+    expect(html).toContain("$1,234.50");
+    expect(html).toContain("used of $1,500");
+    expect(html).toContain("about $265.50 left");
+    const owed = render({ graphql: graphql(1400) }, { ...JOG, credit: { used: 3, size: 1500, left: -3.5 } });
+    expect(owed).toContain("-$3.50");
+  });
+
   it("says which runs it cannot count when the top-up is older than the stored runs", () => {
     const missing = Date.UTC(2026, 10, 1, 19, 22) / 1000;
     const plain = render({ graphql: graphql(1400) });
