@@ -18,9 +18,9 @@ const brief = (file: string): Brief =>
   ({ machine: "buildbox", file, brief: file, subject: file, sent_at: null, read: true, archived: true }) as Brief;
 
 describe("the Archived section opens as one change (collector#280)", () => {
-  it("turns the chevron over 200ms on the page's strong ease-out", () => {
+  it("turns the chevron over 200ms on the page's strong ease-in-out", () => {
     expect(rule(".archived-toggle .arch-chev")).toContain(
-      `transition: transform ${ref(MOTION.glide)} ${ref(MOTION.easeOut)}`,
+      `transition: transform ${ref(MOTION.glide)} ${ref(MOTION.easeInOut)}`,
     );
   });
 

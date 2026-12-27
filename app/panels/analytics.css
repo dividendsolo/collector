@@ -64,15 +64,18 @@
     stroke: var(--panel);
     stroke-width: 1.5;
     r: 3.5;
+    transform-box: fill-box;
+    transform-origin: center;
+    vector-effect: non-scaling-stroke;
     transition:
-      r 120ms var(--ease-out),
-      fill 120ms var(--ease-out);
+      transform 120ms var(--ease-out),
+      fill 120ms ease;
   }
   .wk-dot-pt-box.imp .wk-dot-pt {
     fill: var(--pink);
   }
   .wk-dot-pt-box:active .wk-dot-pt {
-    r: 5;
+    transform: scale(1.43);
     fill: var(--blue-2);
   }
   .wk-dot-pt-box.imp:active .wk-dot-pt {
@@ -80,7 +83,7 @@
   }
   @media (hover: hover) and (pointer: fine) {
     .wk-dot-pt-box:hover .wk-dot-pt {
-      r: 5;
+      transform: scale(1.43);
       fill: var(--blue-2);
     }
     .wk-dot-pt-box.imp:hover .wk-dot-pt {
@@ -106,7 +109,11 @@
     box-shadow: var(--shadow-tip);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 120ms var(--ease-out);
+    scale: 0.97;
+    transform-origin: bottom center;
+    transition:
+      opacity var(--duration-tip) var(--ease-out),
+      scale var(--duration-tip) var(--ease-out);
     z-index: 2;
   }
   .wk-tip strong {
@@ -120,6 +127,7 @@
   .wk-dot-pt-box:hover .wk-tip,
   .wk-dot-pt-box:active .wk-tip {
     opacity: 1;
+    scale: 1;
   }
   @media (prefers-reduced-motion: reduce) {
     .wk-dot-pt,
@@ -206,6 +214,7 @@
   .wk-bar-box:hover .wk-tip,
   .wk-bar-box:active .wk-tip {
     opacity: 1;
+    scale: 1;
   }
   .wk-bar-box .wk-tip {
     bottom: calc(100% + 6px);
@@ -214,21 +223,28 @@
     left: 0;
     right: auto;
     transform: none;
+    transform-origin: bottom left;
   }
   .wk-week:last-child .wk-tip {
     left: auto;
     right: 0;
     transform: none;
+    transform-origin: bottom right;
   }
   .wk-dot-pt-box:first-of-type .wk-tip {
     left: 0;
     right: auto;
     transform: none;
+    transform-origin: bottom left;
   }
   .wk-dot-pt-box:last-of-type .wk-tip {
     left: auto;
     right: 0;
     transform: none;
+    transform-origin: bottom right;
+  }
+  .wk-chart[data-warm] .wk-tip {
+    transition: none;
   }
   @media (prefers-reduced-motion: reduce) {
     .wk-bar {

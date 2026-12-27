@@ -100,13 +100,23 @@
     color: inherit;
   }
   .alert .act:has(.btn:not(.icon-btn)),
+  .alert .act:has(.why),
   .alert .act:has(.open-pane) {
     width: auto;
     justify-content: flex-start;
   }
+  .alert .act:has(.why),
+  .alert .act:has(.open-pane) {
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
 
   .alert .act .why {
     color: var(--red);
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   @media (max-width: 600px) {
@@ -188,6 +198,11 @@
   }
   .marquee.overflow .marquee-track {
     animation: marquee-slide var(--marquee-time, 6s) linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .marquee.overflow .marquee-track {
+      animation: none;
+    }
   }
   .marquee [inert] {
     pointer-events: none;
