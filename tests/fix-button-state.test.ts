@@ -38,6 +38,10 @@ describe("an open session's button", () => {
   it("lets the owner close the session from its row", () => {
     expect(fixes).toMatch(/onClick=\{close\}/);
   });
+
+  it("shows the full working step on hover, since the row cuts it short", () => {
+    expect(fixes).toMatch(/<span className="open-step" title=\{doing\}>\s*\{doing\}\s*<\/span>/);
+  });
 });
 
 describe("closing a session", () => {
