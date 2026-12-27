@@ -30,8 +30,8 @@
     border-radius: 999px;
     cursor: pointer;
     transition:
-      color var(--duration-hover) var(--ease-out),
-      background-color var(--duration-hover) var(--ease-out),
+      color var(--duration-hover) ease,
+      background-color var(--duration-hover) ease,
       transform 120ms var(--ease-out);
   }
   .kinds button:hover {
