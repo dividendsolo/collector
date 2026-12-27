@@ -14,6 +14,7 @@ const blobOf = (canvas: HTMLCanvasElement) =>
 export function WeekPage() {
   const { data, error } = useApi<WeekRead>("/api/week");
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [drawn, setDrawn] = useState(false);
   const [copied, setCopied] = useState(false);
   const [why, setWhy] = useState("");
@@ -35,6 +36,8 @@ export function WeekPage() {
     };
   }, [data]);
 
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
+
   const copy = async () => {
     const canvas = ref.current;
     if (!canvas) return;
@@ -44,7 +47,8 @@ export function WeekPage() {
       if (!blob) throw new Error("the image did not render");
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch (e) {
       setWhy((e as Error).message);
     }
