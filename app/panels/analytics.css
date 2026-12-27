@@ -122,9 +122,11 @@
     opacity: 1;
   }
   @media (prefers-reduced-motion: reduce) {
-    .wk-dot-pt,
-    .wk-tip {
+    .wk-dot-pt {
       transition: none;
+    }
+    .wk-tip {
+      transition: opacity var(--duration-tip) var(--ease-out);
     }
   }
   .wk-line {
@@ -229,11 +231,6 @@
     left: auto;
     right: 0;
     transform: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .wk-bar {
-      transition: none;
-    }
   }
   .wk-chart figcaption {
     display: grid;

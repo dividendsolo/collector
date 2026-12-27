@@ -297,14 +297,8 @@
     .crew-step.overflow .crew-step-text {
       animation: none;
     }
-    .crew-seg::after {
-      transition: none;
-    }
     .crew-seg.now::after {
       animation: none;
-    }
-    .crew-part::after {
-      transition: none;
     }
     .crew-part.now::after {
       animation: none;
