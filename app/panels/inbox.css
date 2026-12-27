@@ -9,6 +9,15 @@
   .inbox-panel .count {
     font-size: 16px;
   }
+  .inbox-panel .wrap {
+    view-transition-name: var(--view-inbox-rows);
+    view-transition-group: contain;
+  }
+  .inbox-panel thead {
+    view-transition-name: var(--view-inbox-head);
+    position: relative;
+    z-index: 2;
+  }
   table.inbox {
     table-layout: fixed;
     width: 100%;
