@@ -64,6 +64,8 @@ const LISTED = [
   ".crumbs a:hover",
   ".briefs-panel a.back:hover",
   ".archived-toggle:hover",
+  ".kinds button:hover",
+  ".theme-toggle:hover",
 ];
 
 describe("a hover state only exists where a pointer can hover", () => {

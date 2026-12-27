@@ -27,6 +27,8 @@ export const TRANSITION = {
   waitingRows: { css: "--view-waiting-rows", value: "waiting-rows" },
   waitingHead: { css: "--view-waiting-head", value: "waiting-head" },
   ackedRule: { css: "--view-acked-rule", value: "acked-rule" },
+  inboxRows: { css: "--view-inbox-rows", value: "inbox-rows" },
+  inboxHead: { css: "--view-inbox-head", value: "inbox-head" },
 } as const satisfies Record<string, MotionToken>;
 
 export const TRANSITION_EMPTY = "attention-empty";
