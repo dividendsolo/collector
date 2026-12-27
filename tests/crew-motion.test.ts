@@ -200,6 +200,27 @@ describe("a waiting slot keeps its motion, smaller (collector#554)", () => {
   });
 });
 
+describe("the machine filter pills answer the press (collector#154)", () => {
+  it("eases the transform on the page's press curve", () => {
+    expect(ruleFor(".crew-machine")?.body).toContain("transition: transform var(--duration-press) var(--ease-out)");
+  });
+
+  it("scales the pressed pill down a little", () => {
+    const bodies = rules()
+      .filter((r) => r.selector === ".crew-machine:active")
+      .map((r) => r.body);
+    expect(bodies.some((b) => b.includes("transform: scale(0.97)"))).toBe(true);
+  });
+
+  it("keeps a gentler press under reduced motion", () => {
+    const flat = css.replace(/\s+/g, " ");
+    const at = flat.indexOf("@media (prefers-reduced-motion: reduce) { .crew-live");
+    expect(at).toBeGreaterThan(-1);
+    const block = flat.slice(at, flat.indexOf(".crew-machines", at));
+    expect(block).toContain(".crew-machine:active { transform: scale(0.99); }");
+  });
+});
+
 describe("the crew queue chevron eases in and out, and stops for less motion (collector#131)", () => {
   const ruleFor = (selector: string) => rules().find((r) => r.selector === selector);
 

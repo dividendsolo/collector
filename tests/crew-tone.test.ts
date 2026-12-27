@@ -32,11 +32,11 @@ describe("how long a crew row has worked on one card", () => {
     expect(rowsOf({ slots: [slot("build", 2 * HOUR - 5), slot("review", 30 * MIN)] })).toEqual([]);
     expect(rowsOf({ slots: [slot("build", 2 * HOUR), slot("review", 3 * HOUR)] })).toMatchObject([
       {
-        text: "has been with a builder on buildbox for over 2 h",
+        text: "beacon#7 has been with a builder on buildbox for over 2 h",
         level: "error",
         cardRef: { repo: "beacon", number: 7 },
       },
-      { text: "has been with a reviewer on buildbox for over 2 h", level: "error" },
+      { text: "beacon#7 has been with a reviewer on buildbox for over 2 h", level: "error" },
     ]);
   });
 
@@ -46,7 +46,10 @@ describe("how long a crew row has worked on one card", () => {
     });
     expect(rowsOf(waiting(now() - 10 * MIN))).toEqual([]);
     expect(rowsOf(waiting(now() - 2 * HOUR - 5))).toMatchObject([
-      { text: "has been with the waiting crew on buildbox for over 2 h", cardRef: { repo: "beacon", number: 9 } },
+      {
+        text: "beacon#9 has been with the waiting crew on buildbox for over 2 h",
+        cardRef: { repo: "beacon", number: 9 },
+      },
     ]);
   });
 });

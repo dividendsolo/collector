@@ -3,7 +3,15 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { type CrewMachine, crewChanges, crewFigures, crewRows, landExit, leavingRows } from "@/lib/crew";
+import {
+  type CrewMachine,
+  crewChanges,
+  crewFigures,
+  crewRows,
+  landExit,
+  leavingRows,
+  type WorkingCrewRow,
+} from "@/lib/crew";
 import { MOTION, ref } from "@/lib/motion";
 import { PAGE_CSS } from "./page-css";
 
@@ -115,7 +123,7 @@ describe("the leaving card on the Crew picture (collector#509)", () => {
 
   it("keeps the leaving card on the droid's figure until it has left, then the place is free", () => {
     const leaving = leavingRows(rows, [exit("workmac", "build-2", DONE)]);
-    expect(leaving.find((row) => row.key === "workmac-build-2")?.card).toEqual(DONE);
+    expect((leaving.find((row) => row.key === "workmac-build-2") as WorkingCrewRow | undefined)?.card).toEqual(DONE);
     expect(order(rows)).toEqual(["workmac-review", "workmac-build-1", "workmac-build-2"]);
     expect(order(leaving)).toEqual(["workmac-build-2", "workmac-review", "workmac-build-1"]);
     expect(leavingRows(rows, landExit([exit("workmac", "build-2", DONE)], "workmac-build-2"))).toEqual(rows);
