@@ -32,8 +32,11 @@
   .card-comment img,
   .card-files img {
     display: block;
+    width: auto;
     max-width: 100%;
+    max-height: 480px;
     height: auto;
+    object-fit: contain;
     margin-top: 4px;
     border: 1px solid var(--line);
     border-radius: var(--radius);

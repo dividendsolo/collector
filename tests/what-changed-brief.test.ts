@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -160,6 +162,16 @@ describe("the What Changed brief reads like its email (the owner, 2026-12-04)", 
     expect(html).toContain('<span class="wc-shot-label">After</span>');
     expect(html.indexOf('alt="Before"')).toBeLessThan(html.indexOf('alt="After"'));
     expect(html.indexOf('alt="After"')).toBeLessThan(html.indexOf('alt="Before"', html.indexOf('alt="After"')));
+  });
+
+  it("reserves a 16:10 box for every screenshot and shows its top (collector#92)", () => {
+    const css = readFileSync(path.join(process.cwd(), "app/panels/what-changed.css"), "utf8");
+    const rule = css.match(/\.wc-shot img\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(rule).toMatch(/aspect-ratio:\s*16 \/ 10;/);
+    expect(rule).toMatch(/object-fit:\s*cover;/);
+    expect(rule).toMatch(/object-position:\s*top;/);
+    expect(rule).toMatch(/width:\s*100%;/);
+    expect(rule).toMatch(/height:\s*auto;/);
   });
 
   it("says so on the page when a brief is cut off (collector#86)", () => {
