@@ -132,6 +132,16 @@ describe("the weekly chart panel", () => {
     expect(css).not.toMatch(/\.wk-dot-pt \{[^}]*fill: var\(--panel-2\);/);
   });
 
+  it("animates the dot with transform instead of its SVG radius", () => {
+    expect(css).toMatch(/\.wk-dot-pt \{[^}]*r: 3\.5;/);
+    expect(css).toMatch(/\.wk-dot-pt \{[^}]*transform-box: fill-box;[^}]*transform-origin: center;/);
+    expect(css).toMatch(/\.wk-dot-pt \{[^}]*vector-effect: non-scaling-stroke;/);
+    expect(css).toMatch(/\.wk-dot-pt \{[^}]*transition:\s*transform 120ms var\(--ease-out\),\s*fill 120ms ease;/);
+    expect(css).not.toMatch(/r: 5/);
+    expect(css).toMatch(/\.wk-dot-pt-box:active \.wk-dot-pt \{[^}]*transform: scale\(1\.43\);/);
+    expect(css).toMatch(/\.wk-dot-pt-box:hover \.wk-dot-pt \{[^}]*transform: scale\(1\.43\);/);
+  });
+
   it("gives every week a dot of its own", () => {
     const html = renderToStaticMarkup(createElement(WeeklyChart, { data: DATA, mode: "total" as const }));
     expect([...html.matchAll(/<circle class="wk-dot-pt"/g)]).toHaveLength(2);

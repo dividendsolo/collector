@@ -64,15 +64,18 @@
     stroke: var(--panel);
     stroke-width: 1.5;
     r: 3.5;
+    transform-box: fill-box;
+    transform-origin: center;
+    vector-effect: non-scaling-stroke;
     transition:
-      r 120ms var(--ease-out),
-      fill 120ms var(--ease-out);
+      transform 120ms var(--ease-out),
+      fill 120ms ease;
   }
   .wk-dot-pt-box.imp .wk-dot-pt {
     fill: var(--pink);
   }
   .wk-dot-pt-box:active .wk-dot-pt {
-    r: 5;
+    transform: scale(1.43);
     fill: var(--blue-2);
   }
   .wk-dot-pt-box.imp:active .wk-dot-pt {
@@ -80,7 +83,7 @@
   }
   @media (hover: hover) and (pointer: fine) {
     .wk-dot-pt-box:hover .wk-dot-pt {
-      r: 5;
+      transform: scale(1.43);
       fill: var(--blue-2);
     }
     .wk-dot-pt-box.imp:hover .wk-dot-pt {
