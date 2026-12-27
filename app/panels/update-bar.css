@@ -26,7 +26,7 @@
     background: linear-gradient(90deg, transparent, var(--blue) 50%, transparent);
     opacity: 0.18;
     pointer-events: none;
-    animation: update-sheen 1.4s var(--ease-in-out) infinite;
+    animation: update-sheen 1.4s linear infinite;
   }
   @keyframes update-sheen {
     from {
@@ -82,7 +82,9 @@
       opacity: 0;
     }
     .update-button {
-      transition: none;
+      transition:
+        border-color var(--duration-hover) ease,
+        background-color var(--duration-hover) ease;
     }
     .update-button:active:not(:disabled) {
       transform: none;

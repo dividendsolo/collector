@@ -261,8 +261,13 @@ describe("the Analytics page splits the apps from the open source", () => {
     expect(html).toContain("<strong>28</strong> stars");
     expect(html).toContain("<strong>4</strong> forks");
     expect(html).toContain("<strong>23</strong> downloads");
-    expect(html).not.toContain("cloner");
-    expect(html).toContain("visitors: last 14 days, GitHub");
+    expect(html).toContain("<strong>292</strong> cloners");
+  });
+
+  it("says the time windows once, under every repo card", () => {
+    const html = renderToStaticMarkup(createElement(SiteCards, { data: DATA, repos: [...REPOS, ...REPOS] }));
+    expect(html.split("visitors, cloners: last 14 days, GitHub")).toHaveLength(2);
+    expect(html.indexOf("last 14 days")).toBeGreaterThan(html.lastIndexOf('class="an-card repo"'));
     expect(html).toContain("stars, forks, downloads: all-time");
   });
 

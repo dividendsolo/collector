@@ -3,7 +3,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { type CrewMachine, crewRows, ticking } from "@/lib/crew";
+import { type CrewMachine, crewRows, ticking, type WorkingCrewRow } from "@/lib/crew";
 import { MOTION, ref } from "@/lib/motion";
 import { PAGE_CSS } from "./page-css";
 
@@ -62,7 +62,7 @@ describe("the Crew panel shows the work moving", () => {
     expect(ticking(187, 0)).toBe("3:07");
     expect(ticking(187, 5)).toBe("3:12");
     expect(ticking(3840, 0)).toBe("1 h 04 min");
-    const [row] = crewRows([machine] as unknown as CrewMachine[], NOW);
+    const [row] = crewRows([machine] as unknown as CrewMachine[], NOW) as WorkingCrewRow[];
     expect(row.seconds).toBe(187);
   });
 
@@ -282,7 +282,7 @@ describe("the gate bar splits the code checks from the features with a gap (the 
 
   it("names the feature check for two pulses, then the unit tests on Jog for two, then back (the owner, 2026-12-09)", async () => {
     const { gateLabel } = await import("@/lib/crew");
-    const [row] = crewRows([grouped] as unknown as CrewMachine[], NOW);
+    const [row] = crewRows([grouped] as unknown as CrewMachine[], NOW) as WorkingCrewRow[];
     const gate = row.gate;
     if (!gate) throw new Error("no gate");
     expect([0, 1, 2, 3, 4, 5, 6, 7].map((pulse) => gateLabel(gate, pulse))).toEqual([
