@@ -91,6 +91,7 @@
     }
     .wk-dot-pt-box:hover .wk-tip {
       opacity: 1;
+      scale: 1;
     }
   }
   .wk-tip {
@@ -214,6 +215,7 @@
     }
     .wk-bar-box:hover .wk-tip {
       opacity: 1;
+      scale: 1;
     }
   }
   .wk-bar-box:active .wk-tip {

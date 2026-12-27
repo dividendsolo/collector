@@ -395,8 +395,8 @@ describe("the weekly chart's tooltip motion (collector#141)", () => {
     expect(css).toMatch(
       /\.wk-tip \{[^}]*scale: 0\.97;[^}]*transform-origin: bottom center;[^}]*transition:\s*opacity var\(--duration-tip\) var\(--ease-out\),\s*scale var\(--duration-tip\) var\(--ease-out\);/s,
     );
-    expect(css).toMatch(/\.wk-dot-pt-box:hover \.wk-tip,[^{]*\{[^}]*scale: 1;/);
-    expect(css).toMatch(/\.wk-bar-box:hover \.wk-tip,[^{]*\{[^}]*scale: 1;/);
+    expect(hoverMedia).toMatch(/\.wk-dot-pt-box:hover \.wk-tip \{[^}]*scale: 1;/);
+    expect(hoverMedia).toMatch(/\.wk-bar-box:hover \.wk-tip \{[^}]*scale: 1;/);
   });
 
   it("anchors the edge tips to the side they open on", () => {
