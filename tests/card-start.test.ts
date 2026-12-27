@@ -12,7 +12,7 @@ import {
   hermesArgs,
   withCardSessions,
 } from "@/lib/card-start";
-import { crewRows } from "@/lib/crew";
+import { crewRows, type WorkingCrewRow } from "@/lib/crew";
 import { cardTmuxArgs, hermesTmuxArgs, startCardPane } from "@/lib/server/card-start";
 import { badConfigValues, unknownConfigKeys } from "@/lib/server/config";
 import { isRead, type ReadMachine } from "@/lib/snapshot";
@@ -235,7 +235,7 @@ describe("a Collector session in the machines snapshot", () => {
 
   it("shows the card on the agent's Crew row", () => {
     const over = readMachine();
-    const sessionsOut = crewRows([over], 160_000).filter((r) => r.session);
+    const sessionsOut = (crewRows([over], 160_000) as WorkingCrewRow[]).filter((r) => r.session);
     expect(sessionsOut.map((r) => [r.position, r.card])).toEqual([
       ["Pi", { repo: "app", number: 1 }],
       ["builder", { repo: "app", number: 2 }],
