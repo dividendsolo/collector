@@ -17,6 +17,7 @@ __pycache__/
 .worktrees/
 .next/
 .next-rebuild/
+.next-verify/
 .next-previous/
 store/data/
 node_modules/
