@@ -510,12 +510,6 @@
       opacity: 0;
     }
   }
-  @keyframes flow-count-in {
-    from {
-      opacity: 0;
-      transform: scale(0.9);
-    }
-  }
   .journey-now {
     margin: 2px 0 16px;
     padding: 0 16px;
