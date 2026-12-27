@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type CrewMachine, crewRows } from "@/lib/crew";
+import { type CrewMachine, crewRows, type WorkingCrewRow } from "@/lib/crew";
 import { PROVIDER_ICONS, providerIcon, providerSlug } from "@/lib/providers";
 import { currentWork } from "@/lib/work";
 
@@ -56,12 +56,14 @@ describe("the provider a session reports becomes a logo", () => {
 
 describe("a local session is a Crew row", () => {
   it("makes one row per running session", () => {
-    const rows = crewRows([machine({ running: [session(), session({ name: "Codex" })] })] as unknown as CrewMachine[]);
+    const rows = crewRows([
+      machine({ running: [session(), session({ name: "Codex" })] }),
+    ] as unknown as CrewMachine[]) as WorkingCrewRow[];
     expect(rows.filter((r) => r.session)).toHaveLength(2);
   });
 
   it("sits at the very bottom, under every other row", () => {
-    const rows = crewRows([machine({ running: [session()] })] as unknown as CrewMachine[]);
+    const rows = crewRows([machine({ running: [session()] })] as unknown as CrewMachine[]) as WorkingCrewRow[];
     expect(rows.at(-1)?.session).toBe(true);
     expect(rows.filter((r) => r.session)).toHaveLength(1);
     expect(rows.length).toBeGreaterThan(1);
@@ -72,16 +74,16 @@ describe("a local session is a Crew row", () => {
       crew: { slots: [{ slot: "build-1", role: "build", state: "free" }], paused: true },
       running: [session()],
     });
-    expect(crewRows([quiet] as unknown as CrewMachine[]).at(-1)?.session).toBe(true);
+    expect((crewRows([quiet] as unknown as CrewMachine[]) as WorkingCrewRow[]).at(-1)?.session).toBe(true);
   });
 
   it("carries the terminal mark, not a builder or reviewer mark", () => {
-    const row = crewRows([machine({ running: [session()] })] as unknown as CrewMachine[]).at(-1);
+    const row = (crewRows([machine({ running: [session()] })] as unknown as CrewMachine[]) as WorkingCrewRow[]).at(-1);
     expect(row?.icon).toBe("term");
   });
 
   it("carries the session's provider logo and its model, for the hover box", () => {
-    const row = crewRows([machine({ running: [session()] })] as unknown as CrewMachine[]).at(-1);
+    const row = (crewRows([machine({ running: [session()] })] as unknown as CrewMachine[]) as WorkingCrewRow[]).at(-1);
     expect(row?.providerIcon).toBe(PROVIDER_ICONS.anthropic);
     expect(row?.model).toBe("claude-opus-5");
     expect(row?.provider).toBe("Claude subscription");
@@ -101,7 +103,7 @@ describe("a local session is a Crew row", () => {
   it("names the session, so two sessions are told apart", () => {
     const rows = crewRows([
       machine({ running: [session({ name: "Pi" }), session({ name: "Codex" })] }),
-    ] as unknown as CrewMachine[]);
+    ] as unknown as CrewMachine[]) as WorkingCrewRow[];
     const names = rows.filter((r) => r.session).map((r) => r.now);
     expect(names.some((n) => n.includes("Pi"))).toBe(true);
     expect(names.some((n) => n.includes("Codex"))).toBe(true);
@@ -110,12 +112,16 @@ describe("a local session is a Crew row", () => {
   it("leaves a build or script run out: only interactive sessions move here", () => {
     const builder = { kind: "build", type: "agent", name: "pointy-builder", seconds: 300, repo: "pointy", card: 128 };
     expect(
-      crewRows([machine({ running: [builder] })] as unknown as CrewMachine[]).filter((r) => r.session),
+      crewRows([machine({ running: [builder] })] as unknown as CrewMachine[]).filter(
+        (r) => (r as WorkingCrewRow).session,
+      ),
     ).toHaveLength(0);
   });
 
   it("adds no session row on a machine that reports none", () => {
-    expect(crewRows([machine()] as unknown as CrewMachine[]).filter((r) => r.session)).toHaveLength(0);
+    expect(crewRows([machine()] as unknown as CrewMachine[]).filter((r) => (r as WorkingCrewRow).session)).toHaveLength(
+      0,
+    );
   });
 });
 
