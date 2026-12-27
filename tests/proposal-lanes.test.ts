@@ -18,7 +18,7 @@ vi.mock("@/components/data", async () => {
   };
 });
 
-const { ProposalsPage } = await import("@/components/pages");
+const { ProposalsPage } = await import("@/components/proposals");
 
 const base = (id: string, status: Proposal["status"], over: Partial<Proposal> = {}): Proposal => ({
   id,
@@ -183,7 +183,7 @@ describe("the Proposals page status lanes (collector#75)", () => {
       `view-transition-name: ${ref(TRANSITION.proposalLanes)}; view-transition-group: contain;`,
     );
     expect(css).toContain(`::view-transition-group(${TRANSITION.proposalLanes.value}) {`);
-    const source = readFileSync("components/pages.tsx", "utf8");
+    const source = readFileSync("components/proposals.tsx", "utf8");
     expect(source.match(/transitionOut\(\(\) => \{\s*mutate\(d, \{ revalidate: false \}\);\s*\}\);/g)).toHaveLength(2);
   });
 });
