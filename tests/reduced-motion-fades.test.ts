@@ -27,7 +27,7 @@ describe("reduced motion keeps opacity and color fades (collector#115)", () => {
 
   it("keeps the weekly tip fade, dropping only the dot's size transition", () => {
     expect(reduced("\\.wk-tip \\{\\s*transition: opacity var\\(--duration-tip\\) var\\(--ease-out\\);")).toBe(true);
-    expect(reduced("\\.wk-dot-pt \\{\\s*transition: none;")).toBe(true);
+    expect(reduced("\\.wk-dot-pt \\{\\s*transition: fill 120ms ease;")).toBe(true);
   });
 
   it("keeps the weekly bar filter transition", () => {
