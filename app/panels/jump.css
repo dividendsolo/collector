@@ -1,6 +1,6 @@
 @layer components {
   .jump-flash,
   tr.jump-flash td {
-    animation: jump-flash 250ms ease-out;
+    animation: jump-flash var(--duration-flash) ease;
   }
 }

@@ -9,6 +9,7 @@
   --duration-press: 160ms;
   --duration-glide: 200ms;
   --duration-handoff: 240ms;
+  --duration-flash: 250ms;
   --duration-live: 2s;
   --duration-jump: 1.6s;
   --inset-top: env(safe-area-inset-top, 0px);

@@ -15,7 +15,8 @@ vi.mock("@/components/data", async () => {
 
 process.env.NEXT_PUBLIC_COLLECTOR_OWNER = "ada";
 const SIGNER = "Ada";
-const { ProposalForm, ProposalsPage } = await import("@/components/pages");
+const { ProposalForm } = await import("@/components/proposal-form");
+const { ProposalsPage } = await import("@/components/proposals");
 const { letterOf } = await import("@/lib/proposal-letter");
 type Proposal = import("@/lib/proposals").Proposal;
 

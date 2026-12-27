@@ -38,6 +38,8 @@ describe("button hovers do not stick after a tap", () => {
     ".seg button:hover",
     ".wc-app h3 a:hover",
     ".kinds button:hover",
+    ".theme-toggle:hover",
+    ".theme-toggle:hover svg.i",
   ])("%s applies only to a fine pointer that can hover", (selector) => {
     expect(gated).toContain(selector);
     expect(ungated).not.toContain(selector);

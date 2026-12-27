@@ -41,28 +41,34 @@ describe("motion tokens", () => {
     expect(rule(".check-badge")).toContain(`background ${ref(MOTION.hover)} ease`);
   });
 
-  it("uses ease, not the ease-out curve, for every hover colour and background change", () => {
-    expect(rule(".theme-toggle")).toContain("transition: background var(--duration-hover) ease;");
-    expect(rule(".check-badge")).toContain("transition: background var(--duration-hover) ease;");
-    const tick = rule(".settings-tick");
-    expect(tick).toContain("background var(--duration-hover) ease,");
-    expect(tick).toContain("transform var(--duration-press) var(--ease-out)");
-    expect(rule(".settings-tick .dot")).toContain("transition: background var(--duration-hover) ease;");
+  it("runs hover, colour and fill changes on ease, leaving every transform on the entrance curve", () => {
+    expect(rule(".theme-toggle")).toContain(`background ${ref(MOTION.hover)} ease`);
+    expect(rule(".settings-tick")).toContain(`background ${ref(MOTION.hover)} ease`);
+    expect(rule(".settings-tick .dot")).toContain(`background ${ref(MOTION.hover)} ease`);
+    expect(rule(".check-badge")).toContain(`background ${ref(MOTION.hover)} ease`);
+    expect(rule(".health.cols li.head button")).toContain(`color ${ref(MOTION.hover)} ease`);
     const update = rule(".update-button");
-    expect(update).toContain("border-color var(--duration-hover) ease,");
-    expect(update).toContain("background-color var(--duration-hover) ease,");
+    expect(update).toContain(`border-color ${ref(MOTION.hover)} ease`);
+    expect(update).toContain(`background-color ${ref(MOTION.hover)} ease`);
     const kinds = rule(".kinds button");
-    expect(kinds).toContain("color var(--duration-hover) ease,");
-    expect(kinds).toContain("background-color var(--duration-hover) ease,");
-    expect(rule(".health.cols li.head button")).toContain("transition: color var(--duration-tip) ease;");
-    expect(rule(".wk-bar")).toContain("transition: filter 120ms ease;");
-    const card = rule(".an-card");
-    expect(card).toContain("border-color var(--duration-fade) ease,");
-    expect(card).toContain("background-color var(--duration-fade) ease,");
+    expect(kinds).toContain(`color ${ref(MOTION.hover)} ease`);
+    expect(kinds).toContain(`background-color ${ref(MOTION.hover)} ease`);
+    expect(rule(".wk-dot-pt")).toContain(`fill ${ref(MOTION.hover)} ease`);
+    expect(rule(".wk-bar")).toContain(`filter ${ref(MOTION.hover)} ease`);
+    expect(rule(".an-card")).toContain(`border-color ${ref(MOTION.fade)} ease`);
+    expect(rule(".an-card")).toContain(`background-color ${ref(MOTION.fade)} ease`);
+    expect(rule(".ch-slice")).toContain(`opacity ${ref(MOTION.hover)} ease`);
+    expect(rule(".settings-tick")).toContain(`transform ${ref(MOTION.press)} ${ref(MOTION.easeOut)}`);
+    expect(update).toContain(`transform ${ref(MOTION.press)} ${ref(MOTION.easeOut)}`);
+    expect(kinds).toContain(`transform ${ref(MOTION.press)} ${ref(MOTION.easeOut)}`);
+    expect(rule(".an-card")).toContain(`transform ${ref(MOTION.fade)} ${ref(MOTION.easeOut)}`);
+    expect(css).toContain(
+      `transition:\n        border-color ${ref(MOTION.fade)} ease,\n        background-color ${ref(MOTION.fade)} ease;`,
+    );
   });
 
   it("leaves no built-in ease-out on a transition or a one-shot entrance", () => {
     const builtIn = css.match(/\b(transition|animation):[^;]*\s(ease-out|ease-in)\s*;/g) ?? [];
-    expect(builtIn.filter((line) => !line.includes("jump-flash"))).toEqual([]);
+    expect(builtIn).toEqual([]);
   });
 });
