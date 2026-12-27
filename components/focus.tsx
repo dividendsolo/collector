@@ -87,7 +87,12 @@ export function FocusControl() {
           {why}
         </span>
       ) : null}
-      <button className="btn ghost" type="button" disabled={busy || !hasFocus} onClick={() => void send("DELETE")}>
+      <button
+        className="btn focus-btn ghost"
+        type="button"
+        disabled={busy || !hasFocus}
+        onClick={() => void send("DELETE")}
+      >
         Clear
       </button>
     </section>

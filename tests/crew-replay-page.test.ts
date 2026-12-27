@@ -84,7 +84,7 @@ describe("the Crew page's replay window (collector#511)", () => {
 
   it("plays a held card and the foreman the dot leaves from on the same floor", () => {
     const html = renderToStaticMarkup(createElement(CrewFloor, { machines: WINDOW.frames[1].machines, since: 0 }));
-    expect(html).toContain('class="crew-figure working"');
+    expect(html).toContain('class="crew-figure crew-page-crew-figure working"');
     expect(html).toContain('data-card="511"');
     expect(html).toContain(">#511<");
     expect(html).toContain(">replay<");

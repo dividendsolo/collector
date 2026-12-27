@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+import re
+import sys
+from pathlib import Path
+
+LAYOUT = "app/layout.tsx"
+SHEET_IMPORT = re.compile(r'import\s+"(\./[\w/.-]+\.css)"')
+BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+KEYFRAME_STEP = re.compile(r"^(from|to|\d+(?:\.\d+)?%)$")
+
+
+def repo_root():
+    import subprocess
+
+    run = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if run.returncode != 0:
+        sys.exit("css-owners: run this inside the repo (git rev-parse found no worktree)")
+    return Path(run.stdout.strip())
+
+
+def sheet_paths(layout):
+    return [f"app/{name[2:]}" for name in SHEET_IMPORT.findall(layout)]
+
+
+def selectors(text):
+    text = BLOCK_COMMENT.sub("", text)
+    stack, heads, start = [], [], 0
+    for index, char in enumerate(text):
+        if char == "{":
+            stack.append(" ".join(text[start:index].split()))
+            start = index + 1
+        elif char == "}":
+            head = stack.pop() if stack else ""
+            start = index + 1
+            if not head or head.startswith("@") or KEYFRAME_STEP.match(head):
+                continue
+            for selector in head.split(","):
+                heads.append(selector.strip())
+    return heads
+
+
+def split_compounds(selector):
+    parts, current, depth = [], "", 0
+    for char in selector:
+        if char in "([":
+            depth += 1
+        elif char in ")]":
+            depth = max(0, depth - 1)
+        if depth == 0 and (char.isspace() or char in ">+~"):
+            if current:
+                parts.append(current)
+                current = ""
+            continue
+        current += char
+    if current:
+        parts.append(current)
+    return parts
+
+
+def subject_classes(selector):
+    compounds = split_compounds(selector)
+    if len(compounds) != 1:
+        return set()
+    subject = compounds[-1]
+    subject = re.sub(r"::?[\w-]+(?:\([^)]*\))?", "", subject)
+    subject = re.sub(r"\[[^\]]*\]", "", subject)
+    return set(re.findall(r"\.([A-Za-z_][\w-]*)", subject))
+
+
+def main():
+    root = repo_root()
+    layout_file = root / LAYOUT
+    if not layout_file.is_file():
+        sys.exit(f"css-owners: cannot read {LAYOUT}")
+    sheets = sheet_paths(layout_file.read_text())
+    owners = {}
+    for sheet in sheets:
+        file = root / sheet
+        if not file.is_file():
+            sys.exit(f"css-owners: {sheet} is imported by {LAYOUT} but not in the working tree")
+        for selector in selectors(file.read_text()):
+            for name in subject_classes(selector):
+                owners.setdefault(name, {})
+                owners[name].setdefault(sheet, set()).add(selector)
+
+    duplicates = {name: sheets for name, sheets in owners.items() if len(sheets) > 1}
+    if not duplicates:
+        print(f"css-owners: ok, no class name is the subject in more than one of {len(sheets)} sheets")
+        return 0
+    print(f"css-owners: {len(duplicates)} class name(s) are the subject in more than one sheet")
+    for name in sorted(duplicates):
+        where = ", ".join(f"{sheet} ({'; '.join(sorted(duplicates[name][sheet]))})" for sheet in sorted(duplicates[name]))
+        print(f"  .{name}: {where}")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

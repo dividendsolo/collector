@@ -31,7 +31,7 @@ describe("Service health columns line up down the list (collector#316, #320)", (
   });
 
   it("lets the empty state and the skeleton span the row instead of collapsing", () => {
-    const r = rule(".health.cols li.plain");
+    const r = rule(".health.cols li.services-plain");
     expect(r).toMatch(/display:\s*block/);
     expect(r).toContain("skel-row");
   });

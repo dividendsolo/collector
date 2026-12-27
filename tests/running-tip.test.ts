@@ -61,7 +61,7 @@ describe("a waiting run shows without a hover (collector#220)", () => {
   it("turns the sidebar's running count amber while a run waits", () => {
     expect(tagClass({ text: "2", hot: false, wait: true })).toBe("tag wait");
     const css = PAGE_CSS;
-    expect(css).toMatch(/\.pill\.waiting \{\s*color: var\(--amber\);/);
+    expect(css).toMatch(/\.running-pill\.running-waiting \{\s*color: var\(--amber\);/);
     expect(css).toMatch(/\.rail \.tag\.wait \{\s*color: var\(--amber\);/);
   });
   it("puts the run list on the count for the shared hover card", () => {

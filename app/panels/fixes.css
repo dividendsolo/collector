@@ -14,7 +14,7 @@
   }
 
   .open-pane.stalled,
-  .open-pane.waiting {
+  .open-pane.fixes-waiting {
     color: var(--amber);
   }
 
@@ -36,10 +36,10 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .alert .act .open-pane .crew-gate {
+  .alert .act .open-pane .fixes-crew-gate {
     align-items: flex-start;
   }
-  .alert .act .open-pane .crew-segs {
+  .alert .act .open-pane .fixes-crew-segs {
     width: 96px;
   }
 }

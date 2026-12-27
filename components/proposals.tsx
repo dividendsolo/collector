@@ -26,7 +26,7 @@ function ProposalWorkRow({ proposal, work }: { proposal: Proposal; work?: Propos
     <div className="proposal-card-meta">
       {work ? (
         <span
-          className={finished(work) ? "sub proposal-work done" : "sub proposal-work"}
+          className={finished(work) ? "sub pages-sub proposal-work done pages-done" : "sub pages-sub proposal-work"}
           data-tip={"why" in work ? work.why : (proposal.repo ?? "")}
           data-tip-title={"why" in work ? "Cards not read" : "Cards in"}
         >
@@ -98,9 +98,9 @@ export function ProposalsPage() {
       <section className="panel">
         <PanelHead icon="brief">
           <Count n={list.length} />
-          <span className="sub">kept in {data?.kept ?? "proposals.json beside config.json"}</span>
+          <span className="sub pages-sub">kept in {data?.kept ?? "proposals.json beside config.json"}</span>
           {mac ? (
-            <div className="tools">
+            <div className="tools pages-tools">
               <button className="btn" type="button" onClick={() => setForm(BLANK)}>
                 Add proposal
               </button>
@@ -121,10 +121,10 @@ export function ProposalsPage() {
               </span>
             ))
           ) : (
-            <span className="sub">Nothing open with a client yet.</span>
+            <span className="sub pages-sub">Nothing open with a client yet.</span>
           )}
         </div>
-        <div className="wrap proposals">
+        <div className="wrap pages-wrap proposals">
           <div className="proposal-lanes">
             {PROPOSAL_STATUSES.map((s) => {
               const items = list.filter((p) => p.status === s);
@@ -156,7 +156,7 @@ export function ProposalsPage() {
                             <div className="proposal-card-head">
                               <div className="proposal-card-name">
                                 <span className="proposal-client">{p.client}</span>
-                                {p.email ? <span className="sub">{p.email}</span> : null}
+                                {p.email ? <span className="sub pages-sub">{p.email}</span> : null}
                               </div>
                               <span className="proposal-card-amount">
                                 <Money>{money(p.amount, p.currency)}</Money>
@@ -199,7 +199,7 @@ export function ProposalsPage() {
                                 ) : null}
                                 {p.inquiry_at ? (
                                   <span
-                                    className="sub proposal-inquiry"
+                                    className="sub pages-sub proposal-inquiry"
                                     data-tip={p.inquiry_at}
                                     data-tip-title="Inquiry received"
                                   >
@@ -218,7 +218,7 @@ export function ProposalsPage() {
                               <div className="proposal-card-foot">
                                 {p.source ? (
                                   <a
-                                    className="plain sub"
+                                    className="plain sub pages-sub"
                                     href={`/api/proposals/source?path=${encodeURIComponent(p.source)}`}
                                     target="_blank"
                                     rel="noopener"
@@ -227,7 +227,7 @@ export function ProposalsPage() {
                                   </a>
                                 ) : null}
                                 {mac ? (
-                                  <div className="actions">
+                                  <div className="actions pages-actions">
                                     {p.status === "draft" ? (
                                       <button
                                         className="btn icon-btn"

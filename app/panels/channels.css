@@ -1,15 +1,15 @@
 @layer components {
-  .ch-panel .panel-head {
+  .ch-panel .channels-panel-head {
     flex-wrap: wrap;
     row-gap: 8px;
   }
-  .ch-panel .panel-head .tools {
+  .ch-panel .panel-head .channels-tools {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
   }
-  .ch-panel .settings-select {
+  .ch-panel .channels-settings-select {
     height: 32px;
   }
   .ch-donuts {
@@ -18,7 +18,7 @@
     gap: 28px 24px;
     padding: 20px 16px 12px;
   }
-  .ch-donuts.skel-card .skel {
+  .ch-donuts.skel-card .channels-skel {
     height: 200px;
   }
   .ch-donut {
@@ -114,7 +114,7 @@
     .ch-item {
       min-height: 36px;
     }
-    .ch-panel .settings-select {
+    .ch-panel .channels-settings-select {
       font-size: 16px;
     }
   }

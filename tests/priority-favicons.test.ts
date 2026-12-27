@@ -76,7 +76,7 @@ describe("every card in Priority tasks is its favicon and number, never the repo
       { priority: "P0", lane: "ready-for-agent", repo: "agent-stack", number: 980, title: "Refunds" },
     ]);
     const html = draw(row, true);
-    expect(html).toContain('class="repo-mark initial"');
+    expect(html).toContain('class="repo-mark initial analytics-repo-mark card-tip-repo-mark running-repo-mark"');
     expect(html).toContain('data-tip-title="agent-stack"');
     noRepoWord(html, "agent-stack", 980);
   });

@@ -205,7 +205,7 @@ export function BriefsPage() {
           <Count n={inbox.length} title={`${inbox.length} in the inbox`} />
           <span className="sub">in the inbox</span>
           <div className="tools">
-            <div className="seg" role="group" aria-label="Show briefs">
+            <div className="seg briefs-seg" role="group" aria-label="Show briefs">
               {filters.map((f) => (
                 <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
                   {f.label}
@@ -258,7 +258,9 @@ export function BriefsPage() {
 const SKEL_LINES = ["h", "l", "l", "m", "", "l", "l", "s", "", "m", "l", "l", "m"];
 const BriefSkel = () => (
   <div className="brief-skel" role="status" aria-busy="true" aria-label="Loading the brief">
-    {SKEL_LINES.map((w, i) => (w ? <span className={`skel ${w}`} key={i} /> : <span className="gap" key={i} />))}
+    {SKEL_LINES.map((w, i) =>
+      w ? <span className={`skel briefs-skel ${w}`} key={i} /> : <span className="gap" key={i} />,
+    )}
   </div>
 );
 

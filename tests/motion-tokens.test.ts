@@ -44,7 +44,7 @@ describe("motion tokens", () => {
   it("runs hover, colour and fill changes on ease, leaving every transform on the entrance curve", () => {
     expect(rule(".theme-toggle")).toContain(`background ${ref(MOTION.hover)} ease`);
     expect(rule(".settings-tick")).toContain(`background ${ref(MOTION.hover)} ease`);
-    expect(rule(".settings-tick .dot")).toContain(`background ${ref(MOTION.hover)} ease`);
+    expect(rule(".settings-tick .settings-dot")).toContain(`background ${ref(MOTION.hover)} ease`);
     expect(rule(".check-badge")).toContain(`background ${ref(MOTION.hover)} ease`);
     expect(rule(".health.cols li.head button")).toContain(`color ${ref(MOTION.hover)} ease`);
     const update = rule(".update-button");

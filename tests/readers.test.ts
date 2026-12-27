@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { priorityRows } from "@/lib/priority";
 import { kimiReading, nousReading, nousTopup, renewsText } from "@/lib/server/ai";
 import { perMonth, polarRevenue, stripeRevenue } from "@/lib/server/billing";
 import { daysLeft, parseRdap, parseWhois } from "@/lib/server/domains";
@@ -371,16 +372,18 @@ describe("warnings", () => {
         ],
       },
     ];
-    const w = warnings({
-      machines: machines as unknown as MachineRecord[],
-      github: { graphql: { used: 4800, limit: 5000, reset: 0 } },
-      cfg: { jobs: { a: "Does A" }, work_script: { label: "Foreman" } },
-      services: [],
-      domains: [{ name: "x.com", registered: true, days: 5, expires: "2026-10-26", registrar: "R", ssl_days: 40 }],
-      ticketsError: "board down",
-      x: { credits: { total: 2, free: 0, prepaid: 2, free_expires: null } },
-      ai: [],
-    });
+    const w = priorityRows({
+      warnings: warnings({
+        machines: machines as unknown as MachineRecord[],
+        github: { graphql: { used: 4800, limit: 5000, reset: 0 } },
+        cfg: { jobs: { a: "Does A" }, work_script: { label: "Foreman" } },
+        services: [],
+        domains: [{ name: "x.com", registered: true, days: 5, expires: "2026-10-26", registrar: "R", ssl_days: 40 }],
+        ticketsError: "board down",
+        x: { credits: { total: 2, free: 0, prepaid: 2, free_expires: null } },
+        ai: [],
+      }),
+    }).live;
     expect(w.map((x) => x.group)).toEqual(["cant-work", "cant-work", "cant-work", "jobs", "money", "money"]);
     expect(w.find((x) => x.group === "jobs")?.text).toBe("A failed on m1: hover for the error");
     expect(w.some((x) => x.text.startsWith("2 routines on m1 start the same script: A, B"))).toBe(true);
@@ -607,6 +610,9 @@ describe("warnings", () => {
         group: "security",
         level: "error",
         text: "13 ports on vps are open to anyone on the internet: udp 5000, udp 5001, udp 5002, udp 5003, udp 5004, udp 5005, udp 5006, udp 5007, udp 5008, udp 5009, and 3 more (see the Network page)",
+        parts: {
+          fact: "13 ports on vps are open to anyone on the internet: udp 5000, udp 5001, udp 5002, udp 5003, udp 5004, udp 5005, udp 5006, udp 5007, udp 5008, udp 5009, and 3 more (see the Network page)",
+        },
       },
     ]);
   });
@@ -691,16 +697,18 @@ describe("warnings", () => {
     ]);
   });
   it("says $0.00 billed on the Actions row when nothing is billed yet, and sets no other row's aside", () => {
-    const w = warnings({
-      machines: [],
-      github: { actions: { used: 1900, limit: 2000 } },
-      cfg: {},
-      services: [],
-      domains: [],
-      ticketsError: "board down",
-      x: null,
-      ai: [],
-    });
+    const w = priorityRows({
+      warnings: warnings({
+        machines: [],
+        github: { actions: { used: 1900, limit: 2000 } },
+        cfg: {},
+        services: [],
+        domains: [],
+        ticketsError: "board down",
+        x: null,
+        ai: [],
+      }),
+    }).live;
     expect(w.map((x) => [x.level, x.aside])).toEqual([
       ["warn", undefined],
       ["warn", "$0.00 billed"],

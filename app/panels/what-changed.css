@@ -46,8 +46,10 @@
     text-decoration-color: var(--line);
     text-underline-offset: 3px;
   }
-  .wc-app h3 a:hover {
-    color: var(--blue-2);
+  @media (hover: hover) and (pointer: fine) {
+    .wc-app h3 a:hover {
+      color: var(--blue-2);
+    }
   }
   .wc-app h3 a:active {
     color: var(--muted);

@@ -93,8 +93,8 @@ function StatusBox({ data }: NodeProps<StatusNode>) {
   const dimmed = nodeDimmed(status.id, hover) || !onTrail;
   return (
     <div
-      className={`flow-box tone-${status.tone}${dimmed ? " dim" : ""}${count > 0 ? " live" : ""}${
-        trail?.now === status.id ? " now" : ""
+      className={`flow-box tone-${status.tone}${dimmed ? " dim flow-dim" : ""}${count > 0 ? " live flow-live" : ""}${
+        trail?.now === status.id ? " now flow-now" : ""
       }`}
       data-status={status.id}
     >
@@ -161,7 +161,7 @@ function PulsePath({
   const arrow = `flow-arrow-${id}`;
   return (
     <g
-      className={`flow-edge${main ? " main" : ""}${onTrail ? " trail" : ""}${dim ? " dim" : ""}`}
+      className={`flow-edge${main ? " main" : ""}${onTrail ? " trail" : ""}${dim ? " dim flow-dim" : ""}`}
       style={{ "--flow-tone": tone } as CSSProperties}
     >
       <defs>
@@ -442,7 +442,7 @@ function Statuses() {
                 </div>
                 <div className="sub">{g.does}</div>
               </div>
-              <div className="right">
+              <div className="right flow-right">
                 {g.list.length ? (
                   g.list.map((s) => (
                     <Pill key={s} cls={pillFor(s, g.cls)} dot={false}>

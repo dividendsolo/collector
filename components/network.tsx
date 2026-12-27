@@ -1,6 +1,7 @@
 "use client";
 
 import { type Check, isMac, securityChecks, WHY_OPEN, worst } from "@/lib/checks";
+import { isInternet, portsFinding } from "@/lib/findings";
 import { bytes } from "@/lib/format";
 import { READ_INTERVALS } from "@/lib/intervals";
 import type {
@@ -56,7 +57,7 @@ function accessibleTo(
     ],
   };
   const plus = s.tailnet ? [tailnet] : [];
-  if (s.reach === "internet")
+  if (isInternet(s))
     return [
       {
         cls: "failed",
@@ -153,7 +154,7 @@ function networkFacts(n: MachineNetworks | undefined): string | undefined {
 }
 
 function BytesCell({ c, n, first }: { c: NetworkConnection; n: number | null; first: boolean }) {
-  if (c.bytes_scope !== "process") return <td className="num mono">{bytes(n)}</td>;
+  if (c.bytes_scope !== "process") return <td className="num mono network-mono">{bytes(n)}</td>;
   if (!first)
     return (
       <td className="num sub" title="A Mac counts bytes per process: this process's total is on its first row">
@@ -161,7 +162,7 @@ function BytesCell({ c, n, first }: { c: NetworkConnection; n: number | null; fi
       </td>
     );
   return (
-    <td className="num mono" title="A Mac counts bytes per process: the total of every connection it has">
+    <td className="num mono network-mono" title="A Mac counts bytes per process: the total of every connection it has">
       {bytes(n)}
       <span className="sub net-total"> process total</span>
     </td>
@@ -171,7 +172,7 @@ function BytesCell({ c, n, first }: { c: NetworkConnection; n: number | null; fi
 function ConnectionRow({ c, first }: { c: NetworkConnection; first: boolean }) {
   return (
     <tr className={c.inbound ? "net-in" : undefined}>
-      <td className="mono">
+      <td className="mono network-mono">
         {c.address || "—"}
         {c.port != null ? `:${c.port}` : ""}
       </td>
@@ -305,7 +306,7 @@ function SocketRow({
         ))}
       </td>
       <td className="sub">{protos}</td>
-      <td className="mono">{g.addresses.join(", ")}</td>
+      <td className="mono network-mono">{g.addresses.join(", ")}</td>
       <td>
         {g.process ? (
           <>
@@ -340,7 +341,12 @@ const NetCols = () => (
   </colgroup>
 );
 
-const DOT: Record<string, string> = { green: "ok", amber: "warn", red: "bad", grey: "unread" };
+const DOT: Record<string, string> = {
+  green: "ok network-ok",
+  amber: "warn network-warn",
+  red: "bad network-bad",
+  grey: "unread",
+};
 
 function Checks({ checks }: { checks: Check[] }) {
   return (
@@ -400,7 +406,7 @@ function Machine({ m }: { m: MachineNetwork }) {
   const sockets = m.network?.sockets || [];
   const connections = m.network?.connections || [];
   const firsts = firstOfProcess(connections);
-  const open = sockets.filter((s) => s.reach === "internet").length;
+  const open = portsFinding(m.name, m.network)?.count ?? 0;
   const facts = networkFacts(m.network?.networks);
   const title = m.local ? `${m.name} (this machine)` : m.name;
   return (
@@ -478,9 +484,7 @@ function Machine({ m }: { m: MachineNetwork }) {
               {groupPorts(sockets).map((g, i, all) => (
                 <SocketRow
                   key={g.key}
-                  anchor={
-                    all.findIndex((x) => x.first.reach === "internet") === i ? `ports:${m.name}:internet` : undefined
-                  }
+                  anchor={all.findIndex((x) => isInternet(x.first)) === i ? `ports:${m.name}:internet` : undefined}
                   g={g}
                   machine={m.name}
                   fw={m.network?.firewall}

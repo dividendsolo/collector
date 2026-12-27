@@ -19,7 +19,7 @@ export function useZones() {
 }
 
 const StatusPill = ({ s }: { s: string }) => (
-  <span className={`pill ${s.toLowerCase()}`}>
+  <span className={`pill cron-pill ${s.toLowerCase()}`}>
     <span className="dot" />
     {s}
   </span>
@@ -52,7 +52,7 @@ export function CronPage() {
   const filters = [["all", "All"], ...names.map((n) => [n, n]), ["problems", "Problems"]];
   return (
     <div className="page">
-      <section className="panel" id="cron-jobs">
+      <section className="panel cron-panel" id="cron-jobs">
         <PanelHead icon="clock">
           <span className="count">{rows?.length ?? 0}</span>
           <div className="tools">
@@ -250,7 +250,7 @@ export function JobPage({ machine, id }: { machine: string; id: string }) {
         <p>{j ? j.what || "" : "This routine is not on that machine now."}</p>
       </div>
       <div className="kv-cards">
-        <section className="panel">
+        <section className="panel cron-panel">
           <PanelHead icon="server" title="Setup" />
           <dl className="kv" ref={setup}>
             {j && (
@@ -324,7 +324,7 @@ export function JobPage({ machine, id }: { machine: string; id: string }) {
             )}
           </dl>
         </section>
-        <section className="panel">
+        <section className="panel cron-panel">
           <PanelHead icon="clock" title="Schedule" />
           <dl className="kv">
             {j && (
@@ -348,7 +348,7 @@ export function JobPage({ machine, id }: { machine: string; id: string }) {
             )}
           </dl>
         </section>
-        <section className="panel">
+        <section className="panel cron-panel">
           <PanelHead icon="activity" title="Runs" />
           <dl className="kv">
             {j && (
@@ -367,13 +367,13 @@ export function JobPage({ machine, id }: { machine: string; id: string }) {
         </section>
       </div>
       {j?.last_error ? (
-        <section className="panel">
+        <section className="panel cron-panel">
           <PanelHead icon="alert" title="Last error" />
           <pre className="code">{j.last_error}</pre>
         </section>
       ) : null}
       {j?.agent && j.prompt ? (
-        <section className="panel">
+        <section className="panel cron-panel">
           <PanelHead icon="bot" title="What the agent is told">
             <span className="sub">the routine&apos;s prompt, word for word</span>
           </PanelHead>
@@ -381,7 +381,7 @@ export function JobPage({ machine, id }: { machine: string; id: string }) {
         </section>
       ) : null}
       {j?.script_path ? (
-        <section className="panel">
+        <section className="panel cron-panel">
           <PanelHead icon="term" title="What the script does">
             <span className="sub mono">{j.script_path}</span>
           </PanelHead>
@@ -389,7 +389,7 @@ export function JobPage({ machine, id }: { machine: string; id: string }) {
         </section>
       ) : null}
       {j && !historyless(j) && j.scheduler !== "launchd" ? (
-        <section className="panel">
+        <section className="panel cron-panel">
           <PanelHead icon="clock" title="Recent runs">
             <span className="count">{runs.length}</span>
           </PanelHead>
@@ -442,7 +442,7 @@ export function JobPage({ machine, id }: { machine: string; id: string }) {
         </section>
       ) : null}
       {dryRuns.length ? (
-        <section className="panel" id="dry-runs">
+        <section className="panel cron-panel" id="dry-runs">
           <PanelHead icon="clock" title="Dry runs">
             <span className="sub">what a run would do; no changes made</span>
             <span className="count">{dryRuns.length}</span>
@@ -450,7 +450,7 @@ export function JobPage({ machine, id }: { machine: string; id: string }) {
           {dryRuns.map((d: any, i: number) => (
             <div className="dry-run" key={`${d.at}-${i}`}>
               <div className="dry-head">
-                <span className="pill dry">Dry run</span>
+                <span className="pill cron-pill dry">Dry run</span>
                 <When iso={d.at} />
                 <span className={d.ok ? "sub" : "err"}>{d.ok ? "ok" : "failed"}</span>
               </div>

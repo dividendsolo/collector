@@ -145,7 +145,7 @@ describe("the toggle sits in the sidebar rail", () => {
     const gated = themeCss.match(/@media \(hover: hover\) and \(pointer: fine\) \{[^}]*\{[^}]*\}[^}]*\{[^}]*\}[^}]*\}/);
     expect(gated).not.toBeNull();
     expect(gated?.[0]).toMatch(/\.theme-toggle:hover \{/);
-    expect(gated?.[0]).toMatch(/\.theme-toggle:hover svg\.i \{/);
+    expect(gated?.[0]).toMatch(/\.theme-toggle:hover svg\.theme-i \{/);
     const outside = themeCss.replace(gated?.[0] ?? "", "");
     expect(outside).not.toMatch(/\.theme-toggle:hover/);
   });

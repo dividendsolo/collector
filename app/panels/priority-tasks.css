@@ -51,16 +51,16 @@
     view-transition-name: var(--view-acked-rule);
   }
 
-  .alert .kind-col {
+  .alert .priority-tasks-kind-col {
     flex: 1 1 0;
     min-width: 12px;
   }
 
-  .card-jump.card-tip {
+  .card-jump.priority-tasks-card-tip {
     cursor: pointer;
     border-bottom: 0;
   }
-  .row-copy.card-tip {
+  .row-copy.priority-tasks-card-tip {
     cursor: default;
     border-bottom: 0;
   }
@@ -86,17 +86,17 @@
     width: 24px;
     margin-block: -2px;
   }
-  .alert .act .btn:not(.icon-btn) {
+  .alert .act .priority-tasks-btn:not(.icon-btn) {
     display: inline-flex;
     align-items: center;
     height: 24px;
     padding-block: 0;
   }
-  .alert .act .btn.icon-btn {
+  .alert .act .priority-tasks-btn.priority-tasks-icon-btn {
     border-color: var(--blue-line);
     color: var(--blue-2);
   }
-  .alert .act .btn.icon-btn .i {
+  .alert .act .btn.icon-btn .priority-tasks-i {
     color: inherit;
   }
   .alert .act:has(.btn:not(.icon-btn)),
@@ -112,7 +112,7 @@
     flex-wrap: wrap;
   }
 
-  .alert .act .why {
+  .alert .act .priority-tasks-why {
     color: var(--red);
     flex: 1 1 auto;
     min-width: 0;
@@ -121,7 +121,7 @@
 
   @media (max-width: 600px) {
     .alert .act,
-    .alert .since {
+    .alert .priority-tasks-since {
       margin-top: 0;
       margin-left: 44px;
       min-width: 0;
@@ -129,27 +129,27 @@
     }
   }
 
-  .alert .aside ~ .since,
-  .alert .act ~ .since {
+  .alert .aside ~ .priority-tasks-since,
+  .alert .act ~ .priority-tasks-since {
     margin-left: 0;
   }
 
   @media (max-width: 600px) {
-    .alert .act ~ .since {
+    .alert .act ~ .priority-tasks-since {
       margin-left: auto;
     }
-    .alert > :not(.act) + .since {
+    .alert > :not(.act) + .priority-tasks-since {
       flex: 1 0 100%;
       margin-left: 0;
       text-align: right;
     }
   }
 
-  .alert.acked {
+  .priority-tasks-alert.acked {
     color: var(--faint);
   }
 
-  .alert.acked .note {
+  .alert.acked .priority-tasks-note {
     display: block;
   }
 
@@ -162,7 +162,7 @@
     text-decoration: underline;
   }
 
-  .alert:has(+ .acked-rule) {
+  .priority-tasks-alert:has(+ .acked-rule) {
     border-bottom: 0;
   }
 
@@ -208,7 +208,7 @@
     pointer-events: none;
   }
 
-  #attention .alerts {
+  #attention .priority-tasks-alerts {
     --top-row: 41px;
     --top-head: 37px;
     height: calc(var(--top-head) + var(--top-row) * 10);
@@ -217,7 +217,7 @@
     scroll-timeline: --crew-scroll block;
   }
 
-  #attention .alerts {
+  #attention .priority-tasks-alerts {
     grid-auto-rows: max-content;
   }
 
@@ -238,6 +238,6 @@
   }
 }
 
-.alert.row-go {
+.priority-tasks-alert.row-go {
   cursor: pointer;
 }

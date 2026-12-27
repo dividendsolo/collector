@@ -89,6 +89,17 @@ describe("bin/css-cascade-order", () => {
     expect(result.output).toContain("only in head (0)");
   });
 
+  it("passes on the repo's own tree and counts every sheet the layout imports", () => {
+    const result = execFileSync(SCRIPT, ["--base", "HEAD"], {
+      cwd: process.cwd(),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    expect(result).toContain("order flips (0)");
+    expect(result).toContain("in 45 sheets");
+  });
+
   it("names a flip between a rule in a media block and a rule outside it", () => {
     const NARROW = "@media (max-width: 600px) {\n  .card.tone-go {\n    border-color: green;\n  }\n}\n";
     const root = fixture(

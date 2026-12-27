@@ -18,11 +18,11 @@ const block = (source: string, at: number) => {
 };
 
 const forms = [
-  ["the New card form", "app/panels/waiting.css", /\.fields\.new-ticket-form\s*\{/],
+  ["the New card form", "app/panels/waiting.css", /\.waiting-fields\.new-ticket-form\s*\{/],
   [
     "the Add provider and Add fallback forms",
     "app/panels/ai.css",
-    /\.fields\.provider-show,\s*\.fields\.provider-fallback\s*\{/,
+    /\.ai-fields\.provider-show,\s*\.ai-fields\.provider-fallback\s*\{/,
   ],
 ] as const;
 

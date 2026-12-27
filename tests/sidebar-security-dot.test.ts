@@ -46,21 +46,21 @@ describe("the Network dot on the sidebar (collector#629)", () => {
   it("draws a yellow dot while a machine has a check worth fixing, and names it on hover", async () => {
     const html = await rail([runner]);
     expect(html).toContain('class="tag fix"');
-    expect(html).toMatch(/<a class="item"[^>]*data-tip-title="buildbox: Apps allowed to accept connections"/);
-    const at = css.indexOf(".rail a.item:has(.tag.fix)::after {");
+    expect(html).toMatch(/<a class="item app-item"[^>]*data-tip-title="buildbox: Apps allowed to accept connections"/);
+    const at = css.indexOf(".rail a.app-item:has(.tag.fix)::after {");
     expect(at).toBeGreaterThan(-1);
     expect(css.slice(at, css.indexOf("}", at))).toMatch(/background:\s*var\(--amber\)/);
   });
 
   it("draws a red dot for a red check", async () => {
     const html = await rail([firewallOff]);
-    expect(html).toContain('class="tag hot"');
-    expect(html).toMatch(/<a class="item"[^>]*data-tip-title="buildbox: Firewall"/);
+    expect(html).toContain('class="tag hot app-hot"');
+    expect(html).toMatch(/<a class="item app-item"[^>]*data-tip-title="buildbox: Firewall"/);
   });
 
   it("keeps red above yellow when both are present", async () => {
     const html = await rail([runner, firewallOff]);
-    expect(html).toContain('class="tag hot"');
+    expect(html).toContain('class="tag hot app-hot"');
     expect(html).not.toContain("tag fix");
     expect(securityFix([runner, firewallOff] as never)).toEqual({
       machine: "buildbox",

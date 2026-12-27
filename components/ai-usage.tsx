@@ -17,7 +17,7 @@ export function AiUsagePanel({ data }: AiUsagePanelProps) {
   const usage = rows.filter((a) => a.kind === "usage");
   const [adding, setAdding] = useState<"" | "provider" | "fallback">("");
   return (
-    <section className="panel">
+    <section className="panel dashboard-panel">
       <PanelHead icon="gauge" title="AI usage">
         <span className="sub fetched" title={data?.at ? clockDateTime(data.at * 1000) : undefined}>
           {fetchedText(data?.at)}

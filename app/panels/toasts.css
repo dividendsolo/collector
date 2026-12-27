@@ -87,7 +87,7 @@
     bottom: calc(48px + var(--inset-bottom));
   }
 
-  .toast.warn {
+  .toast.toasts-warn {
     border-color: var(--amber-line);
   }
 

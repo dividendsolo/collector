@@ -20,7 +20,7 @@
     color: var(--text);
     font-weight: 500;
   }
-  #card-tip .tip-repo .pill {
+  #card-tip .tip-repo .card-tip-pill {
     flex: none;
     margin-left: auto;
     white-space: nowrap;
@@ -79,7 +79,7 @@
     border-top-color: color-mix(in oklch, var(--text) 18%, transparent);
   }
 
-  #card-tip .tip-title .repo-mark {
+  #card-tip .tip-title .card-tip-repo-mark {
     display: inline-block;
     vertical-align: -3px;
   }

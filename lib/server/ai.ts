@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { AI_LOW_PERCENT, AI_LOW_USD } from "../findings";
+import { limitLow, resetText } from "../format";
 import { type ChainMachine, providerSlug, type RemovalPlan, removalPlan } from "../providers";
 import { swr } from "./cache";
 import { catalogProviders } from "./catalog";
@@ -12,11 +14,6 @@ import { snapshot } from "./machines";
 import { HERMES_HOME } from "./paths";
 import { run, runText } from "./run";
 import { check } from "./services";
-
-export const AI_LOW_USD = 5;
-export { AI_LOW_PERCENT } from "../format";
-
-import { AI_LOW_PERCENT, limitLow, resetText } from "../format";
 
 export interface AiRow {
   provider: string;

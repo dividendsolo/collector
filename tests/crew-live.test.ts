@@ -73,16 +73,18 @@ describe("the Crew panel shows the work moving", () => {
     expect(text("table.crew.settled .crew-step")).toContain(
       "@starting-style { opacity: 0; transform: translateY(2px);",
     );
-    expect(text("table.crew.settled td.position svg.i")).toContain(`transition: opacity ${glide}, transform ${glide};`);
-    expect(text("table.crew.settled td.position svg.i")).toContain(
+    expect(text("table.crew.settled td.position svg.crew-i")).toContain(
+      `transition: opacity ${glide}, transform ${glide};`,
+    );
+    expect(text("table.crew.settled td.position svg.crew-i")).toContain(
       "@starting-style { opacity: 0; transform: scale(0.9);",
     );
     expect(rule("table.crew.settled .crew-step")).not.toMatch(/animation:/);
-    expect(rule("table.crew.settled td.position svg.i")).not.toMatch(/animation:/);
+    expect(rule("table.crew.settled td.position svg.crew-i")).not.toMatch(/animation:/);
   });
 
   it("plays no motion on the first draw, only when a row changes after it", () => {
-    expect(rule("table.crew td.position svg.i")).not.toMatch(/animation/);
+    expect(rule("table.crew td.position svg.crew-i")).not.toMatch(/animation/);
     const crew = readFileSync(path.join(process.cwd(), "components", "crew.tsx"), "utf8");
     expect(crew).toMatch(/className=\{settled \? "crew settled" : "crew"\}/);
   });

@@ -120,7 +120,7 @@ describe("the Analytics page shows one card per site, like DataFast's dashboard"
     expect(html).toContain('<span class="an-card-name" title="down.com">down.com</span>');
     expect(html).toContain('<a class="an-card" href="#/analytics/most.com">');
     expect(html).not.toContain('href="#/analytics/all"');
-    expect(html).toContain('<div class="an-card off">');
+    expect(html).toContain('<div class="an-card off analytics-off">');
     expect(html).not.toContain("<strong>70</strong> visitors");
     expect(html).toContain("<strong>69</strong> visitors");
     expect(html).toContain("HTTP 500");

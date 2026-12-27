@@ -40,7 +40,7 @@ describe("the Briefs page as drawn (collector#64)", () => {
   it("draws no dot and no .mark box on any row; bold alone tells unread (the owner, 2026-11-10)", () => {
     const html = draw();
     expect(html).not.toMatch(/class="mark"/);
-    expect(html).not.toMatch(/class="dot"/);
+    expect(html).not.toMatch(/class="dot network-dot pages-dot settings-dot"/);
     expect(html).not.toMatch(/unread-dot/);
   });
 
@@ -195,7 +195,7 @@ describe("the Briefs dot on the closed sidebar (the owner, 2026-11-10)", () => {
   });
 
   it("draws the dot on the icon while the sidebar is closed, like the red one", () => {
-    expect(css).toMatch(/\.rail a\.item:has\(\.tag\.inbox-dot\)::after/);
+    expect(css).toMatch(/\.rail a\.app-item:has\(\.tag\.inbox-dot\)::after/);
   });
 });
 
@@ -381,7 +381,7 @@ describe("the Archived section starts collapsed and opens on a click (collector#
     expect(html).toMatch(
       /<tr><td colSpan="3" class="section-head"><button type="button" class="archived-toggle" aria-expanded="false">/,
     );
-    expect(html).toMatch(/Archived<span class="count" title="2 archived">2<\/span>/);
+    expect(html).toMatch(/Archived<span class="count inbox-count running-count" title="2 archived">2<\/span>/);
     expect(html).not.toContain("Subject c.md");
     expect(html).not.toContain("Subject d.md");
   });

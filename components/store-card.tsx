@@ -226,7 +226,7 @@ function Comments({
           <article className="card-comment" key={comment.id}>
             <header>
               <span className="who">{comment.who}</span>
-              <span className="when mono">{moveTime(comment.at)}</span>
+              <span className="when store-card-when mono">{moveTime(comment.at)}</span>
             </header>
             {comment.body.trim() ? <Markdown text={comment.body} /> : null}
             {comment.attachments.map((file) => (

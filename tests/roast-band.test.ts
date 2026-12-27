@@ -49,7 +49,7 @@ describe("a roast score is coloured by its band (collector#321)", () => {
       ["warn", "--amber"],
       ["good", "--green"],
     ]) {
-      const at = css.indexOf(`.health .col-roast a.${band}`);
+      const at = css.indexOf(`.health .col-roast a.services-${band}`);
       expect(at, `${band} has a rule`).toBeGreaterThan(-1);
       expect(css.slice(at, css.indexOf("}", at))).toContain(`var(${token})`);
     }
@@ -62,7 +62,7 @@ describe("a roast score is coloured by its band (collector#321)", () => {
       ["good", "--green"],
     ]) {
       expect(css).toMatch(
-        new RegExp(`\\.health \\.col-roast \\.roast-after \\.${band} \\{\\s*color: var\\(${token}\\);`),
+        new RegExp(`\\.health \\.col-roast \\.roast-after \\.services-${band} \\{\\s*color: var\\(${token}\\);`),
       );
     }
     expect(css).toMatch(/\.health \.col-roast \.roast-after \{[^}]*white-space: nowrap;[^}]*margin-left: 6px;/);
@@ -70,7 +70,7 @@ describe("a roast score is coloured by its band (collector#321)", () => {
   });
 
   it("sets the whole cell in the mono face, with the date grey so only the scores carry colour", () => {
-    expect(css).toMatch(/\.health \.col-roast\.sub \{[^}]*font-family: var\(--mono\);/);
+    expect(css).toMatch(/\.health \.col-roast\.services-sub \{[^}]*font-family: var\(--mono\);/);
     expect(css).not.toMatch(/\.health \.col-roast \{[^}]*font-family/);
     expect(css).toMatch(/\.health \.col-roast \.roast-day \{[^}]*color: var\(--faint\);/);
   });
