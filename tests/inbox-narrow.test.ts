@@ -8,6 +8,12 @@ const narrowBlocks = () =>
     .filter((m) => Number(m[1]) >= 425)
     .map((m) => m[2]);
 
+describe("the Inbox at tablet width (collector#89)", () => {
+  it("stacks until the four fixed columns leave room for the message", () => {
+    expect(css).toMatch(/@media \(max-width: 900px\) \{[^@]*table\.inbox/);
+  });
+});
+
 describe("the Inbox on a phone (425 wide)", () => {
   const block = narrowBlocks().find((b) => b.includes("table.inbox")) ?? "";
 
