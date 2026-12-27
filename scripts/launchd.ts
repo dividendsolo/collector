@@ -84,13 +84,30 @@ const stableBun = () => {
   return onPath || process.execPath;
 };
 const bun = stableBun();
-const render = (text: string) => {
-  const filled = text.replaceAll("/path/to/.bun/bin/bun", xml(bun)).replaceAll("/path/to/collector", xml(checkout));
-  return fillValue(fillValue(filled, "COLLECTOR_PORT", port), "COLLECTOR_HOST_PORT", port);
+const homePath = (value: string) => path.resolve(value.startsWith("~") ? path.join(home, value.slice(1)) : value);
+const logFile = path.join(home, "Library", "Logs", "Collector", "collector.log");
+const configPath = option(argv, "config") || process.env.COLLECTOR_CONFIG || "";
+const configEnv = configPath ? homePath(configPath) : "";
+const withEnv = (text: string, key: string, value: string) => {
+  if (new RegExp(`<key>${key}</key><string>[^<]*</string>`).test(text)) return fillValue(text, key, xml(value));
+  return text.replace(
+    /(<key>EnvironmentVariables<\/key>\s*<dict>)([\s\S]*?)(<\/dict>)/,
+    (_match, head: string, body: string, end: string) =>
+      `${head}${body}    <key>${key}</key><string>${xml(value)}</string>\n  ${end}`,
+  );
+};
+const render = (text: string, file: string) => {
+  const filled = text
+    .replaceAll("/path/to/logs/collector.log", xml(logFile))
+    .replaceAll("/tmp/collector.log", xml(logFile))
+    .replaceAll("/path/to/.bun/bin/bun", xml(bun))
+    .replaceAll("/path/to/collector", xml(checkout));
+  const ported = fillValue(fillValue(filled, "COLLECTOR_PORT", port), "COLLECTOR_HOST_PORT", port);
+  return file === SERVING && !container && configEnv ? withEnv(ported, "COLLECTOR_CONFIG", configEnv) : ported;
 };
 
 const jobs = files.map((file) => {
-  const rendered = render(fs.readFileSync(path.join(checkout, "launchd", file), "utf8"));
+  const rendered = render(fs.readFileSync(path.join(checkout, "launchd", file), "utf8"), file);
   const text = container && name ? fillValue(rendered, "Label", xml(name)) : rendered;
   const label = labelOf(text);
   if (!label) {
@@ -153,6 +170,7 @@ if (argv.includes("--uninstall")) {
 }
 
 fs.mkdirSync(agents, { recursive: true });
+fs.mkdirSync(path.dirname(logFile), { recursive: true });
 for (const job of jobs) {
   fs.writeFileSync(job.target, job.text);
   say(`wrote ${job.target}`);
