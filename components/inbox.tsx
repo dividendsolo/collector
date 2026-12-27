@@ -4,6 +4,7 @@ import { useState } from "react";
 import { mutate } from "swr";
 import { agentRows, forOwner, type InboxMessage, inboxRows, inboxTime, isCardRow } from "@/lib/inbox";
 import { webUrl } from "@/lib/links";
+import { transitionName, transitionOut } from "@/lib/view-transition";
 import { useApi } from "./data";
 import { Count, Icon, PanelHead, SkelRows } from "./ui";
 
@@ -26,7 +27,9 @@ export async function postHandled(machine: string, id: string, handled: boolean)
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) return { ok: false as const, why: (d.why as string) || `HTTP ${r.status}` };
-  mutate("/api/inbox", d, { revalidate: false });
+  transitionOut(() => {
+    mutate("/api/inbox", d, { revalidate: false });
+  });
   return { ok: true as const };
 }
 
@@ -54,7 +57,10 @@ export const InboxRow = ({ m, revealed = false }: { m: InboxMessage; revealed?: 
   };
   const href = card ? (m.href ?? undefined) : webUrl(m.href);
   return (
-    <tr className={`row ${m.handled ? "handled" : "unread"}${card ? " card" : ""}${revealed ? " inbox-revealed" : ""}`}>
+    <tr
+      className={`row ${m.handled ? "handled" : "unread"}${card ? " card" : ""}${revealed ? " inbox-revealed" : ""}`}
+      style={{ viewTransitionName: transitionName("inbox", `${m.machine}/${m.id}`, 0) }}
+    >
       <td className="from" title={m.source || m.machine}>
         {m.source || m.machine}
       </td>
@@ -183,7 +189,7 @@ export function InboxPage() {
               ) : unread.length ? (
                 unread.map((m) => <InboxRow m={m} key={`${m.machine}/${m.id}`} />)
               ) : (
-                <tr>
+                <tr style={{ viewTransitionName: "inbox-empty" }}>
                   <td colSpan={5}>
                     <div className="soon">
                       <b>Nothing unhandled.</b>

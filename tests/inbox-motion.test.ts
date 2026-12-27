@@ -43,7 +43,7 @@ describe("the Handled and Agent messages sections open as one change (collector#
 
   it("marks only rows past the reveal for the fade", () => {
     expect(renderToStaticMarkup(createElement(InboxRow, { m: row(), revealed: true }))).toMatch(
-      /<tr class="row unread inbox-revealed">/,
+      /<tr class="row unread inbox-revealed"[^>]*>/,
     );
     expect(renderToStaticMarkup(createElement(InboxRow, { m: row() }))).not.toContain("inbox-revealed");
   });
