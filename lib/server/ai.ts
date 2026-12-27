@@ -148,17 +148,20 @@ export function minimaxReading(d: any): Reading {
   if (!m) return { note: "MiniMax returned no plan" };
   const now = m.current_interval_remaining_percent;
   const week = m.current_weekly_remaining_percent;
+  const pct = (v: unknown) => (isNum(v) ? Math.round(v) : null);
+  const nowP = pct(now);
+  const weekP = pct(week);
   const ms = (v: number) => (v ? new Date(v).toISOString() : null);
   return {
     plan: "Coding plan",
-    left: `${now}%`,
+    left: nowP === null ? undefined : `${nowP}%`,
     windows: [
-      { label: "5-hour window", used: 100 - (now ?? 100), resets: ms(m.end_time) },
-      { label: "Week", used: 100 - (week ?? 100), resets: ms(m.weekly_end_time) },
+      { label: "5-hour window", used: 100 - (nowP ?? 100), resets: ms(m.end_time) },
+      { label: "Week", used: 100 - (weekP ?? 100), resets: ms(m.weekly_end_time) },
     ],
-    detail: `of this 5-hour window, ${week}% of the week`,
-    low: Math.min(now ?? 100, week ?? 100) < AI_LOW_PERCENT,
-    out: Math.min(now ?? 100, week ?? 100) <= 0,
+    detail: nowP === null || weekP === null ? undefined : `of this 5-hour window, ${weekP}% of the week`,
+    low: Math.min(nowP ?? 100, weekP ?? 100) < AI_LOW_PERCENT,
+    out: Math.min(nowP ?? 100, weekP ?? 100) <= 0,
   };
 }
 
