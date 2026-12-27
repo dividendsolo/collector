@@ -49,7 +49,7 @@
   .ch-slice {
     pointer-events: stroke;
     cursor: pointer;
-    transition: opacity 120ms var(--ease-out);
+    transition: opacity var(--duration-hover) ease;
   }
   .ch-slice.dim {
     opacity: 0.3;
