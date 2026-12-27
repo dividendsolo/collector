@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { CrewMachine } from "@/lib/crew";
+import type { CrewMachine, IdleCrewRow } from "@/lib/crew";
 import { PAGE_CSS } from "./page-css";
 
 const read = (...p: string[]) => readFileSync(path.join(process.cwd(), ...p), "utf8");
@@ -12,13 +12,12 @@ const css = PAGE_CSS;
 describe("The owner, 2026-12-07: the kind word sits in the middle of the row, not behind the text at its right edge", () => {
   it("orders Crew as Agent first, then Doing now, the headerless kind column, and Machine last (the owner, 2026-12-09)", () => {
     expect(crew).toMatch(/<th>Agent<\/th>\s*<th>Doing now<\/th>\s*<th className="kind-col" \/>\s*<th>Machine<\/th>/);
-    const body = crew.slice(crew.indexOf("<tbody>"));
+    const body = crew.slice(crew.indexOf("function CrewLine"));
     const at = (s: string) => body.indexOf(s);
-    expect(at('className="position"')).toBeLessThan(at('className="crew-live"'));
-    expect(at('className="crew-live"')).toBeLessThan(at('<td className="kind-col"'));
+    expect(at('className="position"')).toBeLessThan(at('<td className="kind-col"'));
     expect(at('<td className="kind-col"')).toBeLessThan(at("<td>{r.machine}</td>"));
     expect(crew).toMatch(/<td className="kind-col" aria-hidden="true" \/>/);
-    expect(crew).not.toContain("colSpan={2}");
+    expect(crew).not.toContain("{` | ${");
   });
 
   it("gives a Priority tasks row its own kind slot in the middle", () => {
@@ -51,14 +50,14 @@ describe("The owner, 2026-12-07: each Crew pulse dot keeps its own beat", () => 
 
   it("starts the pulse at that offset with a negative delay, so no dot waits to start", () => {
     expect(crew).toMatch(
-      /<span\s+className="crew-live"\s+style=\{\{ animationDelay: livePhase\(r\.card\.repo, r\.card\.number\) \}\}\s+\/>/,
+      /<span\s+className="crew-live"\s+style=\{\{ animationDelay: livePhase\(card\.repo, card\.number\) \}\}\s+\/>/,
     );
   });
 });
 
 describe("The owner, 2026-12-07: in Doing now, every card and every time line up", () => {
   it("lays a working row out in fixed tracks: dot, step, card, time", () => {
-    expect(crew).toMatch(/className=\{r\.queued \? "crew-doing crew-queued" : "crew-doing"\}/);
+    expect(crew).toMatch(/className=\{queued \? "crew-doing crew-queued" : "crew-doing"\}/);
     expect(crew).toMatch(/<span className="crew-card">\s*<RepoCard/);
     expect(crew).toMatch(/className="crew-time"/);
     expect(crew).not.toContain("{` | ${");
@@ -84,7 +83,7 @@ describe("The owner, 2026-12-07: the last and next run times line up too", () =>
     const rows = crewRows([
       { name: "workmac", crew: { slots: [] }, jobs: [job("default"), job("waiter", "w")] },
     ] as unknown as CrewMachine[]);
-    for (const r of rows) {
+    for (const r of rows as IdleCrewRow[]) {
       expect(r.last).toMatch(/\d:\d\d/);
       expect(r.next).toMatch(/\d:\d\d/);
       expect(r.now).toMatch(/^last .+ \| next .+$/);
