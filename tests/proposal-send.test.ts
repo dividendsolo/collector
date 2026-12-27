@@ -331,7 +331,7 @@ describe("the real sender's own env (collector#634)", () => {
 describe("the page's Send (collector#634)", () => {
   const loaded = async () => {
     process.env.NEXT_PUBLIC_COLLECTOR_OWNER = "ada";
-    const { ProposalsPage } = await import("@/components/pages");
+    const { ProposalsPage } = await import("@/components/proposals");
     const { SideProvider } = await import("@/components/side");
     api.data = {
       "/api/proposals": {
@@ -363,7 +363,7 @@ describe("the page's Send (collector#634)", () => {
   });
 
   it("keeps the send icon on a draft with no email, disabled, and says why on hover", async () => {
-    const { ProposalsPage } = await import("@/components/pages");
+    const { ProposalsPage } = await import("@/components/proposals");
     const { SideProvider } = await import("@/components/side");
     api.data = {
       "/api/proposals": { proposals: [at({ id: "p3", email: null })], pipeline: [], kept: "proposals.json" },
@@ -375,7 +375,7 @@ describe("the page's Send (collector#634)", () => {
   });
 
   it("shows no Send on a row already sent", async () => {
-    const { ProposalsPage } = await import("@/components/pages");
+    const { ProposalsPage } = await import("@/components/proposals");
     const { SideProvider } = await import("@/components/side");
     api.data = {
       "/api/proposals": { proposals: [at({ id: "p2", status: "pending" })], pipeline: [], kept: "proposals.json" },

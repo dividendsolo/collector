@@ -397,7 +397,7 @@
     text-decoration: none;
   }
   a.an-card:active {
-    transform: scale(0.99);
+    transform: scale(0.97);
     border-color: var(--line-2);
   }
   .an-card:focus-visible {

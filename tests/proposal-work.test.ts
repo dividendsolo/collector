@@ -12,7 +12,7 @@ vi.mock("@/components/data", async () => ({
   useApi: (key: string) => ({ data: api.data[key], mutate: async () => {} }),
 }));
 
-const { ProposalsPage } = await import("@/components/pages");
+const { ProposalsPage } = await import("@/components/proposals");
 
 const won: FollowUpProposal = { id: "p1", client: "Ada Lovelace", status: "approved", sent_at: "2026-12-01" };
 const card = (number: number, status: string) => ({ number, status });
