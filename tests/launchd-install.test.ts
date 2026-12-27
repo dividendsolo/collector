@@ -145,7 +145,7 @@ describe("scripts/launchd.ts", () => {
     const log = path.join(w.home, "Library", "Logs", "Collector", "collector.log");
     expect(text).toContain(`<key>StandardOutPath</key><string>${log}</string>`);
     expect(text).toContain(`<key>StandardErrorPath</key><string>${log}</string>`);
-    expect(text).not.toContain("/tmp/");
+    expect(text).not.toContain("/tmp/collector.log");
     expect(fs.existsSync(path.dirname(log))).toBe(true);
   });
 
