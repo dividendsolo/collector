@@ -103,6 +103,8 @@
     color: var(--text);
     cursor: grab;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     transition:
       transform var(--duration-press) var(--ease-out),
       background var(--duration-press) ease,
