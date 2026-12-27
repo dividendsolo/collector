@@ -178,7 +178,7 @@ describe("the Proposals page status lanes (collector#75)", () => {
 
   it("moves the lanes as one contained group and runs each decision or delete inside the transition", () => {
     const css = PAGE_CSS;
-    const wrap = css.slice(css.indexOf(".wrap.proposals {"));
+    const wrap = css.slice(css.indexOf(".pages-wrap.proposals {"));
     expect(wrap.slice(0, wrap.indexOf("}")).replace(/\s+/g, " ")).toContain(
       `view-transition-name: ${ref(TRANSITION.proposalLanes)}; view-transition-group: contain;`,
     );
