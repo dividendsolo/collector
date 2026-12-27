@@ -83,11 +83,14 @@
   }
   @media (hover: hover) and (pointer: fine) {
     .wk-dot-pt-box:hover .wk-dot-pt {
-      transform: scale(1.43);
       fill: var(--blue-2);
     }
     .wk-dot-pt-box.imp:hover .wk-dot-pt {
       fill: var(--pink);
+    }
+    .wk-dot-pt-box:hover .wk-tip {
+      opacity: 1;
+      scale: 1;
     }
   }
   .wk-tip {
@@ -124,15 +127,16 @@
   .wk-tip-week {
     color: var(--faint);
   }
-  .wk-dot-pt-box:hover .wk-tip,
   .wk-dot-pt-box:active .wk-tip {
     opacity: 1;
     scale: 1;
   }
   @media (prefers-reduced-motion: reduce) {
-    .wk-dot-pt,
-    .wk-tip {
+    .wk-dot-pt {
       transition: none;
+    }
+    .wk-tip {
+      transition: opacity var(--duration-tip) var(--ease-out);
     }
   }
   .wk-line {
@@ -201,7 +205,7 @@
     display: block;
     width: 100%;
     height: 100%;
-    transition: filter 120ms var(--ease-out);
+    transition: filter 120ms ease;
   }
   .wk-bar-box:active .wk-bar {
     filter: brightness(1.25);
@@ -210,8 +214,11 @@
     .wk-bar-box:hover .wk-bar {
       filter: brightness(1.25);
     }
+    .wk-bar-box:hover .wk-tip {
+      opacity: 1;
+      scale: 1;
+    }
   }
-  .wk-bar-box:hover .wk-tip,
   .wk-bar-box:active .wk-tip {
     opacity: 1;
     scale: 1;
@@ -245,11 +252,6 @@
   }
   .wk-chart[data-warm] .wk-tip {
     transition: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .wk-bar {
-      transition: none;
-    }
   }
   .wk-chart figcaption {
     display: grid;
@@ -376,15 +378,15 @@
     touch-action: manipulation;
     user-select: none;
     transition:
-      border-color var(--duration-fade) var(--ease-out),
-      background-color var(--duration-fade) var(--ease-out),
+      border-color var(--duration-fade) ease,
+      background-color var(--duration-fade) ease,
       transform var(--duration-fade) var(--ease-out);
   }
   @media (prefers-reduced-motion: reduce) {
     .an-card {
       transition:
-        border-color var(--duration-fade) var(--ease-out),
-        background-color var(--duration-fade) var(--ease-out);
+        border-color var(--duration-fade) ease,
+        background-color var(--duration-fade) ease;
     }
     a.an-card:active {
       transform: none;
@@ -395,7 +397,7 @@
     text-decoration: none;
   }
   a.an-card:active {
-    transform: scale(0.99);
+    transform: scale(0.97);
     border-color: var(--line-2);
   }
   .an-card:focus-visible {
