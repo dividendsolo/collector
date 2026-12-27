@@ -225,7 +225,7 @@
     width: 14px;
   }
   .crew-queued-chev {
-    transition: transform var(--duration-press) var(--ease-out);
+    transition: transform var(--duration-press) var(--ease-in-out);
   }
   .crew-queued-list {
     display: flex;
@@ -303,17 +303,14 @@
     .crew-model {
       animation: none;
     }
+    .crew-queued-chev {
+      transition-duration: 0ms;
+    }
     .crew-step.overflow .crew-step-text {
       animation: none;
     }
-    .crew-seg::after {
-      transition: none;
-    }
     .crew-seg.now::after {
       animation: none;
-    }
-    .crew-part::after {
-      transition: none;
     }
     .crew-part.now::after {
       animation: none;
@@ -327,6 +324,9 @@
     }
     .crew-queued-list {
       transition: opacity var(--duration-glide) var(--ease-out);
+    }
+    .crew-machine:active {
+      transform: scale(0.99);
     }
   }
   .crew-machines {
@@ -342,6 +342,10 @@
     color: var(--muted);
     font-size: 12px;
     cursor: pointer;
+    transition: transform var(--duration-press) var(--ease-out);
+  }
+  .crew-machine:active {
+    transform: scale(0.97);
   }
   #crew .crew-rows table.crew:has(tr.crew-filler) {
     height: 100%;

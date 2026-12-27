@@ -21,7 +21,7 @@ describe("the queued-runs list glides open (collector#152)", () => {
 
   it("keeps the fade and drops the height growth for reduced motion", () => {
     expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\) \{(?:[^@]|@(?!media))*?\.crew-queued-list \{\s*transition: opacity var\(--duration-glide\) var\(--ease-out\);\s*\}\s*\}/,
+      /@media \(prefers-reduced-motion: reduce\) \{(?:[^@]|@(?!media))*?\.crew-queued-list \{\s*transition: opacity var\(--duration-glide\) var\(--ease-out\);\s*\}/,
     );
     const media = css.slice(css.indexOf(".crew-gate .crew-step {\n      animation: none;"));
     expect(media).not.toMatch(/^[\s\S]*?\.crew-queued-list \{[^}]*height/);
