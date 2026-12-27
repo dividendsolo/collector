@@ -19,4 +19,6 @@
   --view-waiting-head: waiting-head;
   --view-acked-rule: acked-rule;
   --view-proposal-lanes: proposal-lanes;
+  --view-inbox-rows: inbox-rows;
+  --view-inbox-head: inbox-head;
 }
