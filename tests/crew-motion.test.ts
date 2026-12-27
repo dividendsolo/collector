@@ -220,3 +220,20 @@ describe("the machine filter pills answer the press (collector#154)", () => {
     expect(block).toContain(".crew-machine:active { transform: scale(0.99); }");
   });
 });
+
+describe("the crew queue chevron eases in and out, and stops for less motion (collector#131)", () => {
+  const ruleFor = (selector: string) => rules().find((r) => r.selector === selector);
+
+  it("eases in and out as it rotates in place", () => {
+    expect(ruleFor(".crew-queued-chev")?.body).toContain(
+      "transition: transform var(--duration-press) var(--ease-in-out)",
+    );
+  });
+
+  it("runs no transition under reduced motion", () => {
+    const at = css.indexOf("@media (prefers-reduced-motion: reduce) {", css.indexOf(".crew-queued-chev"));
+    expect(at).toBeGreaterThan(-1);
+    const block = css.slice(at, css.indexOf("\n  }", at));
+    expect(block).toMatch(/\.crew-queued-chev\s*\{\s*transition-duration:\s*0ms;/);
+  });
+});

@@ -32,7 +32,7 @@
     transition:
       color var(--duration-hover) var(--ease-out),
       background-color var(--duration-hover) var(--ease-out),
-      transform 120ms var(--ease-out);
+      transform var(--duration-press) var(--ease-out);
   }
   @media (hover: hover) and (pointer: fine) {
     .kinds button:hover {
