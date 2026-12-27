@@ -77,7 +77,7 @@ export function totalRow(d: Analytics | undefined): Row | null {
   const sum = (k: "visitors" | "pageviews") => live.reduce((a, r) => a + (r.stats?.totals[k] || 0), 0);
   const first = live[0];
   return {
-    site: `${live.length} websites`,
+    site: countText(live.length, "website", "websites"),
     id: "all",
     source: "",
     from: first.from,
@@ -283,6 +283,7 @@ export function SiteCards({ data, repos = [] }: { data: Analytics | undefined; r
           <div className="an-cards">
             <RepoCards repos={repos} />
           </div>
+          <p className="sub an-note">{REPO_HINT}</p>
         </>
       ) : null}
     </>
@@ -310,7 +311,7 @@ const sumOf = (values: (number | null | undefined)[]): number | null => {
   return known.length ? known.reduce((a, b) => a + b, 0) : null;
 };
 
-const REPO_HINT = "visitors: last 14 days, GitHub's own window · stars, forks, downloads: all-time";
+const REPO_HINT = "visitors, cloners: last 14 days, GitHub's own window · stars, forks, downloads: all-time";
 
 export function RepoTotals({ repos }: { repos: RepoStats[] }) {
   const downloads = sumOf(repos.map((r) => r.downloads));
@@ -319,8 +320,8 @@ export function RepoTotals({ repos }: { repos: RepoStats[] }) {
       <Num v={sumOf(repos.map((r) => r.views?.uniques))} one="visitor" many="visitors" />
       <Num v={sumOf(repos.map((r) => r.stars))} one="star" many="stars" />
       <Num v={sumOf(repos.map((r) => r.forks))} one="fork" many="forks" />
+      <Num v={sumOf(repos.map((r) => r.clones?.uniques))} one="cloner" many="cloners" />
       {downloads ? <Num v={downloads} one="download" many="downloads" /> : null}
-      <span className="wk-span">{REPO_HINT}</span>
     </span>
   );
 }
@@ -347,9 +348,10 @@ function RepoCard({ repo }: { repo: RepoStats }) {
         <Num v={repo.views?.uniques ?? null} one="visitor" many="visitors" />
         <Num v={repo.stars} one="star" many="stars" />
         <Num v={repo.forks} one="fork" many="forks" />
+        <Num v={repo.clones?.uniques ?? null} one="cloner" many="cloners" />
         {repo.downloads ? <Num v={repo.downloads} one="download" many="downloads" /> : null}
       </span>
-      <span className="an-card-hint">{repo.error ? repo.error : REPO_HINT}</span>
+      {repo.error ? <span className="an-card-hint">{repo.error}</span> : null}
     </>
   );
   return (
@@ -531,7 +533,8 @@ export function WeeklyChart({
                   <circle className="wk-dot-pt" cx="5" cy="5" r="4" />
                 </svg>
                 <span className="wk-tip">
-                  <strong>{impValues[i].toLocaleString()}</strong> impressions
+                  <strong>{impValues[i].toLocaleString()}</strong>
+                  {impValues[i] === 1 ? " impression" : " impressions"}
                   <span className="wk-tip-week">{weekLabel(w.week)}</span>
                 </span>
               </span>
@@ -892,12 +895,14 @@ export function AnalyticsPage() {
             ) : (
               <>
                 <span>
-                  <strong>{quarterTotal.toLocaleString()}</strong> visitors
+                  <strong>{quarterTotal.toLocaleString()}</strong>
+                  {quarterTotal === 1 ? " visitor" : " visitors"}
                   {visitorChange ? <span className="wk-change">{changeText(visitorChange)}</span> : null}
                 </span>
                 {impTotal ? (
                   <span>
-                    <strong>{impTotal.toLocaleString()}</strong> impressions
+                    <strong>{impTotal.toLocaleString()}</strong>
+                    {impTotal === 1 ? " impression" : " impressions"}
                     {impChange ? <span className="wk-change imp">{changeText(impChange)}</span> : null}
                   </span>
                 ) : null}
@@ -929,7 +934,9 @@ export function AnalyticsPage() {
           <span className="sub">
             {all?.stats ? (
               <>
-                <strong>{n(all.stats.totals.visitors)}</strong> visitors in the last {days} days, read every 5 minutes
+                <strong>{n(all.stats.totals.visitors)}</strong>
+                {all.stats.totals.visitors === 1 ? " visitor" : " visitors"} in the last {days} days, read every 5
+                minutes
               </>
             ) : (
               "read from each analytics source every 5 minutes"
