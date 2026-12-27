@@ -11,6 +11,7 @@ export const MOTION = {
   press: { css: "--duration-press", value: "160ms" },
   glide: { css: "--duration-glide", value: "200ms" },
   handoff: { css: "--duration-handoff", value: "240ms" },
+  flash: { css: "--duration-flash", value: "250ms" },
   live: { css: "--duration-live", value: "2s" },
   jump: { css: "--duration-jump", value: "1.6s" },
 } as const satisfies Record<string, MotionToken>;

@@ -63,7 +63,7 @@ describe("the toast links", () => {
 describe("the jump flash under reduced motion", () => {
   it("flashes the target for every user", () => {
     expect(css.replace(/\s+/g, " ")).toContain(
-      `.jump-flash, tr.jump-flash td { animation: jump-flash ${ref(MOTION.jump)} ease-out;`,
+      `.jump-flash, tr.jump-flash td { animation: jump-flash ${ref(MOTION.flash)} ease;`,
     );
   });
 
@@ -75,5 +75,13 @@ describe("the jump flash under reduced motion", () => {
   it("still drops the glide, which is the movement", () => {
     expect(reducedMotionBlocks(css).join("\n")).toMatch(/html \{\s*scroll-behavior:\s*auto;/);
     expect(src("jump.tsx")).toMatch(/behavior: still \? "auto" : "smooth"/);
+  });
+
+  it("waits for the scroll to settle before it flashes", () => {
+    const jump = src("jump.tsx");
+    expect(jump).toContain('document.addEventListener("scrollend"');
+    expect(jump).toContain("capture: true");
+    expect(jump).toContain("setTimeout(settle, 400)");
+    expect(jump).toContain("if (still)");
   });
 });
