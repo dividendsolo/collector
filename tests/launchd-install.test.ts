@@ -135,6 +135,20 @@ describe("scripts/launchd.ts", () => {
     expect(w.out).toContain("http://127.0.0.1:4011");
   });
 
+  it("carries COLLECTOR_CONFIG when Collector runs with one, and keeps its log out of /tmp", () => {
+    const w = world([], "bun", { COLLECTOR_CONFIG: "~/.collector-private/config.json" });
+    expect(w.code).toBe(0);
+    const text = plistOf(w.home, SERVING);
+    expect(text).toContain(
+      `<key>COLLECTOR_CONFIG</key><string>${path.join(w.home, ".collector-private", "config.json")}</string>`,
+    );
+    const log = path.join(w.home, "Library", "Logs", "Collector", "collector.log");
+    expect(text).toContain(`<key>StandardOutPath</key><string>${log}</string>`);
+    expect(text).toContain(`<key>StandardErrorPath</key><string>${log}</string>`);
+    expect(text).not.toContain("/tmp/collector.log");
+    expect(fs.existsSync(path.dirname(log))).toBe(true);
+  });
+
   it("adds the rebuild job with --rebuild, pointed at that job's own script and at this checkout", () => {
     const w = world(["--rebuild"]);
     expect(w.code).toBe(0);
