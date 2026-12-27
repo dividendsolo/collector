@@ -96,11 +96,11 @@ describe("every card row and P0 row carries its kind", () => {
     expect(read("waiting.tsx")).toMatch(
       /<tr\s+key=\{t\.url\}\s+id=\{cardRowId\(fullRepo\(t\), t\.number \?\? 0\)\}\s+className=\{kindClass\(t\.kind\)\}/,
     );
-    expect(read("pages.tsx")).toMatch(/<tr key=\{t\.url\} className=\{kindClass\(t\.kind\)\}>/);
+    expect(read("work.tsx")).toMatch(/<tr key=\{t\.url\} className=\{kindClass\(t\.kind\)\}>/);
   });
   it("offers the kind filter on both tables", () => {
     expect(read("waiting.tsx")).toContain("<KindFilter");
-    expect(read("pages.tsx")).toContain("<KindFilter");
+    expect(read("work.tsx")).toContain("<KindFilter");
   });
   it("tints a P0 row in Priority tasks", async () => {
     const { p0Rows } = await import("@/lib/priority");

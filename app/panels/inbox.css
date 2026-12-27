@@ -52,6 +52,12 @@
   table.inbox tr.handled td {
     opacity: 0.6;
   }
+  table.inbox tr.inbox-revealed {
+    transition: opacity var(--duration-glide) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+    }
+  }
   table.inbox tr.row td.wide .sub {
     display: block;
     margin-top: 2px;
