@@ -552,6 +552,12 @@
   ::view-transition-group(waiting-head) {
     z-index: 1;
   }
+  ::view-transition-group(inbox-rows) {
+    overflow: clip;
+  }
+  ::view-transition-group(inbox-head) {
+    z-index: 1;
+  }
   @keyframes pulse {
     50% {
       opacity: 0.35;
