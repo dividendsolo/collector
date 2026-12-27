@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { impressionWeeks, wholeWeeks } from "@/lib/channels";
 import { clockDay } from "@/lib/clock";
+import { tipWarm } from "@/lib/flow";
 import { weekOf } from "@/lib/history";
 import { READ_INTERVALS } from "@/lib/intervals";
 import type {
@@ -413,6 +414,8 @@ export function WeeklyChart({
   partialWeek?: boolean;
 }) {
   const { weeks, sites } = series ?? weeklySeries(data);
+  const left = useRef(0);
+  const [warm, setWarm] = useState(false);
   if (!weeks.length) return <p className="sub an-note">No weeks to chart yet.</p>;
   const impBy = new Map(impressions.map((i) => [i.week, i]));
   const impValues = weeks.map((w) => impBy.get(w.week)?.impressions ?? 0);
@@ -435,7 +438,7 @@ export function WeeklyChart({
   const lastWeek = weeks[weeks.length - 1].week;
   const partial = partialWeek ?? (weeks.length > 1 && weekStart(new Date().toISOString().slice(0, 10)) === lastWeek);
   return (
-    <figure className="wk-chart">
+    <figure className="wk-chart" data-warm={warm || undefined}>
       <span className="wk-ys" aria-hidden="true">
         {[max, max / 2, 0].map((v) => (
           <span className="wk-y" key={v}>
@@ -443,7 +446,17 @@ export function WeeklyChart({
           </span>
         ))}
       </span>
-      <div className="wk-plot">
+      <div
+        className="wk-plot"
+        onPointerOver={(e) => {
+          const box = (e.target as Element).closest(".wk-bar-box, .wk-dot-pt-box");
+          if (box && !box.contains(e.relatedTarget as Node | null)) setWarm(tipWarm(performance.now(), left.current));
+        }}
+        onPointerOut={(e) => {
+          const box = (e.target as Element).closest(".wk-bar-box, .wk-dot-pt-box");
+          if (box && !box.contains(e.relatedTarget as Node | null)) left.current = performance.now();
+        }}
+      >
         {partial ? (
           <span className="wk-partial" style={{ width: `${100 / weeks.length}%` }} title="this week so far" />
         ) : null}
