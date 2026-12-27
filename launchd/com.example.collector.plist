@@ -13,7 +13,7 @@
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>/tmp/collector.log</string>
-  <key>StandardErrorPath</key><string>/tmp/collector.log</string>
+  <key>StandardOutPath</key><string>/path/to/logs/collector.log</string>
+  <key>StandardErrorPath</key><string>/path/to/logs/collector.log</string>
 </dict>
 </plist>

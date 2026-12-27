@@ -36,6 +36,7 @@ describe("button hovers do not stick after a tap", () => {
     ".blur-toggle:hover",
     ".release-btn:hover",
     ".seg button:hover",
+    ".kinds button:hover",
   ])("%s applies only to a fine pointer that can hover", (selector) => {
     expect(gated).toContain(selector);
     expect(ungated).not.toContain(selector);

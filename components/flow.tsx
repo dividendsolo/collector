@@ -252,6 +252,12 @@ export function Drawing({
   const scroller = useRef<HTMLDivElement>(null);
   const left = useRef(0);
   const [warm, setWarm] = useState(false);
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!cards || settled) return;
+    const f = requestAnimationFrame(() => setSettled(true));
+    return () => cancelAnimationFrame(f);
+  }, [cards, settled]);
   const [ownHover, setOwnHover] = useState<string | null>(null);
   const controlled = hoverNode !== undefined;
   const hover = (controlled ? hoverNode : ownHover) ?? null;
@@ -364,6 +370,7 @@ export function Drawing({
       <div
         className="flow-canvas"
         data-warm={warm || undefined}
+        data-settled={settled || undefined}
         style={{ ["--flow-node-h" as string]: `${NODE_H}px`, ...size } as CSSProperties}
       >
         <FlowHighlight.Provider value={highlight}>
