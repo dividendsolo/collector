@@ -38,6 +38,7 @@ describe("motion tokens", () => {
     expect(box).toContain(`border-color ${ref(MOTION.hover)} ease`);
     expect(rule(".flow-edge .flow-line")).toContain(`opacity ${ref(MOTION.hover)} ease`);
     expect(rule("table.fit .chev")).toContain(`opacity ${ref(MOTION.hover)} ease`);
+    expect(rule(".check-badge")).toContain(`background ${ref(MOTION.hover)} ease`);
   });
 
   it("uses ease, not the ease-out curve, for every hover colour and background change", () => {
