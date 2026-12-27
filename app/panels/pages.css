@@ -9,7 +9,7 @@
     background: var(--panel-2);
     color: var(--muted);
     cursor: pointer;
-    transition: background var(--duration-hover) var(--ease-out);
+    transition: background var(--duration-hover) ease;
   }
   .check-badge[data-tone="ok"] {
     color: var(--green);
