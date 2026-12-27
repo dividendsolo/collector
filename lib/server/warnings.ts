@@ -2,7 +2,14 @@ import { clockDateTime, clockTime } from "../clock";
 import { GATE_RED_SECONDS, RUN_RED_SECONDS } from "../crew";
 import { ackKey, money } from "../format";
 import { webUrl } from "../links";
-import { type PriorityAction, type PrioritySourceRow, priorityOrder, type RowTip } from "../priority";
+import {
+  composeRowText,
+  type PriorityAction,
+  type PrioritySourceRow,
+  priorityOrder,
+  type RowParts,
+  type RowTip,
+} from "../priority";
 import { providerLimit } from "../provider-limit";
 import { cleanError, NO_REASON, reasonOr, spokenName } from "../reasons";
 import { setupHref } from "../setup";
@@ -23,6 +30,18 @@ import type { VendorRow } from "./vendors";
 import type { XUsage } from "./x";
 
 export type Warning = PrioritySourceRow;
+
+const cardWarning = (
+  kind: string,
+  machine: string,
+  ref: { repo: string; number: number; lane?: string | null },
+  fact: string,
+) => {
+  const cardRef = { repo: ref.repo, number: ref.number, ...(ref.lane ? { lane: ref.lane } : {}) };
+  const subject = { repo: cardRef.repo, number: cardRef.number };
+  const parts: RowParts = { subject, fact, factAfter: true, cardRef, kind, machine };
+  return { text: composeRowText(parts), parts, cardRef };
+};
 
 const JOB_LATE_S = 10 * 60;
 
@@ -362,8 +381,12 @@ export function warnings(w: WarningInputs): Warning[] {
       out.push({
         group: "cant-work",
         level: "error",
-        text: `has a leftover process on ${m.name}: ${r.name || "one"}${r.port ? ` on port ${r.port}` : ""} has run for ${runAge(Number(r.seconds) || 0)} and no agent uses it`,
-        cardRef: { repo: String(r.repo).split("/").pop() ?? "", number: Number(r.card) },
+        ...cardWarning(
+          "leftover",
+          m.name,
+          { repo: String(r.repo).split("/").pop() ?? "", number: Number(r.card) },
+          `has a leftover process on ${m.name}: ${r.name || "one"}${r.port ? ` on port ${r.port}` : ""} has run for ${runAge(Number(r.seconds) || 0)} and no agent uses it`,
+        ),
         act: { kind: "debug", debug: { leftover: { machine: m.name, repo: String(r.repo), card: Number(r.card) } } },
       });
     }
@@ -373,8 +396,12 @@ export function warnings(w: WarningInputs): Warning[] {
       out.push({
         group: "cant-work",
         level: "warn",
-        text: `has waited ${ageText(waited)} for a reviewer: the last one stopped on ${m.name}`,
-        cardRef: { repo: String(r.repo).split("/").pop() ?? "", number: Number(r.number) },
+        ...cardWarning(
+          "stuck-review",
+          m.name,
+          { repo: String(r.repo).split("/").pop() ?? "", number: Number(r.number) },
+          `has waited ${ageText(waited)} for a reviewer: the last one stopped on ${m.name}`,
+        ),
       });
     }
     const tailnetDown = !!m.tailscale && m.tailscale !== "Running";
@@ -484,10 +511,14 @@ export function warnings(w: WarningInputs): Warning[] {
       out.push({
         group: "jobs",
         level: "error",
-        text: queued
-          ? `has waited over ${GATE_RED_SECONDS / 60} min for its final checks on ${m.name}: another card's checks are running`
-          : `has been in its final checks on ${m.name} for over ${GATE_RED_SECONDS / 60} min`,
-        cardRef: { repo: g.repo, number: g.card },
+        ...cardWarning(
+          "gate",
+          m.name,
+          { repo: g.repo, number: g.card },
+          queued
+            ? `has waited over ${GATE_RED_SECONDS / 60} min for its final checks on ${m.name}: another card's checks are running`
+            : `has been in its final checks on ${m.name} for over ${GATE_RED_SECONDS / 60} min`,
+        ),
         since: Date.now() / 1000 - seconds,
       });
     }
@@ -513,8 +544,12 @@ export function warnings(w: WarningInputs): Warning[] {
       out.push({
         group: "jobs",
         level: "error",
-        text: `has been with ${r.doing} on ${m.name} for over ${RUN_RED_SECONDS / 3600} h`,
-        cardRef: { repo: r.repo, number: r.card },
+        ...cardWarning(
+          "crew-run",
+          m.name,
+          { repo: r.repo, number: r.card },
+          `has been with ${r.doing} on ${m.name} for over ${RUN_RED_SECONDS / 3600} h`,
+        ),
         since: now - r.seconds,
       });
     }
