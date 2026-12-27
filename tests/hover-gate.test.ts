@@ -36,6 +36,7 @@ describe("button hovers do not stick after a tap", () => {
     ".ui-blur-toggle:hover",
     ".release-btn:hover",
     ".seg button:hover",
+    ".wc-app h3 a:hover",
     ".kinds button:hover",
     ".theme-toggle:hover",
     ".theme-toggle:hover svg.theme-i",

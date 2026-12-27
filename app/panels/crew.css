@@ -237,6 +237,15 @@
     padding-left: 10px;
     border-left: 1px solid var(--line-2);
     color: var(--text-2);
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    transition:
+      height var(--duration-glide) var(--ease-out),
+      opacity var(--duration-glide) var(--ease-out);
+    @starting-style {
+      height: 0;
+      opacity: 0;
+    }
   }
   .crew-queued-item {
     display: grid;
@@ -326,6 +335,9 @@
     }
     table.crew.settled .crew-gate .crew-step {
       transition: none;
+    }
+    .crew-queued-list {
+      transition: opacity var(--duration-glide) var(--ease-out);
     }
     .crew-machine:active {
       transform: scale(0.99);
