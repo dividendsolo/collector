@@ -31,6 +31,7 @@ import type { WorkStats } from "@/lib/server/workstats";
 import { statusPill } from "@/lib/status-colors";
 import { vendorOrder } from "@/lib/vendors";
 import { AiPanels } from "./ai";
+import { formatMoney } from "./analytics";
 import { FindCard } from "./card-search";
 import { useApi, useLive } from "./data";
 import { FocusControl } from "./focus";
@@ -362,9 +363,10 @@ function JogCredits({ j }: { j?: any }) {
     <div className="stat">
       <span className="label">Jog credits</span>
       <span className="value">
-        ${c.used.toFixed(2)}{" "}
+        {formatMoney(Math.round(c.used * 100), "usd")}{" "}
         <small>
-          used of ${c.size} · about ${c.left.toFixed(2)} left
+          used of {formatMoney(Math.round(c.size * 100), "usd")} · about {formatMoney(Math.round(c.left * 100), "usd")}{" "}
+          left
         </small>
       </span>
       <div className={`bar ${pct >= 90 ? "low" : ""}`}>
@@ -404,7 +406,7 @@ function XUsage({ x }: { x: any }) {
   const now = new Date();
   const reset = new Date(now.getFullYear(), now.getMonth() + (now.getDate() >= x.reset_day ? 1 : 0), x.reset_day);
   const c = x.credits || {};
-  const usd = (n: number) => <Money>${(+n).toFixed(2)}</Money>;
+  const usd = (n: number) => <Money>{formatMoney(Math.round(+n * 100), "usd")}</Money>;
   return (
     <div className="stats">
       {c.total == null ? null : (
