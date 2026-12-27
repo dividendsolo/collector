@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { jumpHref, jumpTargetOf, withoutJump } from "@/lib/jump";
-import { MOTION, ref } from "@/lib/motion";
 import { checkToasts, githubToasts, serviceToasts } from "@/lib/toasts";
 import { PAGE_CSS } from "./page-css";
 
@@ -62,9 +61,7 @@ describe("the toast links", () => {
 
 describe("the jump flash under reduced motion", () => {
   it("flashes the target for every user", () => {
-    expect(css.replace(/\s+/g, " ")).toContain(
-      `.jump-flash, tr.jump-flash td { animation: jump-flash ${ref(MOTION.jump)} ease-out;`,
-    );
+    expect(css.replace(/\s+/g, " ")).toContain(`.jump-flash, tr.jump-flash td { animation: jump-flash 250ms ease-out;`);
   });
 
   it("keeps the flash when a user asks for less motion, since it is colour and not movement", () => {
