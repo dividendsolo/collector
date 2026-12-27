@@ -49,6 +49,39 @@ describe("a MiniMax plan that lapsed", () => {
     expect(working.out).toBe(false);
     expect(working.plan).toBe("Coding plan");
   });
+
+  it("omits a missing percent instead of rendering undefined", () => {
+    const missing = minimaxReading({
+      base_resp: { status_code: 0, status_msg: "success" },
+      model_remains: [{ model_name: "general", current_interval_remaining_percent: 80 }],
+    });
+    expect(missing.left).toBe("80%");
+    expect(missing.detail).toBeUndefined();
+    expect(JSON.stringify(missing)).not.toContain("undefined");
+    expect(JSON.stringify(missing)).not.toContain("NaN");
+    expect(missing.windows?.[1].used).toBe(0);
+
+    const noNow = minimaxReading({
+      base_resp: { status_code: 0, status_msg: "success" },
+      model_remains: [{ model_name: "general", current_weekly_remaining_percent: 40 }],
+    });
+    expect(noNow.left).toBeUndefined();
+    expect(noNow.detail).toBeUndefined();
+    expect(noNow.windows?.[0].used).toBe(0);
+  });
+
+  it("rounds fractional percents before they reach the UI", () => {
+    const fractional = minimaxReading({
+      base_resp: { status_code: 0, status_msg: "success" },
+      model_remains: [
+        { model_name: "general", current_interval_remaining_percent: 66.67, current_weekly_remaining_percent: 33.33 },
+      ],
+    });
+    expect(fractional.left).toBe("67%");
+    expect(fractional.detail).toBe("of this 5-hour window, 33% of the week");
+    expect(fractional.windows?.[0].used).toBe(33);
+    expect(fractional.windows?.[1].used).toBe(67);
+  });
 });
 
 describe("nousNote", () => {
