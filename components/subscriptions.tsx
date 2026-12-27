@@ -20,12 +20,12 @@ export function SubscriptionsPage() {
       <section className="panel">
         <PanelHead icon="receipt" title="Subscriptions">
           <span className="count">{active.length}</span>
-          <span className="sub">from config.json</span>
-          <div className="tools">
+          <span className="sub pages-sub">from config.json</span>
+          <div className="tools pages-tools">
             <BlurToggle />
           </div>
         </PanelHead>
-        <div className="wrap">
+        <div className="wrap pages-wrap">
           <table className="subs">
             <thead>
               <tr>
@@ -45,7 +45,7 @@ export function SubscriptionsPage() {
                   <tr key={`${x.name}-${i}`}>
                     <td>{x.name}</td>
                     <td>{x.billing === "annual" ? "Annual" : "Monthly"}</td>
-                    <td className="mono">{x.renews || <span className="sub">—</span>}</td>
+                    <td className="mono">{x.renews || <span className="sub pages-sub">—</span>}</td>
                     <td className="num mono">
                       <M n={x.amount} cur={x.currency} />
                     </td>

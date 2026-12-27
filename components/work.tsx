@@ -34,8 +34,8 @@ function HeatMap() {
   return (
     <section className="panel">
       <PanelHead icon="activity" title="GitHub contributions">
-        <span className="sub">{c ? `${c.total.toLocaleString()} in the last year` : ""}</span>
-        <a className="more" href="https://github.com" target="_blank" rel="noopener">
+        <span className="sub pages-sub">{c ? `${c.total.toLocaleString()} in the last year` : ""}</span>
+        <a className="more pages-more" href="https://github.com" target="_blank" rel="noopener">
           GitHub &rarr;
         </a>
       </PanelHead>
@@ -90,18 +90,18 @@ export function WorkPage() {
       <section className="panel">
         <PanelHead icon="list" title="Open cards">
           <span className="count">{cards.length}</span>
-          <span className="sub">
+          <span className="sub pages-sub">
             {d?.error
               ? `Some statuses did not load: ${d.error}`
               : focused.active
                 ? focusCaption(focused.label, focused.outside.length)
                 : "every open card, by status"}
           </span>
-          <div className="tools">
+          <div className="tools pages-tools">
             <KindFilter cards={focused.shown} kind={kind} setKind={setKind} />
           </div>
         </PanelHead>
-        <div className="wrap">
+        <div className="wrap pages-wrap">
           <table>
             <thead>
               <tr>
@@ -124,24 +124,24 @@ export function WorkPage() {
                     </td>
                     <td className="wide">{t.title}</td>
                     <td>
-                      <span className={`pill ${statusPill(t.lane)}`}>{t.lane}</span>
+                      <span className={`pill pages-pill ${statusPill(t.lane)}`}>{t.lane}</span>
                     </td>
                     <td>
                       <PriorityPill priority={t.priority} />
                     </td>
-                    <td className="sub">{(t.labels || []).join(", ") || "—"}</td>
+                    <td className="sub pages-sub">{(t.labels || []).join(", ") || "—"}</td>
                     <td className="num">{daysAgo(t.created)}</td>
                   </tr>
                 ))
               ) : focused.active && !focused.shown.length ? (
                 <tr>
-                  <td colSpan={6} className="sub">
+                  <td colSpan={6} className="sub pages-sub">
                     {focusEmptyText(focused.label, focused.outside.length)}
                   </td>
                 </tr>
               ) : (
                 <tr>
-                  <td colSpan={6} className="sub">
+                  <td colSpan={6} className="sub pages-sub">
                     No open cards.
                   </td>
                 </tr>

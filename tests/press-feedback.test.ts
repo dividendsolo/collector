@@ -15,7 +15,7 @@ const pressed = [".btn:active:not(:disabled)", ".seg button:active", ".blur-togg
 const releasePress = ".release-btn:active:not(:disabled)";
 
 describe("a button answers the press", () => {
-  it.each([".btn", ".seg button", ".blur-toggle", ".release-btn"])("%s eases its transform", (selector) => {
+  it.each([".btn", ".seg button", ".ui-blur-toggle", ".release-btn"])("%s eases its transform", (selector) => {
     expect(rule(selector)).toContain(`transition: transform ${ref(MOTION.press)} ${ref(MOTION.easeOut)};`);
   });
 
@@ -42,6 +42,6 @@ describe("a button answers the press", () => {
   });
 
   it("the rail logo link shows the press colour", () => {
-    expect(rule(".rail .home:active")).toContain("background: var(--hover);");
+    expect(rule(".rail .app-home:active")).toContain("background: var(--hover);");
   });
 });

@@ -290,7 +290,7 @@ export function ProposalForm({
             {error}
           </p>
         ) : null}
-        <div className="wide actions">
+        <div className="wide pages-actions actions">
           <button className="btn ghost" type="button" onClick={onCancel}>
             Cancel
           </button>

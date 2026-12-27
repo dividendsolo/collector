@@ -109,7 +109,7 @@ describe("every card row and P0 row carries its kind", () => {
     ]);
     expect((row as { kind?: string }).kind).toBe("ui");
     expect(read("priority-tasks.tsx")).toMatch(
-      /className=\{`alert \$\{x\.level\}\$\{x\.kind \? ` kind-\$\{x\.kind\}` : ""\}/,
+      /className=\{`alert priority-tasks-alert \$\{x\.level\}\$\{x\.kind \? ` kind-\$\{x\.kind\}` : ""\}/,
     );
   });
 });
@@ -169,6 +169,6 @@ describe("each tinted row names its kind in a large faint word", () => {
 describe("Current work names the kind in its Status column", () => {
   it("draws the word behind the Status cell, not the task cell", () => {
     expect(css).toMatch(/#current-work tr\[class\*="kind-"\] > td\.status::after/);
-    expect(css).toMatch(/#current-work tr\[class\*="kind-"\] > td\.task::after \{\s*content: none;/);
+    expect(css).toMatch(/#current-work tr\[class\*="kind-"\] > td\.running-task::after \{\s*content: none;/);
   });
 });

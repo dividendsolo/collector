@@ -1,6 +1,6 @@
 @layer components {
   @media (min-width: 900px) {
-    .pair.fit-first > .panel:last-child {
+    .pair.fit-first > .dashboard-panel:last-child {
       contain: size;
       min-height: 100%;
     }

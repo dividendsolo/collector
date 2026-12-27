@@ -175,53 +175,53 @@
     padding: 12px 16px 0;
   }
 
-  .plans .plan-head .name {
+  .plans .plan-head .ai-name {
     font-weight: 500;
   }
 
-  .plans .stats .stat:last-child {
+  .plans .stats .ai-stat:last-child {
     border-right: 0;
   }
 
-  .plans .stats.four {
+  .plans .ai-stats.four {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .plans .stats.four .stat {
+  .plans .stats.four .ai-stat {
     border-right: 0;
     border-left: 1px solid var(--line);
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .plans .stats.four .bar {
+  .plans .stats.four .ai-bar {
     width: auto;
     max-width: 160px;
   }
 
-  .plans .stats.four .stat:nth-child(2n + 1) {
+  .plans .stats.four .ai-stat:nth-child(2n + 1) {
     border-left: 0;
   }
 
   @media (min-width: 900px) {
-    .plans .stats.four {
+    .plans .ai-stats.four {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-    .plans .stats.four .stat:nth-child(2n + 1) {
+    .plans .stats.four .ai-stat:nth-child(2n + 1) {
       border-left: 1px solid var(--line);
     }
-    .plans .stats.four .stat:first-child {
+    .plans .stats.four .ai-stat:first-child {
       border-left: 0;
     }
   }
 
-  .provider-confirm .actions {
+  .provider-confirm .ai-actions {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
     padding-top: 4px;
   }
 
-  .provider-confirm .btn.danger:disabled {
+  .provider-confirm .ai-btn.ai-danger:disabled {
     opacity: 1;
     border-color: var(--line-2);
     background: transparent;
@@ -237,7 +237,7 @@
     white-space: nowrap;
   }
   @media (max-width: 480px) {
-    .panel-head:has(.fetched) {
+    .ai-panel-head:has(.fetched) {
       flex-wrap: wrap;
       row-gap: 2px;
     }
@@ -247,16 +247,16 @@
       padding-left: 26px;
     }
   }
-  .fallback-chains .panel-head {
+  .fallback-chains .ai-panel-head {
     flex-wrap: wrap;
   }
 
-  .ai-usage .panel-head {
+  .ai-usage .ai-panel-head {
     flex-wrap: wrap;
     row-gap: 8px;
   }
 
-  .ai-usage .panel-head .tools {
+  .ai-usage .panel-head .ai-tools {
     flex-wrap: wrap;
     justify-content: flex-end;
     row-gap: 6px;
@@ -279,8 +279,8 @@
     }
   }
 
-  .fields.provider-show,
-  .fields.provider-fallback {
+  .ai-fields.provider-show,
+  .ai-fields.provider-fallback {
     transform-origin: top right;
     transition:
       opacity var(--duration-glide) var(--ease-out),
@@ -291,8 +291,8 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .fields.provider-show,
-    .fields.provider-fallback {
+    .ai-fields.provider-show,
+    .ai-fields.provider-fallback {
       @starting-style {
         transform: none;
       }

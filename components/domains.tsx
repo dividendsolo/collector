@@ -5,9 +5,9 @@ import { useApi } from "./data";
 import { Icon, PanelHead, SkelRows } from "./ui";
 
 function DaysCell({ days, warnAt, failAt }: { days: number | null; warnAt: number; failAt: number }) {
-  if (days == null) return <span className="sub">—</span>;
+  if (days == null) return <span className="sub pages-sub">—</span>;
   const cls = days <= failAt ? "failed" : days <= warnAt ? "warning" : "";
-  return cls ? <span className={`pill ${cls}`}>{days}</span> : days;
+  return cls ? <span className={`pill pages-pill ${cls}`}>{days}</span> : days;
 }
 
 export function DomainsPage() {
@@ -22,9 +22,9 @@ export function DomainsPage() {
       <section className="panel">
         <PanelHead icon="globe">
           <span className="count">{list.length}</span>
-          <span className="sub">from the public registry (RDAP or whois), checked every 12 hours</span>
+          <span className="sub pages-sub">from the public registry (RDAP or whois), checked every 12 hours</span>
         </PanelHead>
-        <div className="wrap">
+        <div className="wrap pages-wrap">
           <table>
             <thead>
               <tr>
@@ -60,9 +60,9 @@ export function DomainsPage() {
                         {x.auto_renew === true ? (
                           "On"
                         ) : x.auto_renew === false ? (
-                          <span className="pill warning">Off</span>
+                          <span className="pill pages-pill warning">Off</span>
                         ) : (
-                          <span className="sub">—</span>
+                          <span className="sub pages-sub">—</span>
                         )}
                       </td>
                       <td className="mono">{x.ssl_expires || "—"}</td>
@@ -75,11 +75,11 @@ export function DomainsPage() {
                       <td className="mono">{x.name}</td>
                       <td colSpan={7}>
                         {x.error ? (
-                          <span className="pill warning">{x.error}</span>
+                          <span className="pill pages-pill warning">{x.error}</span>
                         ) : (
                           <>
-                            <span className="pill failed">Not registered</span>{" "}
-                            <span className="sub">anyone can buy it</span>
+                            <span className="pill pages-pill failed">Not registered</span>{" "}
+                            <span className="sub pages-sub">anyone can buy it</span>
                           </>
                         )}
                       </td>
@@ -88,7 +88,7 @@ export function DomainsPage() {
                 )
               ) : (
                 <tr>
-                  <td colSpan={8} className="sub">
+                  <td colSpan={8} className="sub pages-sub">
                     No domains yet. Add them to &quot;domains&quot; in config.json.
                   </td>
                 </tr>
@@ -99,13 +99,13 @@ export function DomainsPage() {
       </section>
       {showKeys ? (
         <section className="panel" id="dom-keys">
-          <div className="panel-head">
+          <div className="panel-head pages-panel-head">
             <Icon name="globe" />
             <h2>Cloudflare key for auto-renew</h2>
-            <span className="sub mono">{cf?.key || "CLOUDFLARE_REGISTRAR_TOKEN"}</span>
-            <div className="tools">
-              <span className={`pill ${cls}`}>
-                <span className="dot" />
+            <span className="sub pages-sub mono">{cf?.key || "CLOUDFLARE_REGISTRAR_TOKEN"}</span>
+            <div className="tools pages-tools">
+              <span className={`pill pages-pill ${cls}`}>
+                <span className="dot pages-dot" />
                 {word}
               </span>
             </div>

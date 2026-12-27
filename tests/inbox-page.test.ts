@@ -33,17 +33,17 @@ describe("a leased row on the Inbox page (collector#360)", () => {
 
   it("says which agent holds the row", () => {
     expect(html).toMatch(/being handled by build-1/);
-    expect(html).not.toMatch(/<span class="sub">handled by/);
+    expect(html).not.toMatch(/<span class="sub inbox-sub">handled by/);
   });
 
   it("turns its Handled button off, so the owner and an agent never both act on one row", () => {
-    expect(html).toMatch(/<button class="btn ghost" type="button" disabled=""/);
+    expect(html).toMatch(/<button class="btn inbox-btn ghost" type="button" disabled=""/);
     expect(html).toMatch(/>Handled<\/button>/);
   });
 
   it("keeps the line inside the message cell, the cell the phone keeps too", () => {
     expect(html).toMatch(
-      /<td class="wide">deployed situation 4f2a1c<span class="sub">being handled by build-1<\/span><\/td>/,
+      /<td class="wide inbox-wide">deployed situation 4f2a1c<span class="sub inbox-sub">being handled by build-1<\/span><\/td>/,
     );
   });
 
@@ -61,7 +61,7 @@ describe("a handled row on the Inbox page (collector#360)", () => {
 
   it("names who handled it and nothing more when there is no note", () => {
     expect(draw({ handled: true, by: "the owner", handledAt: 1_763_000_600 })).toMatch(
-      /<span class="sub">handled by the owner<\/span>/,
+      /<span class="sub inbox-sub">handled by the owner<\/span>/,
     );
   });
 
@@ -84,11 +84,11 @@ describe("the agent line at 1440 and at 425 (collector#360)", () => {
   const panelRule = css.match(/^ {2}\.inbox-panel,[\s\S]*?\{[^}]*\}/m)?.[0] ?? "";
 
   it("sits on its own line under the message, at every width", () => {
-    expect(css).toMatch(/table\.inbox tr\.row td\.wide \.sub \{\s*display: block;/);
+    expect(css).toMatch(/table\.inbox tr\.row td\.wide \.inbox-sub \{\s*display: block;/);
   });
 
   it("keeps the panel's own text size, so it reads on the phone too", () => {
-    expect(panelRule).toContain(".inbox-panel .sub,");
+    expect(panelRule).toContain(".inbox-panel .inbox-sub,");
     expect(panelRule).toMatch(/font-size: 16px/);
   });
 });
@@ -114,13 +114,15 @@ describe("a message on a card on the Inbox page (collector#551)", () => {
   });
 
   it("shows the message it answers", () => {
-    expect(draw(card({ replyTo: "collector#551/9" }))).toMatch(/<span class="sub">answers collector#551\/9<\/span>/);
+    expect(draw(card({ replyTo: "collector#551/9" }))).toMatch(
+      /<span class="sub inbox-sub">answers collector#551\/9<\/span>/,
+    );
   });
 
   it("has no Handled button, since the recipient's message-read comment takes it off the queue", () => {
     const html = draw(card());
     expect(html).not.toMatch(/<button/);
-    expect(html).toMatch(/<td class="actions"><\/td>/);
+    expect(html).toMatch(/<td class="actions inbox-actions"><\/td>/);
   });
 
   it("names who read it, and the note", () => {
@@ -133,7 +135,7 @@ describe("a message on a card on the Inbox page (collector#551)", () => {
 describe("the five columns fit the panel at 1440 (collector#551)", () => {
   it("lays the table out to the panel's width, so a long message wraps instead of widening it", () => {
     expect(css).toMatch(/^ {2}table\.inbox \{[^}]*table-layout: fixed;[^}]*width: 100%;/m);
-    expect(css).toMatch(/^ {2}table\.inbox td\.wide \{[^}]*overflow-wrap: anywhere;/m);
+    expect(css).toMatch(/^ {2}table\.inbox td\.inbox-wide \{[^}]*overflow-wrap: anywhere;/m);
   });
 
   it("cuts a long sender or recipient short, and the cell's title holds the whole name", () => {

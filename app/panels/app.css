@@ -76,30 +76,30 @@
     }
   }
 
-  .rail:has(:focus-visible) .label,
+  .rail:has(:focus-visible) .app-label,
   .rail:has(:focus-visible) .tag {
     opacity: 1;
   }
 
-  .rail:has(:focus-visible) a.item::after {
+  .rail:has(:focus-visible) a.app-item::after {
     opacity: 0;
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .rail:hover .label,
+    .rail:hover .app-label,
     .rail:hover .tag {
       opacity: 1;
     }
-    .rail:hover a.item::after {
+    .rail:hover a.app-item::after {
       opacity: 0;
     }
-    .rail a.item:hover {
+    .rail a.app-item:hover {
       color: var(--text);
       background: var(--hover);
     }
   }
 
-  .rail .home {
+  .rail .app-home {
     flex: none;
     display: flex;
     align-items: center;
@@ -119,7 +119,7 @@
     white-space: nowrap;
   }
 
-  .rail .home:active {
+  .rail .app-home:active {
     background: var(--hover);
   }
 
@@ -129,7 +129,7 @@
     background: var(--line);
   }
 
-  .rail a.item {
+  .rail a.app-item {
     position: relative;
     display: flex;
     align-items: center;
@@ -142,17 +142,17 @@
     white-space: nowrap;
   }
 
-  .rail .label,
+  .rail .app-label,
   .rail .tag {
     opacity: 0;
   }
 
-  .rail a.item:active {
+  .rail a.app-item:active {
     color: var(--text);
     background: var(--hover);
   }
 
-  .rail a.item[aria-current="page"] {
+  .rail a.app-item[aria-current="page"] {
     color: var(--text);
     background: var(--panel-2);
     font-weight: 500;
@@ -164,11 +164,11 @@
     color: var(--faint);
   }
 
-  .rail .tag.hot {
+  .rail .tag.app-hot {
     color: var(--red);
   }
 
-  .rail a.item:has(.tag.fix)::after {
+  .rail a.app-item:has(.tag.fix)::after {
     content: "";
     position: absolute;
     left: 21px;
@@ -180,7 +180,7 @@
     box-shadow: 0 0 6px var(--amber);
   }
 
-  .rail a.item:has(.tag.hot)::after {
+  .rail a.app-item:has(.tag.hot)::after {
     content: "";
     position: absolute;
     left: 21px;
@@ -192,7 +192,7 @@
     box-shadow: 0 0 6px var(--red);
   }
 
-  .rail a.item:has(.tag.inbox-dot)::after {
+  .rail a.app-item:has(.tag.inbox-dot)::after {
     content: "";
     position: absolute;
     left: 21px;
@@ -208,7 +208,7 @@
     color: var(--amber);
   }
 
-  .rail a.item:has(.tag.wait)::after {
+  .rail a.app-item:has(.tag.wait)::after {
     content: "";
     position: absolute;
     left: 21px;
@@ -229,19 +229,19 @@
     background: var(--wp-tint), var(--wallpaper);
   }
 
-  .topbar .tools {
+  .topbar .app-tools {
     display: flex;
     align-items: center;
     gap: 12px;
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .rail a.item:hover svg.i {
+    .rail a.item:hover svg.app-i {
       color: var(--text);
     }
   }
 
-  .rail .home svg.i {
+  .rail .home svg.app-i {
     width: 20px;
     height: 20px;
     color: var(--blue);
@@ -254,17 +254,17 @@
     fill: var(--text);
   }
 
-  .rail a.item svg.i {
+  .rail a.item svg.app-i {
     width: 16px;
     height: 16px;
     color: var(--faint);
   }
 
-  .rail a.item:active svg.i {
+  .rail a.item:active svg.app-i {
     color: var(--text);
   }
 
-  .rail a.item[aria-current="page"] svg.i {
+  .rail a.item[aria-current="page"] svg.app-i {
     color: var(--blue);
     filter: drop-shadow(0 0 5px var(--blue));
   }

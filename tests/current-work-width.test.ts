@@ -62,7 +62,7 @@ const draw = () => {
 };
 
 const onDeckCell = (html: string) => {
-  const cells = [...html.matchAll(/<td class="status">([\s\S]*?)<\/td>/g)].map((m) => m[1]);
+  const cells = [...html.matchAll(/<td class="status running-status">([\s\S]*?)<\/td>/g)].map((m) => m[1]);
   return cells.find((c) => c.includes("on deck")) ?? "";
 };
 
@@ -82,28 +82,29 @@ describe("the Current work table's Status column (collector#99)", () => {
   });
 
   it("caps that cell, so its content wraps inside the cap instead of widening the column", () => {
-    const r = rule("#current-work td.status");
+    const r = rule("#current-work td.running-status");
     expect(r).not.toBe("");
     expect(r).toMatch(/max-width:\s*\d+px/);
     expect(r).toMatch(/white-space:\s*normal/);
   });
 
   it("breaks lines only between refs, never inside one (review on #100: `darndest#1` / `0,` read as card #1)", () => {
-    expect(rule("#current-work td.status {")).not.toMatch(/overflow-wrap|word-break/);
-    expect(rule("#current-work td.status .sub .card-tip {")).toMatch(/white-space:\s*nowrap/);
+    expect(rule("#current-work td.running-status {")).not.toMatch(/overflow-wrap|word-break/);
+    expect(rule("#current-work td.status .sub .running-card-tip {")).toMatch(/white-space:\s*nowrap/);
     const cell = onDeckCell(draw());
-    expect(cell).toMatch(/<\/span><\/span><span>, <span class="plain card-tip/);
+    expect(cell).toMatch(/<\/span><\/span><span>, <span class="plain running-plain card-tip/);
   });
-
   it("centres the status, the blocker and the on deck pill on one line, with every other cell of the row", () => {
     expect(onDeckCell(draw())).toMatch(/^<div class="work-state">/);
     expect(rule("  .work-state {")).toMatch(/display: flex;[^}]*align-items: center;/);
-    expect(rule("  .work-state .plain.card-tip {")).toMatch(/display: inline-flex;[^}]*align-items: center;/);
+    expect(rule("  .work-state .running-plain.running-card-tip {")).toMatch(
+      /display: inline-flex;[^}]*align-items: center;/,
+    );
     expect(rule("#current-work tbody td {")).toMatch(/vertical-align: middle/);
   });
 
   it("draws no kind word behind an on deck pill, which reaches over it", () => {
-    expect(rule("#current-work tr:has(.pill.deck) > td.status::after {")).toMatch(/content: none/);
+    expect(rule("#current-work tr:has(.pill.deck) > td.running-status::after {")).toMatch(/content: none/);
   });
 
   it("leaves the panel's own scroll in place: the width is fixed, the scroll bar is not hidden", () => {

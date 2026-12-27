@@ -270,14 +270,14 @@ export function GateStep({ gate, title, label: fixed }: { gate: GateProgress; ti
   const read = parts ? `${heading}: ${gate.doing}, ${parts.done} of ${parts.total} done` : `${heading}: ${gate.doing}`;
   return (
     <span
-      className="crew-gate"
+      className="crew-gate fixes-crew-gate"
       data-tip=""
       data-tip-title={title ?? "The foreman's checks"}
       data-tip-items={JSON.stringify(gateItems(gate))}
     >
       <MarqueeStep key={label} label={label} />
       <span
-        className="crew-segs"
+        className="crew-segs fixes-crew-segs"
         onAnimationIteration={(e) => {
           if (lead && (e.target as HTMLElement).dataset.check === lead) setPulse((p) => p + 1);
         }}
@@ -453,7 +453,7 @@ function CrewDoing({
           <span className="crew-live" style={{ animationDelay: livePhase(card.repo, card.number) }} />
         )}
         {r.runWait ? (
-          <span className="crew-gate waiting">
+          <span className="crew-gate waiting crew-waiting">
             <MarqueeStep label={runWait({ wait: r.runWait })} />
           </span>
         ) : gate && !batch ? (
@@ -491,24 +491,24 @@ function DoingCell({
     case "working":
       if (!r.card)
         return (
-          <td colSpan={2} className={r.wait ? "wide waiting" : "wide"}>
+          <td colSpan={2} className={r.wait ? "wide crew-wide waiting crew-waiting" : "wide crew-wide"}>
             {r.nowTitle ? <span title={r.nowTitle}>{r.now}</span> : r.now}
           </td>
         );
       return (
-        <td colSpan={1} className={r.wait ? "wide waiting" : "wide"}>
+        <td colSpan={1} className={r.wait ? "wide crew-wide waiting crew-waiting" : "wide crew-wide"}>
           <CrewDoing r={r} card={r.card} since={since} crewModel={crewModel} openQueues={openQueues} />
         </td>
       );
     case "waiting":
       if (!r.card)
         return (
-          <td colSpan={2} className="wide">
+          <td colSpan={2} className="wide crew-wide">
             {r.now}
           </td>
         );
       return (
-        <td colSpan={1} className="wide">
+        <td colSpan={1} className="wide crew-wide">
           <CrewDoing r={r} card={r.card} since={since} crewModel={crewModel} openQueues={openQueues} />
         </td>
       );
@@ -520,14 +520,17 @@ function DoingCell({
       );
     case "idle":
       return (
-        <td colSpan={2} className={notRunning(r) ? "wide" : "wide waiting"}>
+        <td colSpan={2} className={notRunning(r) ? "wide crew-wide" : "wide crew-wide waiting crew-waiting"}>
           {notRunning(r) ? <IdleRow r={r} since={since} /> : r.now}
         </td>
       );
     case "paused":
     case "unreachable":
       return (
-        <td colSpan={2} className={r.now === "unreachable" || r.now === "paused" ? "sub wide" : "wide"}>
+        <td
+          colSpan={2}
+          className={r.now === "unreachable" || r.now === "paused" ? "sub wide crew-wide" : "wide crew-wide"}
+        >
           {r.now}
         </td>
       );
@@ -605,15 +608,19 @@ function CrewLine({
               >
                 <Icon
                   name="chev"
-                  className={openQueues.has(r.key) ? "i crew-queued-chev open" : "i crew-queued-chev"}
+                  className={openQueues.has(r.key) ? "i crew-i crew-queued-chev open" : "i crew-i crew-queued-chev"}
                 />
               </button>
             ) : (
               <span className="crew-queued-slot" aria-hidden="true" />
             )}
-            <Icon key={r.icon} name={r.icon} className={`i crew-pos-${r.icon}`} />
+            <Icon key={r.icon} name={r.icon} className={`i crew-i crew-pos-${r.icon}`} />
             {fields.providerIcon ? (
-              <Icon key={fields.providerIcon} name={fields.providerIcon as IconName} className="i crew-provider" />
+              <Icon
+                key={fields.providerIcon}
+                name={fields.providerIcon as IconName}
+                className="i crew-i crew-provider"
+              />
             ) : null}
             {fields.number ? (
               <span className="crew-number" aria-hidden="true">
@@ -624,7 +631,7 @@ function CrewLine({
           </span>
         </td>
         <DoingCell r={r} since={since} crewModel={crewModel} openQueues={openQueues} />
-        {card ? <td className="kind-col" aria-hidden="true" /> : null}
+        {card ? <td className="kind-col crew-kind-col" aria-hidden="true" /> : null}
         <td>{r.machine}</td>
       </tr>
     </Fragment>
@@ -674,7 +681,7 @@ export function CrewPanel() {
             <tr>
               <th>Agent</th>
               <th>Doing now</th>
-              <th className="kind-col" />
+              <th className="kind-col crew-kind-col" />
               <th>Machine</th>
             </tr>
           </thead>
@@ -705,7 +712,7 @@ export function CrewPanel() {
           </tbody>
         </table>
       </div>
-      {noCrew ? <div className="note sub">Nothing is orchestrating these agents yet.</div> : null}
+      {noCrew ? <div className="note crew-note sub">Nothing is orchestrating these agents yet.</div> : null}
     </section>
   );
 }

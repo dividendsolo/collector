@@ -70,7 +70,7 @@ function ActionsMinutes({ a }: { a?: any }) {
     return (
       <div className="stat">
         <span className="label">Actions minutes</span>
-        <span className="sub">Could not read: {a.error}</span>
+        <span className="sub pages-sub">Could not read: {a.error}</span>
       </div>
     );
   const pct = Math.min(100, Math.round((a.used / a.limit) * 100));
@@ -111,7 +111,7 @@ function XUsage({ x }: { x: any }) {
       {c.total == null ? null : (
         <div className="stat">
           <span className="label">Credits left</span>
-          <span className={`value${c.total < 5 ? " stuck" : ""}`}>
+          <span className={`value${c.total < 5 ? " stuck pages-stuck" : ""}`}>
             {usd(c.total)}{" "}
             <small>
               {usd(c.prepaid || 0)} prepaid + {usd(c.free || 0)} free
@@ -146,7 +146,7 @@ export function ApisPage() {
       <section className="panel">
         <PanelHead icon="server" title="Vendor status">
           <span className="count">{list?.length ?? 0}</span>
-          <span className="sub" style={{ marginLeft: 8 }}>
+          <span className="sub pages-sub" style={{ marginLeft: 8 }}>
             from each vendor&apos;s status page, checked every 5 minutes
           </span>
         </PanelHead>
@@ -164,11 +164,11 @@ export function ApisPage() {
                       {v.criticality ? (
                         <>
                           {" "}
-                          <span className="pill">{v.criticality}</span>
+                          <span className="pill pages-pill">{v.criticality}</span>
                         </>
                       ) : null}
                     </div>
-                    <div className="sub">
+                    <div className="sub pages-sub">
                       <a href={v.url} target="_blank" rel="noopener">
                         {v.url.replace(/^https?:\/\//, "")}
                       </a>
@@ -177,15 +177,15 @@ export function ApisPage() {
                       const when = incidentWhen(i);
                       return (
                         <div key={k}>
-                          <div className="sub">
+                          <div className="sub pages-sub">
                             <a href={i.url} target="_blank" rel="noopener">
                               {i.name}
                             </a>{" "}
                             · {i.impact}
                           </div>
                           {when ? (
-                            <div className="sub">
-                              {i.stale ? <span className="pill warning">Stale</span> : null} {when}
+                            <div className="sub pages-sub">
+                              {i.stale ? <span className="pill pages-pill warning">Stale</span> : null} {when}
                             </div>
                           ) : null}
                         </div>
@@ -194,12 +194,12 @@ export function ApisPage() {
                   </div>
                   <div className="right">
                     {pill ? (
-                      <span className={`pill ${pill[0]}`}>
-                        <span className="dot" />
+                      <span className={`pill pages-pill ${pill[0]}`}>
+                        <span className="dot pages-dot" />
                         {pill[1]}
                       </span>
                     ) : (
-                      <span className="sub">No status feed</span>
+                      <span className="sub pages-sub">No status feed</span>
                     )}
                   </div>
                 </li>
@@ -207,7 +207,7 @@ export function ApisPage() {
             })
           ) : (
             <li>
-              <div className="sub">
+              <div className="sub pages-sub">
                 <SetUpNote text="No status pages watched yet." id="vendors" what="the status pages" />
               </div>
             </li>
@@ -221,8 +221,8 @@ export function ApisPage() {
       {state?.x ? (
         <section className="panel" id="x-limit">
           <PanelHead icon="gauge" title="X API usage">
-            <span className="sub">developer.x.com, the X wire</span>
-            <div className="tools">
+            <span className="sub pages-sub">developer.x.com, the X wire</span>
+            <div className="tools pages-tools">
               <BlurToggle />
             </div>
           </PanelHead>

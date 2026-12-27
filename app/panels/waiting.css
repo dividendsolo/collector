@@ -76,7 +76,7 @@
     }
   }
 
-  .fields.new-ticket-form {
+  .waiting-fields.new-ticket-form {
     border-top: 1px solid var(--line);
     border-bottom: 0;
   }
@@ -85,7 +85,7 @@
     color: var(--amber);
   }
 
-  .seg button.held .sub {
+  .seg button.held .waiting-sub {
     color: var(--amber);
     margin-left: 6px;
     padding-left: 6px;
@@ -97,12 +97,12 @@
     box-shadow: inset 0 0 0 1px var(--amber-line);
   }
 
-  .release-btn .i {
+  .release-btn .waiting-i {
     width: 12px;
     height: 12px;
   }
 
-  .fields.new-ticket-form {
+  .waiting-fields.new-ticket-form {
     transform-origin: top right;
     transition:
       opacity var(--duration-glide) var(--ease-out),
@@ -113,14 +113,14 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .fields.new-ticket-form {
+    .waiting-fields.new-ticket-form {
       @starting-style {
         transform: none;
       }
     }
   }
 
-  #waiting-panel .wrap.scroll {
+  #waiting-panel .waiting-wrap.waiting-scroll {
     view-transition-name: var(--view-waiting-rows);
     view-transition-group: contain;
   }
@@ -130,10 +130,10 @@
     z-index: 2;
   }
 
-  .release .pill {
+  .release .waiting-pill {
     padding-right: 0;
   }
-  .release .why {
+  .release .waiting-why {
     color: var(--red);
     font-size: 11px;
   }

@@ -69,7 +69,7 @@
     vector-effect: non-scaling-stroke;
     transition:
       transform 120ms var(--ease-out),
-      fill 120ms ease;
+      fill var(--duration-hover) ease;
   }
   .wk-dot-pt-box.imp .wk-dot-pt {
     fill: var(--pink);
@@ -133,7 +133,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .wk-dot-pt {
-      transition: none;
+      transition: fill 120ms ease;
     }
     .wk-tip {
       transition: opacity var(--duration-tip) var(--ease-out);
@@ -205,7 +205,7 @@
     display: block;
     width: 100%;
     height: 100%;
-    transition: filter 120ms ease;
+    transition: filter var(--duration-hover) ease;
   }
   .wk-bar-box:active .wk-bar {
     filter: brightness(1.25);
@@ -515,13 +515,13 @@
     background: var(--blue);
   }
 
-  .wk-win .repo-mark {
+  .wk-win .analytics-repo-mark {
     width: 14px;
     height: 14px;
     border-radius: 3px;
   }
 
-  .an-card.off {
+  .an-card.analytics-off {
     cursor: default;
   }
 
@@ -529,7 +529,7 @@
     padding-right: 24px;
   }
 
-  .an-money.off {
+  .an-money.analytics-off {
     font-size: 12px;
     color: var(--faint);
   }
@@ -555,12 +555,12 @@
     fill: var(--blue);
   }
 
-  .an-funnel td .sub {
+  .an-funnel td .analytics-sub {
     display: block;
     margin-top: 2px;
   }
 
-  .an-funnel .panel-head {
+  .an-funnel .analytics-panel-head {
     flex-wrap: wrap;
     row-gap: 2px;
   }

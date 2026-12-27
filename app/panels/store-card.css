@@ -25,7 +25,7 @@
     font-size: 12px;
     font-weight: 600;
   }
-  .card-comment .when {
+  .card-comment .store-card-when {
     font-size: 12px;
     color: var(--faint);
   }
@@ -51,11 +51,11 @@
     padding: 6px 10px;
     color: var(--muted);
   }
-  .store-card-page .brief-body {
+  .store-card-page .store-card-brief-body {
     border-top: 1px solid var(--line);
     padding-top: 14px;
   }
-  .card-comment .brief-body {
+  .card-comment .store-card-brief-body {
     border: 0;
     padding: 0;
   }
