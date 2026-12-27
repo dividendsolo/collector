@@ -38,6 +38,7 @@ describe("motion tokens", () => {
     expect(box).toContain(`border-color ${ref(MOTION.hover)} ease`);
     expect(rule(".flow-edge .flow-line")).toContain(`opacity ${ref(MOTION.hover)} ease`);
     expect(rule("table.fit .chev")).toContain(`opacity ${ref(MOTION.hover)} ease`);
+    expect(rule(".check-badge")).toContain(`background ${ref(MOTION.hover)} ease`);
   });
 
   it("runs hover, colour and fill changes on ease, leaving every transform on the entrance curve", () => {
@@ -59,7 +60,7 @@ describe("motion tokens", () => {
     expect(rule(".ch-slice")).toContain(`opacity ${ref(MOTION.hover)} ease`);
     expect(rule(".settings-tick")).toContain(`transform ${ref(MOTION.press)} ${ref(MOTION.easeOut)}`);
     expect(update).toContain(`transform ${ref(MOTION.press)} ${ref(MOTION.easeOut)}`);
-    expect(kinds).toContain(`transform 120ms ${ref(MOTION.easeOut)}`);
+    expect(kinds).toContain(`transform ${ref(MOTION.press)} ${ref(MOTION.easeOut)}`);
     expect(rule(".an-card")).toContain(`transform ${ref(MOTION.fade)} ${ref(MOTION.easeOut)}`);
     expect(css).toContain(
       `transition:\n        border-color ${ref(MOTION.fade)} ease,\n        background-color ${ref(MOTION.fade)} ease;`,

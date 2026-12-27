@@ -190,9 +190,4 @@
       overflow-wrap: anywhere;
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .ch-slice {
-      transition: none;
-    }
-  }
 }

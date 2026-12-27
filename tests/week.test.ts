@@ -251,6 +251,15 @@ describe("the Week in code page", () => {
     expect(html).not.toContain("Copy image");
   });
 
+  it("cancels an earlier Copied timer on every copy and clears it on unmount", () => {
+    const week = readFileSync(path.join(process.cwd(), "components", "week.tsx"), "utf8");
+    expect(week).toContain("const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);");
+    expect(week).toContain(
+      "clearTimeout(copiedTimer.current);\n      copiedTimer.current = setTimeout(() => setCopied(false), 2000);",
+    );
+    expect(week).toContain("useEffect(() => () => clearTimeout(copiedTimer.current), []);");
+  });
+
   it("is a page of the Work panel's own", () => {
     expect(route("#/week").page).toBe("week");
     expect(route("#/week").lit).toBe("work");
