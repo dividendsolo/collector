@@ -57,7 +57,7 @@ describe("a proposal sent with no answer", () => {
 
   it("has a row id on the Proposals page to reach", () => {
     expect(proposalRowId("0123-abc")).toBe("proposal-0123-abc");
-    expect(readFileSync("components/pages.tsx", "utf8")).toContain("id={proposalRowId(p.id)}");
+    expect(readFileSync("components/proposals.tsx", "utf8")).toContain("id={proposalRowId(p.id)}");
   });
 });
 

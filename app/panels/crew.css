@@ -54,7 +54,7 @@
     border-left-color: var(--line-2);
   }
   table.crew.settled .crew-gate .crew-step {
-    animation: crew-gate-word var(--duration-glide) var(--ease-out);
+    transition: opacity var(--duration-glide) var(--ease-out);
   }
   .crew-idle {
     display: inline-flex;
@@ -291,10 +291,22 @@
   }
   table.crew.settled .crew-step {
     display: inline-block;
-    animation: crew-step var(--duration-glide) var(--ease-out);
+    transition:
+      opacity var(--duration-glide) var(--ease-out),
+      transform var(--duration-glide) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: translateY(2px);
+    }
   }
   table.crew.settled td.position svg.i {
-    animation: crew-icon var(--duration-glide) var(--ease-out);
+    transition:
+      opacity var(--duration-glide) var(--ease-out),
+      transform var(--duration-glide) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.9);
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .crew-live {
@@ -317,10 +329,12 @@
     }
     table.crew.settled td.position svg.i,
     table.crew.settled .crew-step {
-      animation: crew-icon-fade var(--duration-glide) ease;
+      @starting-style {
+        transform: none;
+      }
     }
-    .crew-gate .crew-step {
-      animation: none;
+    table.crew.settled .crew-gate .crew-step {
+      transition: none;
     }
     .crew-queued-list {
       transition: opacity var(--duration-glide) var(--ease-out);
