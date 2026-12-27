@@ -221,11 +221,14 @@ describe("a toast that goes away", () => {
     expect(css).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*?\.toast\.leaving \{\s*transform:\s*none/);
   });
 
-  it("is dismissed when its fade ends, not on the click", () => {
+  it("is dismissed on the click, so a cancelled fade never loses it, while leaving still plays the fade", () => {
     const src = readFileSync(path.join(process.cwd(), "components", "toasts.tsx"), "utf8");
-    expect(src).not.toMatch(/onClick=\{\(\) => dismiss\(/);
+    expect(src).toMatch(
+      /onClick=\{\(\) => \(t\.acknowledges \? setAck\(t\.key, true\) : dismiss\(t\.key, t\.state\)\)\}/,
+    );
+    expect(src).not.toMatch(/dismissing/);
     expect(src).toMatch(/onTransitionEnd/);
-    expect(src).toMatch(/propertyName [!=]== "opacity"/);
-    expect(src).toMatch(/" leaving"/);
+    expect(src).toMatch(/propertyName !== "opacity" \|\| !t\.leaving\) return;/);
+    expect(src).toMatch(/\{t\.leaving \? " leaving" : ""\}/);
   });
 });

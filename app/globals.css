@@ -510,12 +510,6 @@
       opacity: 0;
     }
   }
-  @keyframes flow-count-in {
-    from {
-      opacity: 0;
-      transform: scale(0.9);
-    }
-  }
   .journey-now {
     margin: 2px 0 16px;
     padding: 0 16px;
@@ -556,6 +550,12 @@
     overflow: clip;
   }
   ::view-transition-group(waiting-head) {
+    z-index: 1;
+  }
+  ::view-transition-group(inbox-rows) {
+    overflow: clip;
+  }
+  ::view-transition-group(inbox-head) {
     z-index: 1;
   }
   @keyframes pulse {
@@ -725,6 +725,9 @@
     gap: 10px;
     padding: 14px 16px;
     color: var(--muted);
+  }
+  ::view-transition {
+    pointer-events: none;
   }
   ::view-transition-group(*) {
     animation-duration: var(--duration-glide);
