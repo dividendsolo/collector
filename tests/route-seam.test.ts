@@ -19,6 +19,7 @@ import * as settings from "@/app/api/settings/route";
 import * as ticket from "@/app/api/ticket/route";
 import * as update from "@/app/api/update/route";
 import * as walkBrief from "@/app/api/walk-brief/route";
+import * as xReplies from "@/app/api/x-replies/route";
 import { refuse } from "@/lib/server/refusal";
 import { route, write } from "@/lib/server/route";
 import { StateFileError } from "@/lib/server/state-file";
@@ -256,6 +257,7 @@ const writes: { name: string; send: (req: Request) => Promise<Response> }[] = [
   { name: "settings POST", send: settings.POST },
   { name: "ticket POST", send: ticket.POST },
   { name: "walk-brief POST", send: walkBrief.POST },
+  { name: "x-replies POST", send: xReplies.POST },
 ];
 
 describe("every write answers a body that does not parse the same way", () => {

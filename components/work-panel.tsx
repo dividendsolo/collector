@@ -66,6 +66,7 @@ export function WorkPanelView({ stats, open }: WorkPanelProps) {
                 sub={`${num(d.merged_30d)} in 30 days`}
                 href="#/history/merged"
               />
+              <Stat label="Pushed to main today" value={num(d.pushed_today)} sub={`${num(d.pushed_30d)} in 30 days`} />
               <Stat
                 label="Deploys today"
                 value={num(deployed)}

@@ -1,28 +1,60 @@
 "use client";
 
-import { Fragment, type MouseEvent, type ReactNode } from "react";
+import { createContext, Fragment, type MouseEvent, type ReactNode, useContext } from "react";
 import { type Align, type Block, type Part, parseMarkdown } from "@/lib/markdown";
 
-const BUTTONS: Record<string, string> = {
-  "Reply on X": "btn primary markdown-btn",
-  "Open the post": "btn markdown-btn",
+const REPLY = /^Reply (on X|with \d+(st|nd|rd|th) roast)$/;
+
+const buttonClass = (label: string): string | undefined => {
+  if (REPLY.test(label)) return "btn primary markdown-btn";
+  return label === "Open the post" ? "btn markdown-btn" : undefined;
 };
+
+export interface BriefRef {
+  machine: string;
+  file: string;
+}
+
+const InBrief = createContext<BriefRef | undefined>(undefined);
 
 const textOf = (parts: Part[]): string => parts.map((p) => (p.kind === "text" ? p.text : "")).join("");
 
-const openX = (e: MouseEvent<HTMLAnchorElement>) => {
-  const a = e.currentTarget;
-  if (!a.dataset.openX || e.metaKey || e.ctrlKey || e.shiftKey || location.hostname.endsWith(".ts.net")) return;
-  e.preventDefault();
-  void fetch("/api/open-x", {
+const send = (path: string, body: unknown) =>
+  void fetch(path, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ url: a.href }),
+    body: JSON.stringify(body),
+    keepalive: true,
   })
     .then(async (r) => {
       if (!r.ok) alert(((await r.json().catch(() => ({}))) as { why?: string }).why || `HTTP ${r.status}`);
     })
     .catch((err: Error) => alert(err.message));
+
+const openX = (e: MouseEvent<HTMLAnchorElement>, brief: BriefRef | undefined) => {
+  const a = e.currentTarget;
+  if (!a.dataset.openX) return;
+  if (brief) send("/api/x-replies", { ...brief, url: a.href });
+  if (e.metaKey || e.ctrlKey || e.shiftKey || location.hostname.endsWith(".ts.net")) return;
+  e.preventDefault();
+  send("/api/open-x", { url: a.href });
+};
+
+const PartLink = ({ part }: { part: Extract<Part, { kind: "link" }> }) => {
+  const brief = useContext(InBrief);
+  const label = textOf(part.parts);
+  return (
+    <a
+      className={buttonClass(label)}
+      data-open-x={REPLY.test(label) || undefined}
+      href={part.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => openX(e, brief)}
+    >
+      <Inline parts={part.parts} />
+    </a>
+  );
 };
 
 const Inline = ({ parts }: { parts: Part[] }) => (
@@ -32,20 +64,7 @@ const Inline = ({ parts }: { parts: Part[] }) => (
       if (p.kind === "break") return <br key={i} />;
       if (p.kind === "code") return <code key={i}>{p.text}</code>;
       if (p.kind === "image") return <img key={i} src={p.src} alt={p.alt} loading="lazy" decoding="async" />;
-      if (p.kind === "link")
-        return (
-          <a
-            key={i}
-            className={BUTTONS[textOf(p.parts)]}
-            data-open-x={textOf(p.parts) === "Reply on X" || undefined}
-            href={p.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={openX}
-          >
-            <Inline parts={p.parts} />
-          </a>
-        );
+      if (p.kind === "link") return <PartLink key={i} part={p} />;
       return p.kind === "bold" ? (
         <strong key={i}>
           <Inline parts={p.parts} />
@@ -175,14 +194,16 @@ const firstItems = (blocks: Block[]) => {
   });
 };
 
-export function Markdown({ text, ticks }: { text: string; ticks?: Ticks }) {
+export function Markdown({ text, ticks, brief }: { text: string; ticks?: Ticks; brief?: BriefRef }) {
   const blocks = parseMarkdown(text);
   const first = firstItems(blocks);
   return (
-    <div className="brief-body store-card-brief-body">
-      {blocks.map((block, i) => (
-        <BlockView key={i} block={block} ticks={ticks} first={first[i]} />
-      ))}
-    </div>
+    <InBrief value={brief}>
+      <div className="brief-body store-card-brief-body">
+        {blocks.map((block, i) => (
+          <BlockView key={i} block={block} ticks={ticks} first={first[i]} />
+        ))}
+      </div>
+    </InBrief>
   );
 }

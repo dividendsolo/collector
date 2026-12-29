@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { MoneyAnswer, SettingAnswer, SettingValue } from "@/lib/settings";
+import { flash } from "@/lib/toasts";
 import { useApi } from "./data";
 import { useAskedQuestion } from "./setup";
 import { PanelHead, SkelRows } from "./ui";
@@ -18,12 +19,11 @@ export function SettingsPage() {
   const asked = useAskedQuestion();
   const [saving, setSaving] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  const [why, setWhy] = useState<string | null>(null);
   const savedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(savedTimer.current), []);
   const save: Save = async (id, value) => {
     setSaving(id);
-    setWhy(null);
+    const question = data?.answers.find((one) => one.id === id)?.question ?? id;
     try {
       const r = await fetch("/api/settings", {
         method: "POST",
@@ -32,15 +32,16 @@ export function SettingsPage() {
       });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setWhy(body.why || `HTTP ${r.status}`);
+        flash("error", "Not saved", body.why || `HTTP ${r.status}`);
         return;
       }
       await mutate(body, { revalidate: false });
+      flash("good", "Saved", question);
       setSaved(id);
       clearTimeout(savedTimer.current);
       savedTimer.current = setTimeout(() => setSaved((one) => (one === id ? null : one)), 2500);
     } catch (e) {
-      setWhy(e instanceof Error ? e.message : String(e));
+      flash("error", "Not saved", e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(null);
     }
@@ -56,11 +57,6 @@ export function SettingsPage() {
       </div>
       <section className="panel">
         <PanelHead icon="gear" title="Settings" />
-        {why ? (
-          <p className="err" role="alert">
-            {why}
-          </p>
-        ) : null}
         {error ? (
           <p className="err" role="alert">
             {error.message}
@@ -109,17 +105,18 @@ function Row({
   return (
     <div className="settings-row" ref={row} data-hit={asked ? "true" : undefined}>
       <div className="settings-row-head">
-        <span className="settings-question">{answer.question}</span>
-        {busy ? <span className="settings-saved">Saving…</span> : null}
-        {saved ? (
-          <span className="settings-saved" role="status">
-            Saved
-          </span>
-        ) : null}
+        <div className="settings-question-line">
+          <span className="settings-question">{answer.question}</span>
+          {busy ? <span className="settings-saved">Saving…</span> : null}
+          {saved ? (
+            <span className="settings-saved" role="status">
+              Saved
+            </span>
+          ) : null}
+        </div>
         <span className="settings-shows">{answer.shows}</span>
       </div>
       <Control answer={answer} save={save} busy={busy} />
-      {answer.note ? <span className="settings-note">{answer.note}</span> : null}
     </div>
   );
 }

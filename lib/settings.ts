@@ -20,7 +20,6 @@ export interface SettingAnswer {
   kind: SettingKind;
   value: SettingValue;
   choices?: Choice[];
-  note?: string;
 }
 
 export const MONEY_PROVIDERS = ["stripe", "polar"] as const;

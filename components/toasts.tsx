@@ -6,12 +6,16 @@ import { type ClockZone, clockTime, timeZoneOf } from "@/lib/clock";
 import {
   aiToasts,
   checkToasts,
+  currentFlashes,
+  type Flash,
+  flashToasts,
   forgetFixed,
   githubToasts,
   noticeToasts,
   type Shown,
   serviceToasts,
   sortToasts,
+  subscribeFlashes,
   type Toast,
   visibleToasts,
   withLeaving,
@@ -56,6 +60,8 @@ function dismiss(key: string, state: string) {
 const resetsIn = (choice: ClockZone) => (reset: number) =>
   clockTime(reset * 1000, { hour: "numeric", minute: "2-digit" }, timeZoneOf(choice));
 
+const NO_FLASHES: Flash[] = [];
+
 export function Toasts() {
   const services = useServices();
   const { state } = useLive();
@@ -63,6 +69,8 @@ export function Toasts() {
   const gone = useSyncExternalStore(onDismiss, dismissed, () => NONE);
   const acks = useAcks();
   const { data: ai } = useAi();
+  const flashes = useSyncExternalStore(subscribeFlashes, currentFlashes, () => NO_FLASHES);
+  const flashed = useMemo(() => flashToasts(flashes), [flashes]);
   const machines = useMemo(
     () =>
       (state?.machines || []).map((m: any) => ({
@@ -75,15 +83,16 @@ export function Toasts() {
   const all = useMemo(
     () =>
       state?.online === false
-        ? []
+        ? flashed
         : [
             ...githubToasts(state?.github, resetsIn(zone)),
             ...noticeToasts(machines, acks),
             ...serviceToasts(services),
             ...checkToasts(machines),
             ...aiToasts(ai?.providers),
+            ...flashed,
           ],
-    [state?.online, state?.github, services, machines, acks, ai, zone],
+    [state?.online, state?.github, services, machines, acks, ai, zone, flashed],
   );
   useEffect(() => {
     if (!state) return;
@@ -116,9 +125,13 @@ export function Toasts() {
         >
           {t.noDot ? null : <span className="toast-dot" />}
           <div className="toast-body">
-            <a className="toast-title plain" href={t.href}>
-              {t.title}
-            </a>
+            {t.href ? (
+              <a className="toast-title plain" href={t.href}>
+                {t.title}
+              </a>
+            ) : (
+              <span className="toast-title">{t.title}</span>
+            )}
             {t.text ? <div className="toast-text">{t.text}</div> : null}
           </div>
           {t.action ? (

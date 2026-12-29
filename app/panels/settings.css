@@ -4,8 +4,10 @@
   }
   .settings-row {
     display: grid;
-    gap: 10px;
-    padding: 14px 16px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+    align-items: start;
+    gap: 8px 24px;
+    padding: 12px 16px;
     border-top: 1px solid var(--line);
   }
   .settings-row:first-child {
@@ -16,14 +18,17 @@
     box-shadow: inset 2px 0 0 var(--blue);
   }
   .settings-row-head {
-    position: relative;
     display: grid;
     gap: 3px;
+    min-width: 0;
+  }
+  .settings-question-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
   }
   .settings-saved {
-    position: absolute;
-    top: 0;
-    right: 0;
     font-size: 12px;
     color: var(--blue);
   }
@@ -35,15 +40,17 @@
     font-size: 12px;
     color: var(--muted);
   }
-  .settings-note {
-    font-size: 11px;
-    color: var(--faint);
-  }
   .settings-control {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     align-items: center;
+    min-width: 0;
+  }
+  .settings-control .settings-select {
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 0;
   }
   .settings-tick {
     display: inline-flex;
@@ -99,6 +106,8 @@
     flex-wrap: wrap;
     gap: 8px;
     align-items: flex-start;
+    width: 100%;
+    min-width: 0;
   }
   .settings-field input,
   .settings-field textarea,
@@ -112,11 +121,11 @@
     min-width: 0;
   }
   .settings-field input {
-    flex: 1 1 240px;
+    flex: 1 1 0;
     height: 28px;
   }
   .settings-field textarea {
-    flex: 1 1 320px;
+    flex: 1 1 0;
     resize: vertical;
     line-height: 1.5;
   }
@@ -147,6 +156,7 @@
   }
   @media (max-width: 640px) {
     .settings-row {
+      grid-template-columns: minmax(0, 1fr);
       padding: 12px;
     }
     .settings-field input,
