@@ -22,7 +22,7 @@ one links to the page that shows it in full.
 - `dashboard.running`: the Current work panel and its columns, "No open work
   and nothing running." with nothing running.
 - `dashboard.work`: the Work panel: Open cards, Closed today, Closed in 30
-  days, PRs merged today, Deploys today, and the "All cards →" link.
+  days, Pushed to main today, Pushed in 30 days, Deploys today, and the "All cards →" link.
 - `dashboard.waiting`: the Waiting on you panel: its filter, its columns and
   "Nothing waits on you.", with the "New card" button under it.
 - `dashboard.limits`: the Jog and GitHub limits panel and its "All APIs →"
