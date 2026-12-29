@@ -102,7 +102,9 @@ function Row({
 }) {
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (asked) row.current?.scrollIntoView({ block: "center" });
+    if (!asked) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
   }, [asked]);
   return (
     <div className="settings-row" ref={row} data-hit={asked ? "true" : undefined}>

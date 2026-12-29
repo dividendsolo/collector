@@ -116,7 +116,7 @@ describe("starting a card's action", () => {
     const args = cardTmuxArgs({ action: "session", yolo: false }, prompt);
     expect(args[0]).toBe("split-window");
     expect(args.at(-1)).toBe(prompt);
-    expect(args.at(-2)).toContain("exec pi --provider claude-code --model claude-opus-5-5");
+    expect(args.at(-2)).toContain("exec pi --provider claude-code --model claude-opus-5-6");
   });
 
   it("builds a tmux pane command for the Hermes action and its yolo switch", () => {
@@ -164,7 +164,7 @@ describe("starting a card's action", () => {
         recorded.push(session),
       now: 200,
     } as never);
-    expect(calls[0].join(" ")).toContain("exec pi --provider claude-code --model claude-opus-5-5");
+    expect(calls[0].join(" ")).toContain("exec pi --provider claude-code --model claude-opus-5-6");
     expect(calls[0].join(" ")).toContain("Work on card acme/app#7");
     expect(cardSessionKey(target)).toBe("card/app#7");
     expect(recorded).toEqual([{ repo: "app", number: 7, action: "session", name: "Pi", at: 200 }]);

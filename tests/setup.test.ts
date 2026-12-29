@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -7,6 +8,7 @@ import { YoutubePanel } from "@/components/analytics";
 import { JogMinutes } from "@/components/limits";
 import { ServiceHealthPanel } from "@/components/services";
 import { SetUp, SetUpNote } from "@/components/setup";
+import { launchAgent } from "@/lib/server/agents";
 import { settingsView } from "@/lib/server/settings";
 import { answerAsked, setupHref } from "@/lib/setup";
 
@@ -100,5 +102,28 @@ describe("an empty panel's setup line", () => {
   it("leaves the empty Services panel's sentence whole for the reader", () => {
     const html = renderToStaticMarkup(createElement(ServiceHealthPanel, { svc: [] }));
     expect(html).toContain(">No services in config.json yet.<");
+  });
+});
+
+describe("a launch that needs the agent setting", () => {
+  it("names the agent Settings row when no agent CLI is installed", async () => {
+    const pathEnv = process.env.PATH;
+    const isolated = process.env.COLLECTOR_AGENT_SETTING;
+    process.env.PATH = "";
+    process.env.COLLECTOR_AGENT_SETTING = path.join(os.tmpdir(), "collector-no-agent-setting.json");
+    try {
+      const r = await launchAgent("prompt", os.tmpdir(), "test");
+      expect(r).toMatchObject({ ok: false, setUp: "agent" });
+      expect(r.ok ? "" : r.why).toContain("No agent CLI is installed on this Mac");
+    } finally {
+      process.env.PATH = pathEnv;
+      process.env.COLLECTOR_AGENT_SETTING = isolated;
+    }
+  });
+
+  it("points at an answer the Settings page really asks", () => {
+    const asked = new Set(settingsView({}, {}).map((answer) => answer.id));
+    expect(asked).toContain("agent");
+    expect(setupHref("agent")).toBe("#/settings?answer=agent");
   });
 });

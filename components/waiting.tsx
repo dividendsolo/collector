@@ -22,6 +22,7 @@ import { useApi, useLive } from "./data";
 import { useFixes } from "./fixes";
 import { KindFilter, useKindFilter } from "./kind-filter";
 import { RepoCard } from "./repo-mark";
+import { SetUpNote } from "./setup";
 import { useSide } from "./side";
 import { Icon, PanelHead, Pill, PriorityPill, SkelRows } from "./ui";
 
@@ -118,9 +119,11 @@ function TriagePill({ t }: { t: WaitingRow }) {
   const mine = open?.card?.repo === card.repo && open?.card?.number === card.number;
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState("");
+  const [setUp, setSetUp] = useState("");
   const click = async () => {
     setBusy(true);
     setWhy("");
+    setSetUp("");
     try {
       const r = await fetch("/api/debug-fix", {
         method: "POST",
@@ -129,7 +132,10 @@ function TriagePill({ t }: { t: WaitingRow }) {
       });
       const body = await r.json().catch(() => ({}));
       if (r.ok) await mutate();
-      else setWhy(body.why || `failed (${r.status})`);
+      else {
+        setWhy(body.why || `failed (${r.status})`);
+        setSetUp(body.setUp || "");
+      }
     } catch (e) {
       setWhy((e as Error).message);
     }
@@ -157,7 +163,13 @@ function TriagePill({ t }: { t: WaitingRow }) {
           </button>
         ) : null}
       </Pill>
-      {why ? <span className="why waiting-why">{why}</span> : null}
+      {why ? (
+        setUp ? (
+          <SetUpNote text={why} id={setUp} what="the agent" />
+        ) : (
+          <span className="why waiting-why">{why}</span>
+        )
+      ) : null}
     </span>
   );
 }

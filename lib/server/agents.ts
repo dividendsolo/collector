@@ -171,12 +171,17 @@ export async function launchAgent(
   cwd: string,
   title: string,
   env?: Record<string, string>,
-): Promise<{ ok: true; pane: string } | { ok: false; why: string }> {
+): Promise<{ ok: true; pane: string } | { ok: false; why: string; setUp?: string }> {
   const setting = readAgentSetting();
   const agent = AGENTS.find((a) => a.id === setting.agent) ?? installedAgents()[0];
-  if (!agent) return { ok: false, why: "No agent CLI is installed on this Mac: install Claude Code, Codex or Hermes." };
+  if (!agent)
+    return {
+      ok: false,
+      why: "No agent CLI is installed on this Mac: install Claude Code, Codex or Hermes.",
+      setUp: "agent",
+    };
   const bin = binOnPath(agent.bin);
-  if (!bin) return { ok: false, why: `${agent.label} is not on PATH on this Mac.` };
+  if (!bin) return { ok: false, why: `${agent.label} is not on PATH on this Mac.`, setUp: "agent" };
 
   if (setting.where === "app:t3") {
     const app = installedApps().find((a) => a.id === "t3");
@@ -230,7 +235,7 @@ export async function launchAgent(
   const terminal = onMac
     ? (installedTerminals().find((t) => setting.where === `terminal:${t.id}`) ?? installedTerminals()[0])
     : (installedTerminals().find((t) => setting.where === `terminal:${t.id}`) ?? installedTerminals()[0]);
-  if (!terminal) return { ok: false, why: "No terminal app was found on this machine." };
+  if (!terminal) return { ok: false, why: "No terminal app was found on this machine.", setUp: "agent" };
 
   const quotedArgs = agent.args(prompt).map(shellQuote).join(" ");
   const exports = Object.entries(env ?? {})
@@ -257,7 +262,7 @@ export async function launchAgent(
     const res = spawnSync(terminal.bin, ["-e", file], { stdio: "ignore" });
     if (res.error) return { ok: false, why: `Could not open ${terminal.label}.` };
   } else {
-    return { ok: false, why: "No terminal app was found on this machine." };
+    return { ok: false, why: "No terminal app was found on this machine.", setUp: "agent" };
   }
   return { ok: true, pane: "window" };
 }

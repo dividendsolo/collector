@@ -35,6 +35,7 @@ import {
 import { useLive } from "./data";
 import { useKinds } from "./kinds-context";
 import { RepoCard, RepoMark } from "./repo-mark";
+import { SetUpNote } from "./setup";
 import { useSide } from "./side";
 import { Dash, Icon, PanelHead, Pill, SkelRows } from "./ui";
 
@@ -295,11 +296,13 @@ function StartButton({ card, start }: { card: NonNullable<WorkRow["card"]>; star
   const { tick } = useLive();
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState("");
+  const [setUp, setSetUp] = useState("");
   const label = cardStartLabel(start);
   const title = `${label} on ${card.repo}#${card.number}`;
   const click = async () => {
     setBusy(true);
     setWhy("");
+    setSetUp("");
     try {
       const r = await fetch("/api/card-start", {
         method: "POST",
@@ -308,7 +311,10 @@ function StartButton({ card, start }: { card: NonNullable<WorkRow["card"]>; star
       });
       const body = await r.json().catch(() => ({}));
       if (r.ok) tick();
-      else setWhy(body.why || `failed (${r.status})`);
+      else {
+        setWhy(body.why || `failed (${r.status})`);
+        setSetUp(body.setUp || "");
+      }
     } catch (e) {
       setWhy((e as Error).message);
     }
@@ -316,7 +322,13 @@ function StartButton({ card, start }: { card: NonNullable<WorkRow["card"]>; star
   };
   return (
     <span className="card-start">
-      {why ? <span className="why running-why">{why}</span> : null}
+      {why ? (
+        setUp ? (
+          <SetUpNote text={why} id={setUp} what="the agent" />
+        ) : (
+          <span className="why running-why">{why}</span>
+        )
+      ) : null}
       <button
         type="button"
         className="btn running-btn"
