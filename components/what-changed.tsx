@@ -60,7 +60,7 @@ export function WhatChanged({
   if (!brief)
     return (
       <>
-        <Markdown text={text} ticks={ticks} />
+        <Markdown text={text} ticks={ticks} brief={machine && file ? { machine, file } : undefined} />
         {truncated ? <CutOff /> : null}
       </>
     );
