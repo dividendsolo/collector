@@ -336,7 +336,7 @@ const FOREMAN_STEPS: Record<string, keyof typeof TIPS> = { verifying: "verify", 
 const cadence = (job: Job) =>
   /^every 60m$/i.test(job.schedule_raw || "") ? "hourly" : schedule(job.schedule_raw || job.schedule);
 const filled = (job: Job | undefined) =>
-  [job?.agent ? "agent" : "script", job ? cadence(job) : ""].filter(Boolean).join(", ");
+  [job?.agent ? "agent" : "script", job?.schedule_raw || job?.schedule ? cadence(job) : ""].filter(Boolean).join(", ");
 const clock = (when: string) => clockTime(when, { hour: "numeric", minute: "2-digit" });
 type RowTimes = { last?: string; next?: string };
 const times = (job: Job | undefined): RowTimes => ({
