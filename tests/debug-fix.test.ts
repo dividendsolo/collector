@@ -174,7 +174,7 @@ describe("the pane's pi", () => {
     const a = tmuxArgs("/Users/me", "fix it");
     const cmd = a.slice(a.indexOf("-F") + 2);
     expect(cmd.slice(0, 2)).toEqual(["/bin/zsh", "-lc"]);
-    expect(cmd[2]).toContain("exec pi --provider claude-code --model claude-opus-5-5 --session-dir ");
+    expect(cmd[2]).toContain("exec pi --provider claude-code --model claude-opus-5-6 --session-dir ");
     expect(cmd[2]).toContain(".pi/agent/sessions/collector/pane-");
     expect(cmd.at(-1)).toBe("fix it");
   });
@@ -194,7 +194,7 @@ describe("the pane's pi", () => {
       encoding: "utf8",
     });
     expect(r.stdout.trim()).toBe(
-      `pi ran: --provider claude-code --model claude-opus-5-5 --session-dir ${home}/.pi/agent/sessions/collector/pane-12 the prompt`,
+      `pi ran: --provider claude-code --model claude-opus-5-6 --session-dir ${home}/.pi/agent/sessions/collector/pane-12 the prompt`,
     );
   });
 });
