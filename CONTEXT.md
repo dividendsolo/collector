@@ -6,6 +6,9 @@ history. A rule a test already enforces does not go here.
 ## Commands
 
 - `bun run check` is the whole check.
+- `bun run verify <the diff's test files>` is the pre-commit chain: `typecheck`, `lint`, the named Vitest files and `build`
+  run in parallel. It replaces the serial `bun run typecheck && bun run lint && bun x vitest run <files> && bun run build`.
+  `bun run check` and `.githooks/pre-push` stay unchanged.
 - A push to `main` runs that check first and is blocked while it fails. Turn it on once per clone:
   `git config core.hooksPath .githooks`.
 

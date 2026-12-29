@@ -95,9 +95,9 @@ describe("the parallel verify runner", () => {
     expect(rebuild.include).toContain(".next-verify/types/**/*.ts");
   });
 
-  it("is wired as package.json scripts.verify and named in AGENTS.md", () => {
+  it("is wired as package.json scripts.verify and named in CONTEXT.md", () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
     expect(pkg.scripts.verify).toBe("bun scripts/verify.ts");
-    expect(readFileSync(join(ROOT, "AGENTS.md"), "utf8")).toContain("bun run verify");
+    expect(readFileSync(join(ROOT, "CONTEXT.md"), "utf8")).toContain("bun run verify");
   });
 });
