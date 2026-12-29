@@ -335,7 +335,8 @@ const FOREMAN_STEPS: Record<string, keyof typeof TIPS> = { verifying: "verify", 
 
 const cadence = (job: Job) =>
   /^every 60m$/i.test(job.schedule_raw || "") ? "hourly" : schedule(job.schedule_raw || job.schedule);
-const filled = (job: Job) => `${job.agent ? "agent" : "script"}, ${cadence(job)}`;
+const filled = (job: Job | undefined) =>
+  [job?.agent ? "agent" : "script", job ? cadence(job) : ""].filter(Boolean).join(", ");
 const clock = (when: string) => clockTime(when, { hour: "numeric", minute: "2-digit" });
 type RowTimes = { last?: string; next?: string };
 const times = (job: Job | undefined): RowTimes => ({
@@ -545,9 +546,11 @@ function machineRows(m: CrewMachine, nowMs: number): CrewRow[] {
   const launchd = (j: Job) => j.scheduler === "launchd";
   const foreman = jobs.find((j) => j.name === "foreman" && (j.profile === "default" || launchd(j)));
   const waitingProfile = typeof crew?.waiting_profile === "string" ? crew.waiting_profile : null;
+  const systemd = (j: Job) => j.scheduler === "systemd";
   const waiting = waitingProfile
-    ? jobs.find((j) => j.profile === waitingProfile || (launchd(j) && j.name === waitingProfile))
+    ? jobs.find((j) => j.profile === waitingProfile || ((launchd(j) || systemd(j)) && j.name === waitingProfile))
     : undefined;
+  const waitingBatch = down ? null : batchNow(crew?.waiting, nowMs);
   const base = (
     position: string,
     tip: string,
@@ -698,16 +701,16 @@ function machineRows(m: CrewMachine, nowMs: number): CrewRow[] {
         ...(replay || gh || (said && !said.quiet) ? {} : rowTime),
       });
   }
-  if (waiting) {
-    const run = down ? null : liveRun(waiting);
-    const launchdRunning = !down && waiting.state === "running";
-    const startedAt = launchdRunning && waiting.last_run_at ? Date.parse(waiting.last_run_at) : Number.NaN;
+  if (waiting || waitingBatch) {
+    const run = down || !waiting ? null : liveRun(waiting);
+    const launchdRunning = !down && waiting?.state === "running";
+    const startedAt = launchdRunning && waiting?.last_run_at ? Date.parse(waiting.last_run_at) : Number.NaN;
     const elapsed = run
       ? runElapsed(run, nowMs)
       : Number.isFinite(startedAt)
         ? duration(Math.max(0, (nowMs - startedAt) / 1000))
         : null;
-    const batch = down ? null : batchNow(crew?.waiting, nowMs);
+    const batch = waitingBatch;
     const active = Boolean(batch || run || launchdRunning);
     const rowTime = batch || run ? {} : times(waiting);
     const rowBase = (now: string) => base("waiting crew", TIPS.waiting, filled(waiting), `${name}-waiting crew`, now);

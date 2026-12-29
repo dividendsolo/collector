@@ -218,6 +218,51 @@ describe("the foreman and waiting crew rows stay when their jobs run from launch
   });
 });
 
+describe("the waiting crew row on a machine that runs it from a systemd timer", () => {
+  const timer = {
+    scheduler: "systemd",
+    id: "waiter.timer",
+    name: "waiter",
+    schedule: "",
+    agent: false,
+    last_run_at: null,
+    next_run_at: null,
+  };
+  const live = {
+    repo: "situation",
+    card: 920,
+    step: "triaging",
+    doing: "situation#920",
+    checks: ["situation#920", "situation#921"],
+    at: 0,
+    since: NOW / 1000 - 60,
+    stepSince: NOW / 1000 - 60,
+  };
+  const row = (jobs: object[], waiting?: object) =>
+    crewRows(
+      [
+        { name: "buildbox", jobs, crew: { paused: false, slots: [], waiting_profile: "waiter", waiting } },
+      ] as unknown as CrewMachine[],
+      NOW,
+    ).find((r) => r.position === "waiting crew");
+
+  it("shows the crew between runs", () => {
+    expect(row([timer])).toMatchObject({ state: "idle", filledBy: "script" });
+  });
+
+  it("shows the card of a live run", () => {
+    expect(row([timer], live)).toMatchObject({ state: "working", card: { repo: "situation", number: 920 } });
+  });
+
+  it("shows a live run whose timer is off", () => {
+    expect(row([], live)).toMatchObject({ state: "working", card: { repo: "situation", number: 920 } });
+  });
+
+  it("shows no crew where there is no job and no live run", () => {
+    expect(row([])).toBeUndefined();
+  });
+});
+
 describe("the long-running foreman's row says what it is doing, not its last run (the owner, 2026-12-16)", () => {
   const nowS = NOW / 1000;
   const foremanRow = (foreman: object) =>
