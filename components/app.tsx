@@ -14,6 +14,7 @@ import { vendorHit } from "@/lib/vendors";
 import { useAcks } from "./acks";
 import { AgentPage, AgentsPage } from "./agents";
 import { AnalyticsPage, AnalyticsSitePage } from "./analytics";
+import { ApisPage, useVendors } from "./apis";
 import { BriefPage, BriefsPage, useBriefs } from "./briefs";
 import { CardTip } from "./card-tip";
 import { ClockToggle, useClockZone } from "./clock";
@@ -22,14 +23,15 @@ import { CrewPage } from "./crew-page";
 import { CronPage, JobPage } from "./cron";
 import { Dashboard, useWaiting } from "./dashboard";
 import { LiveProvider, useApi, useLive } from "./data";
+import { DomainsPage } from "./domains";
 import { Edition } from "./edition";
 import { FlowPage } from "./flow";
 import { HistoryPage, historyPage, historyTitle } from "./history";
 import { InboxPage, useInbox } from "./inbox";
 import { useJump } from "./jump";
 import { NetworkPage } from "./network";
-import { ApisPage, DomainsPage, ProposalsPage, SubscriptionsPage, useVendors, WorkPage } from "./pages";
 import { KeysPage, ProjectPage, ProjectsPage, useProjects } from "./projects";
+import { ProposalsPage } from "./proposals";
 import { RepoCard } from "./repo-mark";
 import { RoastPage } from "./roast";
 import { runningTipProps, useRunning } from "./running";
@@ -38,12 +40,14 @@ import { SettingsPage } from "./settings";
 import { SideProvider } from "./side";
 import { StoreBar } from "./store-bar";
 import { CardPage } from "./store-card";
+import { SubscriptionsPage } from "./subscriptions";
 import { ThemeToggle } from "./theme";
 import { Toasts } from "./toasts";
 import { Icon, type IconName, Sprite } from "./ui";
 import { UpdateNotice } from "./update-notice";
 import { useWallpaper } from "./wallpaper";
 import { WeekPage } from "./week";
+import { WorkPage } from "./work";
 
 const crumbLine = (...parts: string[]) => <>{parts.join(" / ")}</>;
 
@@ -393,7 +397,7 @@ export function runningTag(running: { wait?: unknown }[] | null | undefined): Ta
 }
 
 export const tagClass = (t?: Tag) =>
-  `tag${t?.hot ? " hot" : ""}${t?.dot ? " inbox-dot" : ""}${t?.wait ? " wait" : ""}${t?.fix ? " fix" : ""}`;
+  `tag${t?.hot ? " hot app-hot" : ""}${t?.dot ? " inbox-dot" : ""}${t?.wait ? " wait" : ""}${t?.fix ? " fix" : ""}`;
 
 function useTags(): Record<string, Tag> {
   const { state } = useLive();
@@ -431,9 +435,9 @@ export function RailItem({ item, tag, lit }: { item: (typeof NAV)[number]; tag?:
   return (
     <>
       {item.sep ? <div className="sep" role="separator" /> : null}
-      <a className="item" href={item.href} aria-current={lit === item.page ? "page" : undefined} {...tag?.tip}>
+      <a className="item app-item" href={item.href} aria-current={lit === item.page ? "page" : undefined} {...tag?.tip}>
         <Icon name={item.icon} />
-        <span className="label">{item.label}</span>
+        <span className="label app-label">{item.label}</span>
         {item.tag ? <span className={tagClass(tag)}>{tag?.text}</span> : null}
       </a>
     </>
@@ -485,7 +489,7 @@ function Topbar({ r }: { r: Route }) {
           <Crumb r={r} />
         </span>
       </div>
-      <div className="tools">
+      <div className="tools app-tools">
         <div className={liveClass} id="live">
           <span id="updated">{updated}</span>
         </div>

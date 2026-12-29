@@ -137,7 +137,7 @@ describe("the hover card's title, which covers the row's favicon", () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { TipTitle } = await import("@/components/card-tip");
     const html = renderToStaticMarkup(createElement(TipTitle, { title: "Fix it", repo: "agent-stack" }));
-    expect(html).toContain('class="repo-mark"');
+    expect(html).toContain('class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark"');
     expect(html).toContain('src="/api/repo-icon/agent-stack?v=2"');
     expect(html.indexOf("repo-mark")).toBeLessThan(html.indexOf("Fix it"));
     expect(html).toContain("Fix it");

@@ -90,7 +90,7 @@ describe("the board filters to the focus", () => {
 });
 
 describe("the board component reads the one focus value", () => {
-  const source = readFileSync(path.join(process.cwd(), "components", "pages.tsx"), "utf8");
+  const source = readFileSync(path.join(process.cwd(), "components", "work.tsx"), "utf8");
 
   it("reads /api/focus and filters the open-card board through focusCards", () => {
     expect(source).toMatch(/useApi<Focus>\("\/api\/focus"\)/);

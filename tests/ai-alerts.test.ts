@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { moneyParts, resetText } from "@/lib/format";
+import { priorityRows } from "@/lib/priority";
 import { claudeReading, nousReading } from "@/lib/server/ai";
 import { warnings } from "@/lib/server/warnings";
 import { aiToasts, creditBar, visibleToasts } from "@/lib/toasts";
@@ -226,7 +227,9 @@ describe("the Nous plan limits and their on-top-up bar", () => {
 
   it("puts usage that ran out at the top of Priority tasks, above everything else that broke", () => {
     const services = [{ name: "Quarry", status: "down", error: "HTTP 502", url: "https://p.test" }];
-    const rows = warnings({ ...base, services, ai: [nous(9987, true, 0), row("minimax", false)] });
+    const rows = priorityRows({
+      warnings: warnings({ ...base, services, ai: [nous(9987, true, 0), row("minimax", false)] }),
+    }).live;
     expect(rows[0]).toMatchObject({ group: "limits", level: "error", url: "https://nous.example" });
     expect(rows[0].text).toMatch(/^Hermes usage ran out: stopped until the daily limit resets/);
     expect(rows[1].text).toContain("Quarry is down");

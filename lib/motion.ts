@@ -11,6 +11,7 @@ export const MOTION = {
   press: { css: "--duration-press", value: "160ms" },
   glide: { css: "--duration-glide", value: "200ms" },
   handoff: { css: "--duration-handoff", value: "240ms" },
+  flash: { css: "--duration-flash", value: "250ms" },
   live: { css: "--duration-live", value: "2s" },
   jump: { css: "--duration-jump", value: "1.6s" },
 } as const satisfies Record<string, MotionToken>;
@@ -26,6 +27,7 @@ export const TRANSITION = {
   waitingRows: { css: "--view-waiting-rows", value: "waiting-rows" },
   waitingHead: { css: "--view-waiting-head", value: "waiting-head" },
   ackedRule: { css: "--view-acked-rule", value: "acked-rule" },
+  proposalLanes: { css: "--view-proposal-lanes", value: "proposal-lanes" },
   inboxRows: { css: "--view-inbox-rows", value: "inbox-rows" },
   inboxHead: { css: "--view-inbox-head", value: "inbox-head" },
 } as const satisfies Record<string, MotionToken>;

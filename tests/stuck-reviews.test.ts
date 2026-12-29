@@ -42,7 +42,7 @@ describe("the Priority tasks row for a review the foreman could not release", ()
 
   it("shows a card still in code-review an hour after the foreman released it", () => {
     const [row] = at([card]);
-    expect(row.text).toBe("has waited 2 h for a reviewer: the last one stopped on workmac");
+    expect(row.text).toBe("collector#250 has waited 2 h for a reviewer: the last one stopped on workmac");
     expect(row.cardRef).toEqual({ repo: "collector", number: 250 });
     expect(row.level).toBe("warn");
   });

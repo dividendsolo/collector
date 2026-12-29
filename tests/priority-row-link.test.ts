@@ -27,7 +27,7 @@ describe("a row's age on a phone", () => {
   it("sits at the right edge when the row has no button", async () => {
     const css = PAGE_CSS;
     expect(css).toMatch(
-      /\.alert > :not\(\.act\) \+ \.since \{\s*flex: 1 0 100%;\s*margin-left: 0;\s*text-align: right;/,
+      /\.alert > :not\(\.act\) \+ \.priority-tasks-since \{\s*flex: 1 0 100%;\s*margin-left: 0;\s*text-align: right;/,
     );
   });
 });

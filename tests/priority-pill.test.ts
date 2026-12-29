@@ -10,9 +10,15 @@ const html = (priority?: string) => renderToStaticMarkup(createElement(PriorityP
 
 describe("every priority sits in the same pill, so P0, P1 and P2 line up", () => {
   it("draws P0 red and P1 and P2 in the plain pill of the same shape", () => {
-    expect(html("P0")).toBe('<span class="pill failed">P0</span>');
-    expect(html("P1")).toBe('<span class="pill">P1</span>');
-    expect(html("P2")).toBe('<span class="pill">P2</span>');
+    expect(html("P0")).toBe(
+      '<span class="pill card-tip-pill cron-pill journey-pill network-pill pages-pill projects-pill running-pill waiting-pill failed">P0</span>',
+    );
+    expect(html("P1")).toBe(
+      '<span class="pill card-tip-pill cron-pill journey-pill network-pill pages-pill projects-pill running-pill waiting-pill">P1</span>',
+    );
+    expect(html("P2")).toBe(
+      '<span class="pill card-tip-pill cron-pill journey-pill network-pill pages-pill projects-pill running-pill waiting-pill">P2</span>',
+    );
   });
 
   it("shows a dash, with no pill, for a card with no priority", () => {
@@ -20,7 +26,7 @@ describe("every priority sits in the same pill, so P0, P1 and P2 line up", () =>
   });
 
   it("is the one way the dashboard and the tickets page draw a priority", () => {
-    for (const f of ["waiting.tsx", "pages.tsx"]) {
+    for (const f of ["waiting.tsx", "work.tsx"]) {
       expect(src(f)).toContain("<PriorityPill priority={t.priority} />");
       expect(src(f)).not.toMatch(/<span className="mono">\{t\.priority/);
     }

@@ -102,7 +102,9 @@ function Row({
 }) {
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (asked) row.current?.scrollIntoView({ block: "center" });
+    if (!asked) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
   }, [asked]);
   return (
     <div className="settings-row" ref={row} data-hit={asked ? "true" : undefined}>
@@ -136,7 +138,7 @@ function Control({ answer, save, busy }: { answer: SettingAnswer; save: Save; bu
             disabled={busy}
             onClick={() => save(answer.id, !on)}
           >
-            <span className="dot" />
+            <span className="dot settings-dot" />
             {on ? "On" : "Off"}
           </button>
         </div>
@@ -240,7 +242,7 @@ function Money({ answer, save, busy }: { answer: SettingAnswer; save: Save; busy
     <div className="settings-money">
       {rows.map((row) => (
         <div className="settings-money-row" key={`${row.repo}-${row.provider}`}>
-          <span className="mono">{row.repo}</span>
+          <span className="mono settings-mono">{row.repo}</span>
           <select
             className="settings-select"
             aria-label={`${row.repo} takes payments through`}
@@ -256,7 +258,7 @@ function Money({ answer, save, busy }: { answer: SettingAnswer; save: Save; busy
             <option value="stripe">Stripe</option>
             <option value="polar">Polar</option>
           </select>
-          <span className="mono sub">{row.key}</span>
+          <span className="mono settings-mono sub">{row.key}</span>
           <button
             className="btn ghost"
             type="button"

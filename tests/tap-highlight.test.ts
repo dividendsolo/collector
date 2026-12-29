@@ -6,7 +6,7 @@ const css = PAGE_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
 const preludes = [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1].split(",").map((s) => s.trim().replace(/\s+/g, " ")));
 
 const notTapTargets = [".rail:hover", "tbody tr:hover", ".flow-box:hover"];
-const pressOwnedByButtonCard = [".btn", ".seg button", ".blur-toggle", ".release-btn"];
+const pressOwnedByButtonCard = [".btn", ".seg button", ".ui-blur-toggle", ".release-btn"];
 
 const needsPressTwin = (selector: string) =>
   selector.includes(":hover") &&

@@ -24,7 +24,7 @@ describe("a Priority tasks row's copy column keeps its fixed width and marquees 
 
   it("draws every row's copy inside the marquee", () => {
     expect(priorityTasks).toContain(
-      'className={x.tip ? "row-copy row-tip" : tipCard ? "row-copy card-tip" : "row-copy"}',
+      'x.tip ? "row-copy row-tip" : tipCard ? "row-copy card-tip priority-tasks-card-tip" : "row-copy"',
     );
     expect(priorityTasks).toContain("<Marquee label={rowLabel(x)} tip={!tipCard && !x.tip}>");
   });
@@ -37,9 +37,9 @@ describe("a Priority tasks row's copy column keeps its fixed width and marquees 
     expect(globals).toMatch(/@keyframes marquee-slide \{/);
   });
 
-  it("stops the marquee under reduced motion", () => {
+  it("stops the marquee for reduced-motion users", () => {
     expect(PAGE_CSS).toMatch(
-      /@media \(prefers-reduced-motion: reduce\) \{\s*\.marquee\.overflow \.marquee-track \{\s*animation: none;/,
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.marquee\.overflow \.marquee-track \{\s*animation: none;\s*\}\s*\}/,
     );
   });
 

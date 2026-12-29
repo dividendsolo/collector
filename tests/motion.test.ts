@@ -34,10 +34,11 @@ describe("the values the page moves with", () => {
         MOTION.press,
         MOTION.glide,
         MOTION.handoff,
+        MOTION.flash,
         MOTION.live,
         MOTION.jump,
       ].map((token) => token.value),
-    ).toEqual(["0.15s", "0.18s", "0.25s", "125ms", "150ms", "160ms", "200ms", "240ms", "2s", "1.6s"]);
+    ).toEqual(["0.15s", "0.18s", "0.25s", "125ms", "150ms", "160ms", "200ms", "240ms", "250ms", "2s", "1.6s"]);
   });
 
   it("holds the four safe-area insets, each as the browser's own expression", () => {
@@ -54,6 +55,7 @@ describe("the values the page moves with", () => {
       "waiting-rows",
       "waiting-head",
       "acked-rule",
+      "proposal-lanes",
       "inbox-rows",
       "inbox-head",
     ]);

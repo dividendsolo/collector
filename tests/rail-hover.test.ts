@@ -36,22 +36,22 @@ const gated = splitGate();
 describe("the rail opens for a mouse and for the keyboard, never for a tap", () => {
   it("keeps every hover style inside the pointer gate", () => {
     expect(gated.body).toContain(".rail:hover {");
-    expect(gated.body).toContain(".rail:hover .label");
+    expect(gated.body).toContain(".rail:hover .app-label");
     expect(gated.body).toContain(".rail:hover .tag");
-    expect(gated.body).toContain(".rail:hover a.item::after");
-    expect(gated.body).toContain(".rail a.item:hover {");
-    expect(gated.body).toContain(".rail a.item:hover svg.i");
+    expect(gated.body).toContain(".rail:hover a.app-item::after");
+    expect(gated.body).toContain(".rail a.app-item:hover {");
+    expect(gated.body).toContain(".rail a.item:hover svg.app-i");
   });
 
   it("leaves no hover style outside the gate", () => {
     expect(gated.rest).not.toContain(".rail:hover");
-    expect(gated.rest).not.toContain(".rail a.item:hover");
+    expect(gated.rest).not.toContain(".rail a.app-item:hover");
   });
 
   it("opens the rail on the keyboard's own focus", () => {
     expect(gated.rest).toContain(`width: calc(200px + ${ref(INSET.left)});`);
-    expect(gated.rest).toMatch(/\.rail:has\(:focus-visible\)\s+\.label/);
-    expect(gated.rest).toMatch(/\.rail:has\(:focus-visible\)\s+a\.item::after/);
+    expect(gated.rest).toMatch(/\.rail:has\(:focus-visible\)\s+\.app-label/);
+    expect(gated.rest).toMatch(/\.rail:has\(:focus-visible\)\s+a\.app-item::after/);
   });
 
   it("never opens the rail on focus-within, which a tap also matches", () => {

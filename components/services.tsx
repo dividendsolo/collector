@@ -144,7 +144,7 @@ export function ServiceHead({ sort, onSort }: { sort: Sort; onSort: (key: SortKe
           <span className={c.col} key={c.key}>
             <button
               type="button"
-              className={on ? "on" : undefined}
+              className={on ? "on services-on" : undefined}
               aria-label={
                 on ? `${c.label}, sorted ${sort.dir === "asc" ? "ascending" : "descending"}` : `Sort by ${c.label}`
               }
@@ -162,7 +162,8 @@ export function ServiceHead({ sort, onSort }: { sort: Sort; onSort: (key: SortKe
   );
 }
 
-const bandClass = (full: FullRoast) => (typeof full.score === "number" ? ` ${roastBand(full.score)}` : "");
+const bandClass = (full: FullRoast) =>
+  typeof full.score === "number" ? ` ${roastBand(full.score)} services-${roastBand(full.score)}` : "";
 
 const gain = (full: FullRoast) =>
   typeof full.score === "number" && typeof full.after === "number" && full.after > full.score;
@@ -181,8 +182,8 @@ const onTailnet = (url: string) => /^https?:\/\/[^/:]+\.ts\.net(?:[:/]|$)/i.test
 export function ServiceRows({ list }: { list: Svc[] }) {
   if (!list.length)
     return (
-      <li className="plain">
-        <div className="sub">
+      <li className="plain services-plain">
+        <div className="sub services-sub">
           <SetUpNote text="No services in config.json yet." id="sites" what="the sites to watch" />
         </div>
       </li>
@@ -193,7 +194,7 @@ export function ServiceRows({ list }: { list: Svc[] }) {
         <li key={x.url + x.name} id={`service:${x.url}`}>
           <span className="col-name">
             <span className="name">{x.name}</span>
-            <span className="sub">
+            <span className="sub services-sub">
               {onTailnet(x.url) ? null : (
                 <a href={x.url} target="_blank" rel="noopener">
                   {x.url.replace(/^https?:\/\//, "")}
@@ -202,10 +203,10 @@ export function ServiceRows({ list }: { list: Svc[] }) {
               {x.error ? <span className="err">{x.error}</span> : null}
             </span>
           </span>
-          <span className="col-host sub">
+          <span className="col-host sub services-sub">
             <span className="host">{x.hosting ?? "Self-hosted"}</span>
           </span>
-          <span className="col-roast sub">
+          <span className="col-roast sub services-sub">
             {x.full ? (
               <>
                 {typeof x.full.score === "number" ? (
@@ -223,7 +224,11 @@ export function ServiceRows({ list }: { list: Svc[] }) {
                 {gain(x.full) ? (
                   <span className="roast-after" title="Score after the top 3 fixes">
                     <span className="arrow">{"\u2192"}</span>{" "}
-                    <span className={roastBand(x.full.after as number)}>{x.full.after}</span>
+                    <span
+                      className={`${roastBand(x.full.after as number)} services-${roastBand(x.full.after as number)}`}
+                    >
+                      {x.full.after}
+                    </span>
                   </span>
                 ) : null}
               </>
@@ -260,7 +265,7 @@ export function ServiceHealthPanel({ svc }: { svc: Svc[] | null }) {
   const avg = svc?.length ? Math.round(svc.reduce((n, x) => n + x.ms, 0) / svc.length) : 0;
   const slowest = svc?.length ? [...svc].sort((a, b) => b.ms - a.ms)[0] : null;
   return (
-    <section className="panel">
+    <section className="panel dashboard-panel">
       <PanelHead icon="server" title="Service health">
         <span className="count">{svc?.length ?? 0}</span>
         <a className="more" href="#/services">
@@ -274,13 +279,13 @@ export function ServiceHealthPanel({ svc }: { svc: Svc[] | null }) {
               {up} of {svc.length}
               <small>online</small>
             </span>
-            <span className="sub">
+            <span className="sub services-sub">
               average {avg} ms · slowest {slowest.name} at {slowest.ms} ms
             </span>
           </>
         ) : null}
       </div>
-      <ul className="health cols scroll">
+      <ul className="health services-health cols scroll services-scroll">
         {sorted ? (
           <>
             <ServiceHead sort={sort} onSort={onSort} />
@@ -306,7 +311,7 @@ export function ServicesPage() {
             <PanelHead icon="server" title={s.title}>
               <span className="count">{s.list.length}</span>
             </PanelHead>
-            <ul className="health cols">
+            <ul className="health services-health cols">
               <ServiceHead sort={sort} onSort={onSort} />
               <ServiceRows list={s.list} />
             </ul>
@@ -317,7 +322,7 @@ export function ServicesPage() {
           <PanelHead icon="server">
             <span className="count">0</span>
           </PanelHead>
-          <ul className="health">{svc ? <ServiceRows list={[]} /> : <SkelItems n={5} />}</ul>
+          <ul className="health services-health">{svc ? <ServiceRows list={[]} /> : <SkelItems n={5} />}</ul>
         </section>
       )}
     </div>

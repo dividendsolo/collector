@@ -27,9 +27,9 @@ const ciLabel = (c: any): [string, string] =>
 
 function ProjectStatus({ p, live }: { p: any; live: { url: string; local: boolean } }) {
   if (p.archived) return <>Archived</>;
-  if (/\.vercel\.app\/?$/.test(live.url)) return <span className="pill warning">Preview</span>;
+  if (/\.vercel\.app\/?$/.test(live.url)) return <span className="pill projects-pill warning">Preview</span>;
   if (live.url && !live.local) return <>Production</>;
-  return <span className="pill warning">Development</span>;
+  return <span className="pill projects-pill warning">Development</span>;
 }
 
 const Day = ({ day }: { day: string }) => <span className="day">{dayText(day)}</span>;
@@ -52,7 +52,7 @@ const StageCell = ({ stage }: { stage?: { name?: string; customers?: number; as_
         </span>
       ) : null}
       {stage.cold ? (
-        <span className="pill cold">
+        <span className="pill projects-pill cold">
           <span>
             cold since <Day day={stage.cold} />
           </span>
@@ -80,7 +80,7 @@ const WrapAt = ({ text, sep }: { text: string; sep: string }) => (
 
 const Health = ({ svc }: { svc?: Svc }) =>
   svc ? (
-    <span className={`pill ${SVC_LABEL[svc.status][0]}`}>
+    <span className={`pill projects-pill ${SVC_LABEL[svc.status][0]}`}>
       <span className="dot" />
       {SVC_LABEL[svc.status][1]}
     </span>
@@ -140,7 +140,7 @@ function Picker({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <section className="panel" id="picker" ref={box}>
+    <section className="panel projects-panel" id="picker" ref={box}>
       <PanelHead icon="layers" title="Choose repos">
         <span className="count">{chosen.size} chosen</span>
         <div className="tools">
@@ -197,7 +197,7 @@ function Picker({ onClose }: { onClose: () => void }) {
                       <span className="sub">private</span>
                     </>
                   ) : null}{" "}
-                  {r.description ? <span className="desc">{r.description}</span> : null}
+                  {r.description ? <span className="desc projects-desc">{r.description}</span> : null}
                 </span>
               </label>
             </li>
@@ -218,7 +218,7 @@ export function ProjectsPage() {
   const list: any[] = data?.projects || [];
   return (
     <div className="page">
-      <section className="panel">
+      <section className="panel projects-panel">
         <PanelHead icon="layers">
           <span className="count">{list.length}</span>
           <span className="sub">
@@ -274,13 +274,13 @@ export function ProjectsPage() {
                       }}
                     >
                       <td>
-                        <a className="plain name" href={`#/projects/${p.repo}`}>
+                        <a className="plain projects-plain name" href={`#/projects/${p.repo}`}>
                           <b>{p.title || p.name}</b>
                         </a>
                         <Icon name="chev" className="i chev" />
                       </td>
                       <td>
-                        <a className="plain mono" href={p.url} target="_blank" rel="noopener">
+                        <a className="plain projects-plain mono" href={p.url} target="_blank" rel="noopener">
                           <WrapAt text={p.repo} sep="/" />
                         </a>
                       </td>
@@ -291,7 +291,7 @@ export function ProjectsPage() {
                       <td>{hosting ? hosting : <span className="sub">—</span>}</td>
                       <td>
                         {live.url ? (
-                          <a className="plain" href={live.url} target="_blank" rel="noopener">
+                          <a className="plain projects-plain" href={live.url} target="_blank" rel="noopener">
                             <WrapAt text={live.url.replace(/^https?:\/\//, "").replace(/\/$/, "")} sep="." />
                           </a>
                         ) : (
@@ -347,8 +347,8 @@ function StackRows({ stack }: { stack: { category: string; items: string[] }[] }
   );
   return (
     <>
-      {short.map((g, i) => cell(g, i % 2 ? "" : i === short.length - 1 ? "wide" : "left"))}
-      {long.map((g) => cell(g, "wide"))}
+      {short.map((g, i) => cell(g, i % 2 ? "" : i === short.length - 1 ? "wide projects-wide" : "left"))}
+      {long.map((g) => cell(g, "wide projects-wide"))}
     </>
   );
 }
@@ -394,7 +394,7 @@ export function ProjectPage({ repo }: { repo: string }) {
     return (
       <div className="page">
         {head}
-        <section className="panel">
+        <section className="panel projects-panel">
           <dl className="facts">{p?.error ? <div className="err">{p.error}</div> : null}</dl>
         </section>
       </div>
@@ -418,10 +418,10 @@ export function ProjectPage({ repo }: { repo: string }) {
   return (
     <div className="page">
       {head}
-      <section className="panel">
+      <section className="panel projects-panel">
         <dl className="facts">
           <Fact label="Repo">
-            <a className="plain mono" href={p.url} target="_blank" rel="noopener">
+            <a className="plain projects-plain mono" href={p.url} target="_blank" rel="noopener">
               {p.repo}
             </a>
           </Fact>
@@ -432,7 +432,7 @@ export function ProjectPage({ repo }: { repo: string }) {
           <Fact label="Hosting">{live.svc?.hosting || p.hosting || "—"}</Fact>
           <Fact label="URL">
             {live.url ? (
-              <a className="plain" href={live.url} target="_blank" rel="noopener">
+              <a className="plain projects-plain" href={live.url} target="_blank" rel="noopener">
                 {live.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
               </a>
             ) : (
@@ -441,7 +441,7 @@ export function ProjectPage({ repo }: { repo: string }) {
           </Fact>
           <Fact label="Last push">
             <a
-              className="plain"
+              className="plain projects-plain"
               href={`${p.url}/commits`}
               target="_blank"
               rel="noopener"
@@ -451,19 +451,19 @@ export function ProjectPage({ repo }: { repo: string }) {
             </a>
           </Fact>
           <Fact label="Open issues">
-            <a className="plain" href={`${p.url}/issues`} target="_blank" rel="noopener">
+            <a className="plain projects-plain" href={`${p.url}/issues`} target="_blank" rel="noopener">
               {p.issues}
             </a>
           </Fact>
           <Fact label="Open PRs">
-            <a className="plain" href={`${p.url}/pulls`} target="_blank" rel="noopener">
+            <a className="plain projects-plain" href={`${p.url}/pulls`} target="_blank" rel="noopener">
               {p.prs}
             </a>
           </Fact>
           <Fact label="CI on main">
             {p.ci ? (
-              <a className="plain" href={p.ci.url} target="_blank" rel="noopener">
-                <span className={`pill ${cls}`}>
+              <a className="plain projects-plain" href={p.ci.url} target="_blank" rel="noopener">
+                <span className={`pill projects-pill ${cls}`}>
                   <span className="dot" />
                   {word}
                 </span>
@@ -485,7 +485,7 @@ export function ProjectPage({ repo }: { repo: string }) {
         </dl>
       </section>
       <div className="proj-grid">
-        <section className="panel">
+        <section className="panel projects-panel">
           <PanelHead icon="activity" title="Stats">
             <span className="sub">from Stripe, Polar, and DataFast</span>
             <div className="tools">
@@ -546,7 +546,7 @@ export function ProjectPage({ repo }: { repo: string }) {
             <Row label="Net, 30 days" v={df(<Cash n={(t.revenue || 0) - spend} />, "revenue minus spend")} />
           </dl>
         </section>
-        <section className="panel">
+        <section className="panel projects-panel">
           <PanelHead icon="layers" title="Tech stack">
             <span className="sub">read from the GitHub repo</span>
           </PanelHead>
@@ -628,7 +628,7 @@ export function KeysPage() {
           MRR and total revenue come from each project&apos;s payment provider. Each provider needs one read-only key.
         </p>
       </div>
-      <section className="panel">
+      <section className="panel projects-panel">
         <PanelHead icon="receipt" title="Where the keys go" />
         <div className="steps-intro">
           Paste each key after its name in this file, then save it. Collector reads the file at once. The file stays out
@@ -653,11 +653,11 @@ export function KeysPage() {
       <div id="key-cards">
         {keys.length ? (
           keys.map((k: any) => (
-            <section className="panel" key={`${k.repo}/${k.key}`}>
+            <section className="panel projects-panel" key={`${k.repo}/${k.key}`}>
               <PanelHead icon="receipt" title={`${k.project} · ${k.provider === "stripe" ? "Stripe" : "Polar"}`}>
                 <span className="sub mono">{k.key}</span>
                 <div className="tools">
-                  <span className={`pill ${k.refused ? "failed" : k.present ? "ok" : "warning"}`}>
+                  <span className={`pill projects-pill ${k.refused ? "failed" : k.present ? "ok" : "warning"}`}>
                     <span className="dot" />
                     {k.refused ? "Refused" : k.present ? "Added" : "Missing"}
                   </span>
@@ -671,7 +671,7 @@ export function KeysPage() {
             </section>
           ))
         ) : data ? (
-          <section className="panel">
+          <section className="panel projects-panel">
             <div className="soon">
               <b>No payment providers yet.</b>
               <SetUp id="money" what="the products that take payments" />

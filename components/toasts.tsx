@@ -110,7 +110,7 @@ export function Toasts() {
       {rendered.map((t) => (
         <div
           key={t.key}
-          className={`toast ${t.level}${t.noDot ? " no-dot" : ""}${t.leaving ? " leaving" : ""}`}
+          className={`toast ${t.level}${t.level === "warn" ? " toasts-warn" : ""}${t.noDot ? " no-dot" : ""}${t.leaving ? " leaving" : ""}`}
           role={t.level === "error" ? "alert" : "status"}
           onTransitionEnd={onFaded(t)}
         >

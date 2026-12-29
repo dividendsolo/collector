@@ -79,13 +79,13 @@ describe("a good-news toast (collector#180)", () => {
     reset();
     read.services = [{ name: "Example", url: "https://example.com", status: "slow", error: null }];
     const slow = draw();
-    expect(slow).toContain('class="toast warn"');
+    expect(slow).toContain('class="toast warn toasts-warn"');
     expect(slow).toContain("toast-dot");
     expect(slow).not.toContain("Dismiss");
     reset();
     read.github = { core: { used: 5000, limit: 5000, reset: 100 } };
     const limit = draw();
-    expect(limit).toContain('class="toast warn"');
+    expect(limit).toContain('class="toast warn toasts-warn"');
     expect(limit).toContain("toast-dot");
     expect(limit).toContain(">Dismiss</button>");
   });

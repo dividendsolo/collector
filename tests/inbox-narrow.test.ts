@@ -23,14 +23,14 @@ describe("the Inbox on a phone (425 wide)", () => {
   });
 
   it("puts the time and the Handled button on one line under the message", () => {
-    expect(block).toMatch(/table\.inbox td\.wide \{[^}]*min-width: 0;/);
-    expect(block).toMatch(/table\.inbox tr\.row td\.mono \{[^}]*grid-column: 1;/);
-    expect(block).toMatch(/table\.inbox tr\.row td\.actions \{[^}]*grid-column: 2;/);
+    expect(block).toMatch(/table\.inbox td\.inbox-wide \{[^}]*min-width: 0;/);
+    expect(block).toMatch(/table\.inbox tr\.row td\.inbox-mono \{[^}]*grid-column: 1;/);
+    expect(block).toMatch(/table\.inbox tr\.row td\.inbox-actions \{[^}]*grid-column: 2;/);
   });
 
   it("keeps the agent line under the message, at the panel's own size", () => {
-    expect(css).toMatch(/table\.inbox tr\.row td\.wide \.sub \{\s*display: block;/);
-    expect(css).toMatch(/^ {2}\.inbox-panel \.sub,/m);
+    expect(css).toMatch(/table\.inbox tr\.row td\.wide \.inbox-sub \{\s*display: block;/);
+    expect(css).toMatch(/^ {2}\.inbox-panel \.inbox-sub,/m);
     expect(block).not.toMatch(/td\.wide \{[^}]*display: none/);
   });
 

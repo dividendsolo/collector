@@ -218,6 +218,51 @@ describe("the foreman and waiting crew rows stay when their jobs run from launch
   });
 });
 
+describe("the waiting crew row on a machine that runs it from a systemd timer", () => {
+  const timer = {
+    scheduler: "systemd",
+    id: "waiter.timer",
+    name: "waiter",
+    schedule: "",
+    agent: false,
+    last_run_at: null,
+    next_run_at: null,
+  };
+  const live = {
+    repo: "situation",
+    card: 920,
+    step: "triaging",
+    doing: "situation#920",
+    checks: ["situation#920", "situation#921"],
+    at: 0,
+    since: NOW / 1000 - 60,
+    stepSince: NOW / 1000 - 60,
+  };
+  const row = (jobs: object[], waiting?: object) =>
+    crewRows(
+      [
+        { name: "buildbox", jobs, crew: { paused: false, slots: [], waiting_profile: "waiter", waiting } },
+      ] as unknown as CrewMachine[],
+      NOW,
+    ).find((r) => r.position === "waiting crew");
+
+  it("shows the crew between runs", () => {
+    expect(row([timer])).toMatchObject({ state: "idle", filledBy: "script" });
+  });
+
+  it("shows the card of a live run", () => {
+    expect(row([timer], live)).toMatchObject({ state: "working", card: { repo: "situation", number: 920 } });
+  });
+
+  it("shows a live run whose timer is off", () => {
+    expect(row([], live)).toMatchObject({ state: "working", card: { repo: "situation", number: 920 } });
+  });
+
+  it("shows no crew where there is no job and no live run", () => {
+    expect(row([])).toBeUndefined();
+  });
+});
+
 describe("the long-running foreman's row says what it is doing, not its last run (the owner, 2026-12-16)", () => {
   const nowS = NOW / 1000;
   const foremanRow = (foreman: object) =>
@@ -400,7 +445,7 @@ describe("the Position column shows an icon for each position (collector#385)", 
       const rule = css.slice(at, css.indexOf("}", at));
       return [rule.match(/width:\s*(\d+px)/)?.[1], rule.match(/height:\s*(\d+px)/)?.[1]];
     };
-    expect(size("table.crew td.position svg.i")).toEqual(size(".rail a.item svg.i"));
+    expect(size("table.crew td.position svg.crew-i")).toEqual(size(".rail a.item svg.app-i"));
     const { CrewPanel } = await import("@/components/crew");
     live.machines = [WORKMAC];
     expect(renderToStaticMarkup(createElement(CrewPanel))).toMatch(
@@ -703,7 +748,9 @@ describe("the Crew panel's card links", () => {
     const { CrewPanel } = await import("@/components/crew");
     live.machines = [WORKMAC];
     const html = renderToStaticMarkup(createElement(CrewPanel));
-    expect(html).toMatch(/<img[^>]*class="repo-mark"[^>]*src="\/api\/repo-icon\/situation[^"]*"[^>]*>[\s\S]*?>#920</);
+    expect(html).toMatch(
+      /<img[^>]*class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark"[^>]*src="\/api\/repo-icon\/situation[^"]*"[^>]*>[\s\S]*?>#920</,
+    );
     expect(html).toContain('data-repo="situation"');
   });
 });
@@ -931,7 +978,9 @@ describe("the waiting crew names the card it checks now (collector#568)", () => 
     expect(html).toContain('data-tip-title="Triaging card 3 of 15"');
     expect(html).not.toContain("crew-seg");
     expect(html).toMatch(/<span class="crew-time"[^>]*>\d+/);
-    expect(html).toMatch(/<img[^>]*class="repo-mark"[^>]*src="\/api\/repo-icon\/collector[^"]*"[^>]*>[\s\S]*?>#552</);
+    expect(html).toMatch(
+      /<img[^>]*class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark"[^>]*src="\/api\/repo-icon\/collector[^"]*"[^>]*>[\s\S]*?>#552</,
+    );
     expect(html).not.toContain("crew-step-time");
   });
 

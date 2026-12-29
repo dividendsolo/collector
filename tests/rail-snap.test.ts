@@ -32,11 +32,11 @@ describe("the sidebar rail snaps (collector#163)", () => {
   });
 
   it("keeps the labels and the collapsed dots revealing on hover and on Tab", () => {
-    expect(rule(".rail:has(:focus-visible) .label, .rail:has(:focus-visible) .tag")).toMatch(/opacity:\s*1/);
-    expect(rule(".rail:hover .label, .rail:hover .tag")).toMatch(/opacity:\s*1/);
-    expect(rule(".rail:has(:focus-visible) a.item::after")).toMatch(/opacity:\s*0/);
-    expect(rule(".rail:hover a.item::after")).toMatch(/opacity:\s*0/);
-    expect(rule(".rail a.item:has(.tag.hot)::after")).toMatch(/background:\s*var\(--red\)/);
-    expect(rule(".rail a.item:has(.tag.inbox-dot)::after")).toMatch(/background:\s*var\(--blue\)/);
+    expect(rule(".rail:has(:focus-visible) .app-label, .rail:has(:focus-visible) .tag")).toMatch(/opacity:\s*1/);
+    expect(rule(".rail:hover .app-label, .rail:hover .tag")).toMatch(/opacity:\s*1/);
+    expect(rule(".rail:has(:focus-visible) a.app-item::after")).toMatch(/opacity:\s*0/);
+    expect(rule(".rail:hover a.app-item::after")).toMatch(/opacity:\s*0/);
+    expect(rule(".rail a.app-item:has(.tag.hot)::after")).toMatch(/background:\s*var\(--red\)/);
+    expect(rule(".rail a.app-item:has(.tag.inbox-dot)::after")).toMatch(/background:\s*var\(--blue\)/);
   });
 });

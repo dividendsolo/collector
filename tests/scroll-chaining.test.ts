@@ -17,7 +17,7 @@ const sidewaysScrollers = (source: string) => {
 };
 
 describe("a panel that reaches its end hands the scroll to the page (collector#318)", () => {
-  for (const selector of [".health.scroll", ".wrap.scroll"]) {
+  for (const selector of [".services-health.services-scroll", ".wrap.scroll"]) {
     it(`${selector} does not trap the wheel at its end`, () => {
       const r = rule(selector);
       expect(r).not.toBe("");

@@ -11,17 +11,19 @@ const css = PAGE_CSS;
 
 describe("The owner, 2026-12-07: the kind word sits in the middle of the row, not behind the text at its right edge", () => {
   it("orders Crew as Agent first, then Doing now, the headerless kind column, and Machine last (the owner, 2026-12-09)", () => {
-    expect(crew).toMatch(/<th>Agent<\/th>\s*<th>Doing now<\/th>\s*<th className="kind-col" \/>\s*<th>Machine<\/th>/);
+    expect(crew).toMatch(
+      /<th>Agent<\/th>\s*<th>Doing now<\/th>\s*<th className="kind-col crew-kind-col" \/>\s*<th>Machine<\/th>/,
+    );
     const body = crew.slice(crew.indexOf("function CrewLine"));
     const at = (s: string) => body.indexOf(s);
-    expect(at('className="position"')).toBeLessThan(at('<td className="kind-col"'));
-    expect(at('<td className="kind-col"')).toBeLessThan(at("<td>{r.machine}</td>"));
-    expect(crew).toMatch(/<td className="kind-col" aria-hidden="true" \/>/);
+    expect(at('className="position"')).toBeLessThan(at('<td className="kind-col crew-kind-col"'));
+    expect(at('<td className="kind-col crew-kind-col"')).toBeLessThan(at("<td>{r.machine}</td>"));
+    expect(crew).toMatch(/<td className="kind-col crew-kind-col" aria-hidden="true" \/>/);
     expect(crew).not.toContain("{` | ${");
   });
 
   it("gives a Priority tasks row its own kind slot in the middle", () => {
-    expect(priorityTasks).toMatch(/<span className="kind-col" aria-hidden="true" \/>/);
+    expect(priorityTasks).toMatch(/<span className="kind-col priority-tasks-kind-col" aria-hidden="true" \/>/);
   });
 
   it("draws the kind word in that slot, centred, and no longer behind the row's text", () => {

@@ -198,7 +198,7 @@ export function revenueLine(a: RevenueAmount): { net: string; detail: string } {
 }
 
 export function RevenueLines({ revenue }: { revenue?: Revenue }) {
-  if (!revenue) return <span className="an-money off">money not wired up</span>;
+  if (!revenue) return <span className="an-money off analytics-off">money not wired up</span>;
   if (!revenue.amounts.length)
     return (
       <span className="an-money">
@@ -260,7 +260,7 @@ function SiteCard({ row }: { row: Row }) {
       {body}
     </a>
   ) : (
-    <div className="an-card off">{body}</div>
+    <div className="an-card off analytics-off">{body}</div>
   );
 }
 
@@ -284,7 +284,7 @@ export function SiteCards({ data, repos = [] }: { data: Analytics | undefined; r
           <div className="an-cards">
             <RepoCards repos={repos} />
           </div>
-          <p className="sub an-note">{REPO_HINT}</p>
+          <p className="sub analytics-sub an-note">{REPO_HINT}</p>
         </>
       ) : null}
     </>
@@ -317,7 +317,7 @@ const REPO_HINT = "visitors, cloners: last 14 days, GitHub's own window · stars
 export function RepoTotals({ repos }: { repos: RepoStats[] }) {
   const downloads = sumOf(repos.map((r) => r.downloads));
   return (
-    <span className="sub repo-totals">
+    <span className="sub analytics-sub repo-totals">
       <Num v={sumOf(repos.map((r) => r.views?.uniques))} one="visitor" many="visitors" />
       <Num v={sumOf(repos.map((r) => r.stars))} one="star" many="stars" />
       <Num v={sumOf(repos.map((r) => r.forks))} one="fork" many="forks" />
@@ -418,7 +418,7 @@ export function WeeklyChart({
   const { weeks, sites } = series ?? weeklySeries(data);
   const left = useRef(0);
   const [warm, setWarm] = useState(false);
-  if (!weeks.length) return <p className="sub an-note">No weeks to chart yet.</p>;
+  if (!weeks.length) return <p className="sub analytics-sub an-note">No weeks to chart yet.</p>;
   const impBy = new Map(impressions.map((i) => [i.week, i]));
   const impValues = weeks.map((w) => impBy.get(w.week)?.impressions ?? 0);
   const stacked = [...new Set([...sites, ...impressions.flatMap((i) => Object.keys(i.bySite ?? {}))])];
@@ -634,7 +634,7 @@ function Chart({ daily }: { daily: Day[] }) {
       <figcaption>
         <span className="an-key visitors">Visitors</span>
         <span className="an-key pageviews">Pageviews</span>
-        <span className="sub">peak {max.toLocaleString()}</span>
+        <span className="sub analytics-sub">peak {max.toLocaleString()}</span>
       </figcaption>
       <svg
         viewBox="0 0 720 160"
@@ -697,7 +697,7 @@ function Breakdown({ title, head, unit, rows }: { title: string; head: string; u
               ))
             ) : (
               <tr>
-                <td colSpan={3} className="sub">
+                <td colSpan={3} className="sub analytics-sub">
                   Nothing in this window.
                 </td>
               </tr>
@@ -717,7 +717,7 @@ export function FunnelPanels({ funnels }: { funnels: Funnel[] }) {
       {funnels.map((f) => (
         <section className="panel an-funnel" key={f.funnel}>
           <PanelHead icon="split" title={f.funnel}>
-            <span className="sub">
+            <span className="sub analytics-sub">
               <strong>{n(f.totals.entered)}</strong> entered · <strong>{n(f.totals.completed)}</strong> completed ·{" "}
               {pct(f.totals.conversion)} conversion
             </span>
@@ -737,7 +737,7 @@ export function FunnelPanels({ funnels }: { funnels: Funnel[] }) {
                   <tr key={`${index}-${step.name}`}>
                     <td className="wide">
                       {step.name}
-                      <span className="sub">{step.value ? `${step.kind} ${step.value}` : step.kind}</span>
+                      <span className="sub analytics-sub">{step.value ? `${step.kind} ${step.value}` : step.kind}</span>
                     </td>
                     <td className="num mono">{n(step.visitors)}</td>
                     <td className="num mono">{pct(step.conversion)}</td>
@@ -760,7 +760,7 @@ export function SiteDetail({ row }: { row: Row }) {
     <>
       <section className="panel">
         <PanelHead icon="eye" title={row.site}>
-          <span className="sub">
+          <span className="sub analytics-sub">
             {row.from} to {row.to}, the site&apos;s own days
           </span>
         </PanelHead>
@@ -783,12 +783,12 @@ export function SiteDetail({ row }: { row: Row }) {
           </div>
         </div>
         {s.bots.pageviews > 0 ? (
-          <p className="sub an-note">
+          <p className="sub analytics-sub an-note">
             The bot report kept {n(s.bots.pageviews)} pageviews and {n(s.bots.visitors)} visitors out of these counts.
           </p>
         ) : null}
         {s.imported.length ? (
-          <p className="sub an-note">
+          <p className="sub analytics-sub an-note">
             {s.imported.length} {s.imported.length === 1 ? "day" : "days"} of this window ({s.imported[0]} to{" "}
             {s.imported[s.imported.length - 1]}) hold imported counts, with no pages and no views per source.
           </p>
@@ -838,7 +838,7 @@ export function YoutubePanel({ read }: { read: YoutubeRead | undefined }) {
   return (
     <section className="panel">
       <PanelHead icon="play" title="YouTube">
-        <span className="sub wk-heads">
+        <span className="sub analytics-sub wk-heads">
           {weeks.length ? (
             <>
               {YOUTUBE_TOTALS.map((metric) => (
@@ -902,7 +902,7 @@ export function AnalyticsPage() {
     <div className="page">
       <section className="panel">
         <PanelHead icon="eye">
-          <span className="sub wk-heads">
+          <span className="sub analytics-sub wk-heads">
             {quarterTotal === null ? (
               "3 mos"
             ) : (
@@ -944,7 +944,7 @@ export function AnalyticsPage() {
       <ChannelsPanel />
       <section className="panel">
         <PanelHead icon="eye">
-          <span className="sub">
+          <span className="sub analytics-sub">
             {all?.stats ? (
               <>
                 <strong>{n(all.stats.totals.visitors)}</strong>
@@ -962,7 +962,7 @@ export function AnalyticsPage() {
         {!d ? (
           <div className="an-cards" aria-busy="true">
             {[0, 1, 2].map((i) => (
-              <div className="an-card off skel-card" key={i}>
+              <div className="an-card off analytics-off skel-card" key={i}>
                 <span className="skel short" />
                 <span className="skel" />
               </div>
@@ -971,7 +971,7 @@ export function AnalyticsPage() {
         ) : rows.length || repos.length ? (
           <SiteCards data={d} repos={repos} />
         ) : (
-          <p className="sub an-note">
+          <p className="sub analytics-sub an-note">
             {errors.length ? (
               errors.join("; ")
             ) : (
@@ -979,7 +979,7 @@ export function AnalyticsPage() {
             )}
           </p>
         )}
-        {rows.length && errors.length ? <p className="sub an-note">{errors.join("; ")}</p> : null}
+        {rows.length && errors.length ? <p className="sub analytics-sub an-note">{errors.join("; ")}</p> : null}
       </section>
       <YoutubePanel read={yt} />
     </div>
@@ -1001,7 +1001,7 @@ export function AnalyticsSitePage({ site }: { site: string }) {
       </div>
       {!d ? (
         <section className="panel">
-          <div className="sub an-note">Reading {site}…</div>
+          <div className="sub analytics-sub an-note">Reading {site}…</div>
         </section>
       ) : row?.stats ? (
         <SiteDetail key={`${row.id}|${days}`} row={row} />

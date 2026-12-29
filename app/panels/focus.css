@@ -41,7 +41,7 @@
   .focus-bar .why {
     color: var(--red);
   }
-  .focus-bar .btn {
+  .focus-bar .focus-btn {
     margin-left: auto;
   }
   @media (pointer: coarse) {

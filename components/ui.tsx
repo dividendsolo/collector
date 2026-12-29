@@ -51,8 +51,10 @@ export type IconName =
   | "ai-minimax"
   | "ai-xai";
 
-export const Icon = ({ name, className = "i" }: { name: IconName; className?: string }) => (
-  <svg className={className} aria-hidden="true">
+const ICON_CLASS = "i app-i crew-i priority-tasks-i running-i theme-i waiting-i";
+
+export const Icon = ({ name, className }: { name: IconName; className?: string }) => (
+  <svg className={className ?? ICON_CLASS} aria-hidden="true">
     <use href={`#i-${name}`} />
   </svg>
 );
@@ -261,8 +263,8 @@ export function PanelHead({
   iconClass?: string;
 }) {
   return (
-    <div className="panel-head">
-      <Icon name={icon} className={iconClass ? `i ${iconClass}` : undefined} />
+    <div className="panel-head ai-panel-head analytics-panel-head channels-panel-head pages-panel-head roast-panel-head">
+      <Icon name={icon} className={iconClass ? `${ICON_CLASS} ${iconClass}` : undefined} />
       {title ? <h2>{title}</h2> : null}
       {children}
     </div>
@@ -280,21 +282,31 @@ export const Count = ({
   hidden?: boolean;
   title?: string;
 }) => (
-  <span className={`count${hot ? " hot" : ""}`} hidden={hidden} title={title}>
+  <span className={`count inbox-count running-count${hot ? " hot" : ""}`} hidden={hidden} title={title}>
     {n}
   </span>
 );
 
 export const Pill = ({ cls = "", dot = true, children }: { cls?: string; dot?: boolean; children: ReactNode }) => (
-  <span className={`pill ${cls}`.trim()}>
-    {dot && <span className="dot" />}
+  <span
+    className={`pill card-tip-pill cron-pill journey-pill network-pill pages-pill projects-pill running-pill waiting-pill ${cls}`.trim()}
+  >
+    {dot && <span className="dot network-dot pages-dot settings-dot" />}
     {children}
   </span>
 );
 
 export const PriorityPill = ({ priority }: { priority?: string | null }) =>
   priority ? (
-    <span className={priority === "P0" ? "pill failed" : "pill"}>{priority}</span>
+    <span
+      className={
+        priority === "P0"
+          ? "pill card-tip-pill cron-pill journey-pill network-pill pages-pill projects-pill running-pill waiting-pill failed"
+          : "pill card-tip-pill cron-pill journey-pill network-pill pages-pill projects-pill running-pill waiting-pill"
+      }
+    >
+      {priority}
+    </span>
   ) : (
     <span className="faint">{"\u2014"}</span>
   );
@@ -315,15 +327,17 @@ export const Ext = ({
   </a>
 );
 
-export const Dash = () => <span className="sub">—</span>;
+export const Dash = () => (
+  <span className="sub analytics-sub inbox-sub pages-sub roast-sub running-sub services-sub waiting-sub">—</span>
+);
 
 export const SkelRows = ({ n, cols }: { n: number; cols: number }) => (
   <>
     {Array.from({ length: n }, (_, i) => (
-      <tr className="skel-row" key={i}>
+      <tr className="skel-row services-skel-row" key={i}>
         {Array.from({ length: cols }, (_, k) => (
           <td key={k}>
-            <span className="skel short" />
+            <span className="skel ui-skel short" />
           </td>
         ))}
       </tr>
@@ -333,31 +347,31 @@ export const SkelRows = ({ n, cols }: { n: number; cols: number }) => (
 export const SkelItems = ({ n }: { n: number }) => (
   <>
     {Array.from({ length: n }, (_, i) => (
-      <li className="skel-row" key={i}>
+      <li className="skel-row services-skel-row" key={i}>
         <div>
-          <span className="skel w1" />
-          <span className="skel w2" />
+          <span className="skel ui-skel w1" />
+          <span className="skel ui-skel w2" />
         </div>
-        <span className="skel w3" />
+        <span className="skel ui-skel w3" />
       </li>
     ))}
   </>
 );
 export const SkelStat = ({ bar }: { bar?: boolean }) => (
-  <div className="stat">
-    <span className="skel short" />
-    <span className="skel w1" style={{ height: 20 }} />
-    {bar && <div className="bar" />}
+  <div className="stat ai-stat">
+    <span className="skel ui-skel short" />
+    <span className="skel ui-skel w1" style={{ height: 20 }} />
+    {bar && <div className="bar ai-bar" />}
   </div>
 );
 export const SkelPlans = () => (
   <>
     {[0, 1].map((i) => (
-      <div className="plan skel-row" key={i}>
+      <div className="plan skel-row services-skel-row" key={i}>
         <div className="plan-head">
-          <span className="skel w1" />
+          <span className="skel ui-skel w1" />
         </div>
-        <div className="stats">
+        <div className="stats ai-stats">
           <SkelStat bar />
           <SkelStat bar />
         </div>
@@ -401,7 +415,7 @@ export function BlurToggle() {
   const on = useSyncExternalStore(subBlur, getBlur, () => false);
   return (
     <button
-      className="blur-toggle"
+      className="blur-toggle ui-blur-toggle"
       type="button"
       aria-pressed={on}
       title={on ? "Show the amounts" : "Blur the amounts"}

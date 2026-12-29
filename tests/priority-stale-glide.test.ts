@@ -96,7 +96,7 @@ describe("the blockers a Priority row names", () => {
   it("shows each card as its favicon and number, never the repo's name", () => {
     const [row] = weekWaitRows([card(317, "needs-info")], now);
     const html = renderToStaticMarkup(createElement(PriorityRowText, { x: row }));
-    expect(html).toContain('class="repo-mark"');
+    expect(html).toContain('class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark"');
     expect(html).toContain(">#317<");
     expect(html).toContain('aria-label="dividend-solo#317"');
     expect(html.replace(/aria-label="[^"]*"/g, "")).not.toContain("dividend-solo#317");

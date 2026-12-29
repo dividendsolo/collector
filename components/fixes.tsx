@@ -6,6 +6,7 @@ import { READ_INTERVALS } from "@/lib/intervals";
 import { PHASE_TEXT, type Phase, RESTING } from "@/lib/phase";
 import { GateStep } from "./crew";
 import { useApi } from "./data";
+import { SetUpNote } from "./setup";
 import { Icon } from "./ui";
 
 export interface OpenFix {
@@ -66,10 +67,12 @@ export function DebugFix({
   const open = data?.fixes?.[key];
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState("");
+  const [setUp, setSetUp] = useState("");
   const [note, setNote] = useState("");
   const click = async () => {
     setBusy(true);
     setWhy("");
+    setSetUp("");
     setNote("");
     try {
       const r = await fetch("/api/debug-fix", {
@@ -81,7 +84,10 @@ export function DebugFix({
       if (r.ok) {
         await mutate();
         setNote(openedNote(body.pane));
-      } else setWhy(body.why || `failed (${r.status})`);
+      } else {
+        setWhy(body.why || `failed (${r.status})`);
+        setSetUp(body.setUp || "");
+      }
     } catch (e) {
       setWhy((e as Error).message);
     }
@@ -90,6 +96,7 @@ export function DebugFix({
   const close = async () => {
     setBusy(true);
     setWhy("");
+    setSetUp("");
     try {
       const r = await fetch("/api/debug-fix", {
         method: "DELETE",
@@ -104,6 +111,13 @@ export function DebugFix({
     }
     setBusy(false);
   };
+  const whyNote = why ? (
+    setUp ? (
+      <SetUpNote text={why} id={setUp} what="the agent" />
+    ) : (
+      <span className="why">{why}</span>
+    )
+  ) : null;
   if (open) {
     const phase = open.phase;
     const live = openPaneText(open, phase);
@@ -120,9 +134,13 @@ export function DebugFix({
     const spinning = !gate && phase !== RESTING && live.tone === "working";
     return (
       <>
-        {why ? <span className="why">{why}</span> : null}
+        {whyNote}
         <span
-          className={live.tone === "working" ? "open-pane" : `open-pane ${live.tone}`}
+          className={
+            live.tone === "working"
+              ? "open-pane"
+              : `open-pane ${live.tone}${live.tone === "waiting" ? " fixes-waiting" : ""}`
+          }
           title={`The session runs in tmux pane ${open.pane}`}
         >
           {spinning ? <span className="spinner" aria-hidden="true" /> : null}
@@ -145,7 +163,7 @@ export function DebugFix({
   if (compact)
     return (
       <>
-        {why ? <span className="why">{why}</span> : null}
+        {whyNote}
         {note ? <span className="open-pane">{note}</span> : null}
         <button
           className="btn icon-btn"
@@ -162,7 +180,7 @@ export function DebugFix({
     );
   return (
     <>
-      {why ? <span className="why">{why}</span> : null}
+      {whyNote}
       {note ? <span className="open-pane">{note}</span> : null}
       <button className="btn" type="button" onClick={click} disabled={busy}>
         {busy ? "Opening…" : label}

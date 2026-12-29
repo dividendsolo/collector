@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { SideProvider } from "@/components/side";
 import { money } from "@/lib/format";
+import { ref, TRANSITION } from "@/lib/motion";
 import { PROPOSAL_STATUSES, type Proposal } from "@/lib/proposals";
+import { PAGE_CSS } from "./page-css";
 
 const api = vi.hoisted(() => ({ data: {} as Record<string, any> }));
 
@@ -15,7 +18,7 @@ vi.mock("@/components/data", async () => {
   };
 });
 
-const { ProposalsPage } = await import("@/components/pages");
+const { ProposalsPage } = await import("@/components/proposals");
 
 const base = (id: string, status: Proposal["status"], over: Partial<Proposal> = {}): Proposal => ({
   id,
@@ -161,5 +164,26 @@ describe("the Proposals page status lanes (collector#75)", () => {
     expect(html).not.toContain('aria-label="Edit ');
     expect(html).not.toContain('aria-label="Delete ');
     expect(html).not.toContain('aria-label="Send proposal');
+  });
+
+  it("gives each card its own transition name, so a decision glides it to the next lane", () => {
+    load();
+    const html = draw("mac");
+    const cards = [...html.matchAll(/<article class="proposal-card"[^>]*>/g)].map((m) => m[0]);
+    expect(cards).toHaveLength(proposals.length);
+    const names = cards.map((tag) => (tag.match(/style="view-transition-name:([^";]+)/) || [])[1]);
+    expect(names).toEqual(proposals.map((p) => `proposal-${p.id}-0`));
+    expect(new Set(names).size).toBe(proposals.length);
+  });
+
+  it("moves the lanes as one contained group and runs each decision or delete inside the transition", () => {
+    const css = PAGE_CSS;
+    const wrap = css.slice(css.indexOf(".pages-wrap.proposals {"));
+    expect(wrap.slice(0, wrap.indexOf("}")).replace(/\s+/g, " ")).toContain(
+      `view-transition-name: ${ref(TRANSITION.proposalLanes)}; view-transition-group: contain;`,
+    );
+    expect(css).toContain(`::view-transition-group(${TRANSITION.proposalLanes.value}) {`);
+    const source = readFileSync("components/proposals.tsx", "utf8");
+    expect(source.match(/transitionOut\(\(\) => \{\s*mutate\(d, \{ revalidate: false \}\);\s*\}\);/g)).toHaveLength(2);
   });
 });

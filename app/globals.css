@@ -38,17 +38,6 @@
     stroke-linejoin: round;
   }
 
-  @keyframes crew-gate-word {
-    from {
-      opacity: 0;
-    }
-  }
-  @keyframes crew-icon {
-    from {
-      opacity: 0;
-      transform: scale(0.9);
-    }
-  }
   @keyframes crew-marquee {
     from {
       transform: translateX(0);
@@ -84,12 +73,6 @@
       transform: scale(1.15);
     }
   }
-  @keyframes crew-step {
-    from {
-      opacity: 0;
-      transform: translateY(2px);
-    }
-  }
   @keyframes crew-out {
     to {
       opacity: 0;
@@ -110,11 +93,6 @@
     }
     to {
       transform: translate(var(--handoff-x2, 0px), var(--handoff-y2, 0px));
-      opacity: 0;
-    }
-  }
-  @keyframes crew-icon-fade {
-    from {
       opacity: 0;
     }
   }
@@ -546,6 +524,9 @@
   }
   ::view-transition-group(waiting-head) {
     z-index: 1;
+  }
+  ::view-transition-group(proposal-lanes) {
+    overflow: clip;
   }
   ::view-transition-group(inbox-rows) {
     overflow: clip;

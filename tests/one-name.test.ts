@@ -13,8 +13,8 @@ describe("one name per page", () => {
   });
 
   it("gives a page with one panel no panel title", () => {
-    expect(src("pages.tsx")).not.toMatch(/title="Domains"/);
-    expect(src("pages.tsx")).not.toMatch(/title="Proposals"/);
+    expect(src("domains.tsx")).not.toMatch(/title="Domains"/);
+    expect(src("proposals.tsx")).not.toMatch(/title="Proposals"/);
     expect(src("cron.tsx")).not.toMatch(/title="Routines"/);
     expect(src("projects.tsx")).not.toMatch(/title="Projects"/);
     const servicesPage = src("services.tsx").slice(src("services.tsx").indexOf("export function ServicesPage"));
@@ -27,7 +27,7 @@ describe("one name per page", () => {
   });
 
   it("never heads a column with the page's own name", () => {
-    expect(src("pages.tsx")).not.toMatch(/<th>Domain<\/th>/);
+    expect(src("domains.tsx")).not.toMatch(/<th>Domain<\/th>/);
     expect(src("projects.tsx")).not.toMatch(/<th>Project<\/th>/);
     expect(src("cron.tsx")).not.toMatch(/<th>Job<\/th>/);
   });

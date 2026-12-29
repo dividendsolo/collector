@@ -42,7 +42,7 @@ describe("a waiting run in Current work", () => {
 
   it("puts an amber count of the waiting runs in the panel head", () => {
     const html = draw([run("a", 1, 900), run("b", 2, 30, true)]);
-    expect(html).toMatch(/<span class="count waiting"[^>]*>1 waiting<\/span>/);
+    expect(html).toMatch(/<span class="count running-count waiting running-waiting"[^>]*>1 waiting<\/span>/);
   });
 
   it("shows no waiting count while nothing waits", () => {
@@ -54,7 +54,7 @@ describe("the waiting count's colour", () => {
   const css = PAGE_CSS;
 
   it("is its own rule, amber, and shares no selector list with another rule", () => {
-    const at = css.indexOf("  .count.waiting {");
+    const at = css.indexOf("  .running-count.running-waiting {");
     expect(at).toBeGreaterThan(-1);
     expect(css.slice(css.lastIndexOf("\n", at - 2), at).trim()).toMatch(/[{}]$/);
     expect(css.slice(at, css.indexOf("}", at))).toMatch(/color:\s*var\(--amber\)/);
@@ -103,7 +103,7 @@ describe("a card nobody runs, in Running for", () => {
   it("says how long it has waited in its status", () => {
     const since = new Date(Date.now() - 90 * 60_000).toISOString();
     const html = drawCards([card("ready-for-agent", since)]);
-    expect(html).toMatch(/<td class="num mono waited long"[^>]*>1 h 30 min<\/td>/);
+    expect(html).toMatch(/<td class="num mono running-mono waited long"[^>]*>1 h 30 min<\/td>/);
   });
 
   it("counts a wait over a day in days and hours", () => {
@@ -120,10 +120,9 @@ describe("a card nobody runs, in Running for", () => {
   it("leaves agent-in-progress and verify-in-progress to the Crew panel", () => {
     const since = new Date(Date.now() - 5 * 60_000).toISOString();
     for (const lane of ["agent-in-progress", "verify-in-progress"])
-      expect(drawCards([card(lane, since)]), lane).not.toContain('class="num mono waited');
+      expect(drawCards([card(lane, since)]), lane).not.toContain('class="num mono running-mono waited');
   });
 });
-
 describe("how a card's wait is coloured and sorted", () => {
   const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
   const card = (number: number, lane: string, min: number) =>
@@ -142,27 +141,29 @@ describe("how a card's wait is coloured and sorted", () => {
       state: liveState({ at: 0, machines: [machine({ name: "buildbox", running: [] })] }),
       board: liveBoard({ work: { cards: [card(1, lane, min)] }, tickets: { each: [] } }),
     };
-    return renderToStaticMarkup(createElement(CurrentWork)).match(/<td class="num mono waited[^"]*"/)?.[0] ?? "";
+    return (
+      renderToStaticMarkup(createElement(CurrentWork)).match(/<td class="num mono running-mono waited[^"]*"/)?.[0] ?? ""
+    );
   };
 
   it("turns amber past an hour and red past two, where an agent should act", () => {
     for (const lane of ["ready-for-agent", "code-review", "changes-requested"]) {
-      expect(cell(lane, 30), lane).toBe('<td class="num mono waited"');
-      expect(cell(lane, 61), lane).toBe('<td class="num mono waited long"');
-      expect(cell(lane, 121), lane).toBe('<td class="num mono waited stuck"');
+      expect(cell(lane, 30), lane).toBe('<td class="num mono running-mono waited"');
+      expect(cell(lane, 61), lane).toBe('<td class="num mono running-mono waited long"');
+      expect(cell(lane, 121), lane).toBe('<td class="num mono running-mono waited stuck"');
     }
   });
 
   it("turns a blocked card amber past three days and red past seven, so it is not forgotten", () => {
     const day = 24 * 60;
-    expect(cell("blocked", 2 * day)).toBe('<td class="num mono waited"');
-    expect(cell("blocked", 3 * day + 1)).toBe('<td class="num mono waited long"');
-    expect(cell("blocked", 7 * day + 1)).toBe('<td class="num mono waited stuck"');
+    expect(cell("blocked", 2 * day)).toBe('<td class="num mono running-mono waited"');
+    expect(cell("blocked", 3 * day + 1)).toBe('<td class="num mono running-mono waited long"');
+    expect(cell("blocked", 7 * day + 1)).toBe('<td class="num mono running-mono waited stuck"');
   });
 
   it("stays grey however long a card waits where waiting is normal", () => {
     for (const lane of ["scheduled", "needs-info", "ready-for-human", "needs-triage", "needs-manual-qa"])
-      expect(cell(lane, 600), lane).toBe('<td class="num mono waited"');
+      expect(cell(lane, 600), lane).toBe('<td class="num mono running-mono waited"');
   });
 
   it("puts the longest wait first inside a group", () => {
@@ -212,7 +213,7 @@ describe("the card a blocked card waits on", () => {
     const html = draw([blocked, card(146, "ready-for-human", 9)]);
     const by = html.slice(html.indexOf("by\u00a0"), html.indexOf("#146</span>") + 30);
     expect(by).not.toContain("<a ");
-    expect(by).toContain('class="repo-mark"');
+    expect(by).toContain('class="repo-mark analytics-repo-mark card-tip-repo-mark running-repo-mark"');
     expect(by).not.toContain(">dividend-solo#146<");
     expect(by).toContain('data-tip-title="dividend-solo#146: card 146"');
     expect(by).toContain(

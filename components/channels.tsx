@@ -367,9 +367,9 @@ export function ChannelsPanel() {
   return (
     <section className="panel ch-panel">
       <PanelHead icon="split" title="Channels">
-        <div className="tools">
+        <div className="tools channels-tools">
           <select
-            className="settings-select"
+            className="settings-select channels-settings-select"
             aria-label="Site"
             value={site ?? ""}
             onChange={(e) => setSite(e.target.value || null)}
@@ -411,8 +411,8 @@ export function ChannelsPanel() {
         <ChannelsView report={report} site={site} table={table} direct={direct} />
       ) : failed.length ? null : (
         <div className="ch-donuts skel-card" aria-busy="true">
-          <span className="skel" />
-          <span className="skel" />
+          <span className="skel channels-skel" />
+          <span className="skel channels-skel" />
         </div>
       )}
     </section>

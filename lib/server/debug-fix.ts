@@ -115,7 +115,7 @@ export function debugPrompt(m: DebugMachine, j: DebugJob, skills: FixSkills = fi
 export const JOB_OPTION = "@collector_fix";
 const SEP = "|";
 
-export const FIX_MODEL = { provider: "claude-code", model: "claude-opus-5-5" } as const;
+export const FIX_MODEL = { provider: "claude-code", model: "claude-opus-5-6" } as const;
 
 const envPrefix = (env?: Record<string, string>) =>
   Object.entries(env ?? {})

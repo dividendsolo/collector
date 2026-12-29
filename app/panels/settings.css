@@ -61,7 +61,7 @@
       background var(--duration-hover) ease,
       transform var(--duration-press) var(--ease-out);
   }
-  .settings-tick .dot {
+  .settings-tick .settings-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
@@ -73,7 +73,7 @@
     background: var(--green-bg);
     border-color: var(--green-line);
   }
-  .settings-tick[aria-pressed="true"] .dot {
+  .settings-tick[aria-pressed="true"] .settings-dot {
     background: var(--green);
   }
   .settings-tick:active:not(:disabled) {
@@ -142,7 +142,7 @@
     gap: 8px;
     align-items: center;
   }
-  .settings-money-row .mono {
+  .settings-money-row .settings-mono {
     overflow-wrap: anywhere;
   }
   @media (max-width: 640px) {

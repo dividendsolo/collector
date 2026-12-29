@@ -120,7 +120,7 @@ describe("the Analytics page shows one card per site, like DataFast's dashboard"
     expect(html).toContain('<span class="an-card-name" title="down.com">down.com</span>');
     expect(html).toContain('<a class="an-card" href="#/analytics/most.com">');
     expect(html).not.toContain('href="#/analytics/all"');
-    expect(html).toContain('<div class="an-card off">');
+    expect(html).toContain('<div class="an-card off analytics-off">');
     expect(html).not.toContain("<strong>70</strong> visitors");
     expect(html).toContain("<strong>69</strong> visitors");
     expect(html).toContain("HTTP 500");
@@ -150,7 +150,10 @@ describe("the Analytics page shows one card per site, like DataFast's dashboard"
 
   it("presses in 150 ms with transform only, and keeps only the colour change under reduced motion", () => {
     const card = css.slice(css.indexOf(".an-card {"), css.indexOf("}", css.indexOf(".an-card {")));
+    expect(card).toContain(`border-color var(--duration-fade) ease,`);
+    expect(card).toContain(`background-color var(--duration-fade) ease,`);
     expect(card).toContain(`transform ${ref(MOTION.fade)} ${ref(MOTION.easeOut)}`);
+    expect(css).toMatch(/a\.an-card:active \{\s*transform: scale\(0\.97\);/);
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\) \{\s*\.an-card \{[^}]*\}\s*a\.an-card:active \{\s*transform: none;/,
     );

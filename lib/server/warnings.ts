@@ -1,15 +1,24 @@
 import { clockDateTime, clockTime } from "../clock";
 import { GATE_RED_SECONDS, RUN_RED_SECONDS } from "../crew";
+import { AI_LOW_USD, aiPlanFindings, githubLimitFindings, portsFinding, sshFinding } from "../findings";
 import { ackKey, money } from "../format";
 import { webUrl } from "../links";
-import { type PriorityAction, type PrioritySourceRow, priorityOrder, type RowTip } from "../priority";
+import {
+  composeRowText,
+  type PriorityAction,
+  type PrioritySourceRow,
+  priorityRow,
+  type RowParts,
+  type RowTip,
+  rowIdentity,
+} from "../priority";
 import { providerLimit } from "../provider-limit";
 import { cleanError, NO_REASON, reasonOr, spokenName } from "../reasons";
 import { setupHref } from "../setup";
 import { isRead, type Job, type MachineRecord } from "../snapshot";
 import { usageOut } from "../toasts";
 import type { AiRow } from "./ai";
-import { AI_LOW_USD, unknownProviders } from "./ai";
+import { unknownProviders } from "./ai";
 import { commentKindsError } from "./comment-kinds";
 import { badConfigValues, type Config, isDay, repoNames, unknownConfigKeys } from "./config";
 import type { DeathRecord } from "./deaths";
@@ -17,14 +26,28 @@ import type { Domain } from "./domains";
 import { GATEWAY_SETTLE_S, GATEWAY_START_S, TICKER_STALE_S } from "./hermes";
 import { labelFailureRows } from "./label-failures";
 import type { GithubLimit } from "./machines";
-import { exposedSockets } from "./network";
 import type { Checked } from "./services";
 import type { VendorRow } from "./vendors";
 import type { XUsage } from "./x";
 
 export type Warning = PrioritySourceRow;
 
+const findingRow = (fields: Warning): Warning => ({ ...fields, parts: { fact: fields.text } });
+
+const cardWarning = (
+  kind: string,
+  machine: string,
+  ref: { repo: string; number: number; lane?: string | null },
+  fact: string,
+) => {
+  const cardRef = { repo: ref.repo, number: ref.number, ...(ref.lane ? { lane: ref.lane } : {}) };
+  const subject = { repo: cardRef.repo, number: cardRef.number };
+  const parts: RowParts = { subject, fact, factAfter: true, cardRef, kind, machine };
+  return { text: composeRowText(parts), parts, cardRef };
+};
+
 const JOB_LATE_S = 10 * 60;
+const PORTS_SHOWN = 10;
 
 const providerName = (p: string) => ({ nous: "Nous", anthropic: "Anthropic" })[p] ?? p;
 
@@ -287,28 +310,29 @@ export function deathWarning(deaths: DeathRecord[], now = Date.now()): Warning |
 }
 
 export function warnings(w: WarningInputs): Warning[] {
-  if (w.online === false) return [{ group: "cant-work", level: "error", text: NO_INTERNET }];
+  if (w.online === false) return [priorityRow({ group: "cant-work", level: "error", text: NO_INTERNET })];
   const out: Warning[] = [];
+  const push = (...rows: Warning[]) => out.push(...rows.map((r) => priorityRow(r)));
   const death = deathWarning(w.deaths ?? [], w.now ?? Date.now());
-  if (death) out.push(death);
+  if (death) push(death);
   const byScript = new Map<string, string[]>();
   const unknown = unknownConfigKeys(w.cfg);
   if (unknown.length)
-    out.push({
+    push({
       group: "cant-work",
       level: "warn",
       text: `config.json has ${unknown.length === 1 ? "a key" : `${unknown.length} keys`} Collector does not read: ${unknown.join(", ")}`,
     });
   const bad = badConfigValues(w.cfg);
   if (bad.length)
-    out.push({
+    push({
       group: "cant-work",
       level: "warn",
       text: `config.json has ${bad.length === 1 ? "a value" : `${bad.length} values`} Collector does not use: ${bad.join("; ")}`,
     });
   const strangers = unknownProviders(w.machines, w.catalog ?? new Set());
   if (strangers.length)
-    out.push({
+    push({
       group: "cant-work",
       level: "warn",
       text: `Hermes profiles name ${strangers.length === 1 ? "a provider" : `${strangers.length} providers`} Collector does not know: ${strangers
@@ -317,7 +341,7 @@ export function warnings(w: WarningInputs): Warning[] {
     });
   const kinds = commentKindsError();
   if (kinds)
-    out.push(
+    push(
       withError(
         {
           group: "cant-work",
@@ -336,7 +360,7 @@ export function warnings(w: WarningInputs): Warning[] {
   const here = w.machines.find((m) => m.local);
   const hereTail = here && isRead(here) ? here.tailscale : null;
   const hereDown = !!hereTail && hereTail !== "Running";
-  out.push(...labelFailureRows(w.machines, w.now ?? Date.now(), hermesBack(w.ai)));
+  push(...labelFailureRows(w.machines, w.now ?? Date.now(), hermesBack(w.ai)));
   for (const m of w.machines) {
     if (!isRead(m)) continue;
     for (const b of m.host_broken || []) {
@@ -347,7 +371,7 @@ export function warnings(w: WarningInputs): Warning[] {
       }
       if (MARKER_CARD.test(b.line || "") && !PREFLIGHT.test(b.line || "")) continue;
       const url = ciRunsUrl(w.cfg, b.repo, b.line);
-      out.push({
+      push({
         group: "cant-work",
         level: "error",
         text: hostBrokenText(b, m.name),
@@ -359,22 +383,30 @@ export function warnings(w: WarningInputs): Warning[] {
     for (const r of m.running || []) {
       if (r?.type !== "leftover" || !r.repo || typeof r.card !== "number") continue;
       if ((Number(r.seconds) || 0) < LEFTOVER_GRACE_S) continue;
-      out.push({
+      push({
         group: "cant-work",
         level: "error",
-        text: `has a leftover process on ${m.name}: ${r.name || "one"}${r.port ? ` on port ${r.port}` : ""} has run for ${runAge(Number(r.seconds) || 0)} and no agent uses it`,
-        cardRef: { repo: String(r.repo).split("/").pop() ?? "", number: Number(r.card) },
+        ...cardWarning(
+          "leftover",
+          m.name,
+          { repo: String(r.repo).split("/").pop() ?? "", number: Number(r.card) },
+          `has a leftover process on ${m.name}: ${r.name || "one"}${r.port ? ` on port ${r.port}` : ""} has run for ${runAge(Number(r.seconds) || 0)} and no agent uses it`,
+        ),
         act: { kind: "debug", debug: { leftover: { machine: m.name, repo: String(r.repo), card: Number(r.card) } } },
       });
     }
     for (const r of m.stuck_reviews || []) {
       const waited = (w.now ?? Date.now()) / 1000 - Number(r?.released_at);
       if (!r?.repo || !r?.number || !(waited >= STUCK_REVIEW_S)) continue;
-      out.push({
+      push({
         group: "cant-work",
         level: "warn",
-        text: `has waited ${ageText(waited)} for a reviewer: the last one stopped on ${m.name}`,
-        cardRef: { repo: String(r.repo).split("/").pop() ?? "", number: Number(r.number) },
+        ...cardWarning(
+          "stuck-review",
+          m.name,
+          { repo: String(r.repo).split("/").pop() ?? "", number: Number(r.number) },
+          `has waited ${ageText(waited)} for a reviewer: the last one stopped on ${m.name}`,
+        ),
       });
     }
     const tailnetDown = !!m.tailscale && m.tailscale !== "Running";
@@ -382,7 +414,7 @@ export function warnings(w: WarningInputs): Warning[] {
       tailnetDown &&
       !(m.jobs || []).some((j) => j.enabled && j.ssh_host && j.last_status && !j.last_status.startsWith("ok"))
     )
-      out.push({
+      push({
         group: "cant-work",
         level: "warn",
         text: `Tailscale is ${String(m.tailscale).toLowerCase()} on ${m.name}`,
@@ -390,7 +422,7 @@ export function warnings(w: WarningInputs): Warning[] {
       });
     const disk = m.disk?.used_percent;
     if (typeof disk === "number" && disk > DISK_WARN_PERCENT)
-      out.push({
+      push({
         group: "cant-work",
         level: "warn",
         text: `${m.name} is running out of room: its disk is ${disk}% full`,
@@ -401,20 +433,20 @@ export function warnings(w: WarningInputs): Warning[] {
       const up = typeof gw.uptime_s === "number" ? gw.uptime_s : null;
       const stale = age !== null && age > (gw.ticker_stale_s ?? TICKER_STALE_S);
       if (!gw.running)
-        out.push({
+        push({
           group: "cant-work",
           level: "error",
           text: `Hermes gateway is down on ${m.name}`,
           ...(m.local ? { act: START_HERMES } : {}),
         });
       else if (stale && up !== null && up < GATEWAY_SETTLE_S)
-        out.push({
+        push({
           group: "cant-work",
           level: "warn",
           text: `Hermes routines are paused on ${m.name}: it restarted ${ageText(up)} ago, and they start in about ${Math.max(1, Math.round((GATEWAY_START_S - up) / 60))} min`,
         });
       else if (stale && age !== null)
-        out.push({
+        push({
           group: "cant-work",
           level: "warn",
           text: `Hermes routines stopped on ${m.name}: the scheduler last ran ${ageText(age)} ago`,
@@ -434,24 +466,28 @@ export function warnings(w: WarningInputs): Warning[] {
               ? { kind: "debug", debug: { machine: m.name, id: String(j.id) } }
               : undefined;
         const text = why ? `${spokenName(j.name)} stopped on ${m.name}: ${why}` : failedJobText(j, m.name);
-        out.push({
-          group: "jobs",
-          level: why ? "warn" : "error",
-          text,
-          tip: failedJobTip(j, text),
-          ...(act ? { act } : {}),
-          ...(why ? { ack: { key: ackKey(j), next: j.next_run_at ?? null } } : {}),
-          ...(secs(j.last_run_at) ? { since: secs(j.last_run_at) } : {}),
-        });
+        push(
+          priorityRow(
+            {
+              group: "jobs",
+              level: why ? "warn" : "error",
+              text,
+              tip: failedJobTip(j, text),
+              ...(act ? { act } : {}),
+              ...(secs(j.last_run_at) ? { since: secs(j.last_run_at) } : {}),
+            },
+            why ? { ...rowIdentity(ackKey(j)), next: j.next_run_at ?? null } : undefined,
+          ),
+        );
       }
       const due = secs(j.next_run_at);
       const late = due ? Date.now() / 1000 - due : 0;
       if (due && late >= JOB_LATE_S && j.state !== "running")
-        out.push({
+        push({
           group: "jobs",
           level: "error",
           text: `${spokenName(j.name)} didn't start on ${m.name}: it was due ${ageText(late)} ago`,
-          ...(j.id ? { debug: { machine: m.name, id: String(j.id) } } : {}),
+          ...(j.id ? { act: { kind: "debug", debug: { machine: m.name, id: String(j.id) } } } : {}),
           since: due,
         });
       const key = j.scheduler === "docker" ? null : j.name !== null && workJobs.has(j.name) ? workLabel : j.script;
@@ -469,7 +505,7 @@ export function warnings(w: WarningInputs): Warning[] {
             ? `Collector can't watch ${x.name === "watch" ? "anything" : x.name} on ${m.name}`
             : `${x.name} ${failed ? "failed" : `is ${x.state}`} on ${m.name}`;
         const text = why ? `${said}: ${why}` : said;
-        out.push({
+        push({
           group: "jobs",
           level: failed ? "error" : "warn",
           text,
@@ -481,13 +517,17 @@ export function warnings(w: WarningInputs): Warning[] {
       const seconds = typeof g.seconds === "number" ? g.seconds : 0;
       if (seconds < GATE_RED_SECONDS) continue;
       const queued = g.waitingForGate === true;
-      out.push({
+      push({
         group: "jobs",
         level: "error",
-        text: queued
-          ? `has waited over ${GATE_RED_SECONDS / 60} min for its final checks on ${m.name}: another card's checks are running`
-          : `has been in its final checks on ${m.name} for over ${GATE_RED_SECONDS / 60} min`,
-        cardRef: { repo: g.repo, number: g.card },
+        ...cardWarning(
+          "gate",
+          m.name,
+          { repo: g.repo, number: g.card },
+          queued
+            ? `has waited over ${GATE_RED_SECONDS / 60} min for its final checks on ${m.name}: another card's checks are running`
+            : `has been in its final checks on ${m.name} for over ${GATE_RED_SECONDS / 60} min`,
+        ),
         since: Date.now() / 1000 - seconds,
       });
     }
@@ -510,18 +550,22 @@ export function warnings(w: WarningInputs): Warning[] {
     ];
     for (const r of runs) {
       if (!r.repo || r.card === undefined || r.seconds < RUN_RED_SECONDS) continue;
-      out.push({
+      push({
         group: "jobs",
         level: "error",
-        text: `has been with ${r.doing} on ${m.name} for over ${RUN_RED_SECONDS / 3600} h`,
-        cardRef: { repo: r.repo, number: r.card },
+        ...cardWarning(
+          "crew-run",
+          m.name,
+          { repo: r.repo, number: r.card },
+          `has been with ${r.doing} on ${m.name} for over ${RUN_RED_SECONDS / 3600} h`,
+        ),
         since: now - r.seconds,
       });
     }
     for (const n of m.notices || []) {
       const href = webUrl(n?.href);
       if (n?.text && n.login?.machine && n.login?.provider) {
-        out.push({
+        push({
           group: "cant-work",
           level: "error",
           text: String(n.text),
@@ -537,35 +581,41 @@ export function warnings(w: WarningInputs): Warning[] {
         continue;
       }
       if (n?.text)
-        out.push({
-          group: "good-news",
-          level: n.level === "error" ? "error" : "warn",
-          text: String(n.text),
-          ...(href ? { url: href } : {}),
-          ...(n.fix ? { fix: n.fix } : {}),
-          ack: { key: String(n.key || n.text), next: null },
-        });
+        push(
+          priorityRow(
+            {
+              group: "good-news",
+              level: n.level === "error" ? "error" : "warn",
+              text: String(n.text),
+              ...(href ? { url: href } : {}),
+              ...(n.fix ? { fix: n.fix } : {}),
+            },
+            rowIdentity(String(n.key || n.text)),
+          ),
+        );
     }
-    const open = exposedSockets(m);
-    if (open.length) {
-      const shown = open.slice(0, 10).map((s) => `${s.proto} ${s.port}`);
-      const rest = open.length - shown.length;
-      out.push({
-        group: "security",
-        level: "error",
-        text: `${open.length === 1 ? "1 port" : `${open.length} ports`} on ${m.name} ${open.length === 1 ? "is" : "are"} open to anyone on the internet: ${shown.join(", ")}${rest ? `, and ${rest} more (see the Network page)` : ""}`,
-      });
+    const open = portsFinding(m.name, m.network);
+    if (open) {
+      const shown = open.ports.slice(0, PORTS_SHOWN);
+      const rest = open.count - shown.length;
+      push(
+        findingRow({
+          group: "security",
+          level: "error",
+          text: `${open.count === 1 ? "1 port" : `${open.count} ports`} on ${m.name} ${open.count === 1 ? "is" : "are"} open to anyone on the internet: ${shown.join(", ")}${rest ? `, and ${rest} more (see the Network page)` : ""}`,
+        }),
+      );
     }
-    const ssh = m.network?.ssh;
-    if (ssh?.source === "sshd -T" && ssh.passwordauthentication)
-      out.push({ group: "security", level: "error", text: `SSH on ${m.name}: password authentication is on` });
-    if (ssh?.source === "sshd -T" && ssh.permitrootlogin)
-      out.push({ group: "security", level: "error", text: `SSH on ${m.name}: root login is on` });
+    const ssh = sshFinding(m.name, m.network);
+    if (ssh?.flags.includes("passwordauthentication"))
+      push(findingRow({ group: "security", level: "error", text: `SSH on ${m.name}: password authentication is on` }));
+    if (ssh?.flags.includes("permitrootlogin"))
+      push(findingRow({ group: "security", level: "error", text: `SSH on ${m.name}: root login is on` }));
   }
   for (const [k, where] of byScript) {
     const [script, machine] = JSON.parse(k);
     if (where.length > 1)
-      out.push({
+      push({
         group: "cant-work",
         level: "warn",
         text: `${where.length} routines on ${machine} start the same script: ${where.map(spokenName).join(", ")}`,
@@ -579,7 +629,7 @@ export function warnings(w: WarningInputs): Warning[] {
   for (const s of Array.isArray(w.cfg.subscriptions) ? w.cfg.subscriptions : []) {
     const days = renewalDays(s.renews);
     if ((s.status || "active") === "active" && days != null && days >= 0 && days <= RENEWS_WARN_DAYS)
-      out.push({
+      push({
         group: "money",
         level: "warn",
         text: `${s.name} renews on ${s.renews} for ${money(s.amount, s.currency || "USD")}`,
@@ -587,41 +637,44 @@ export function warnings(w: WarningInputs): Warning[] {
   }
   for (const d of w.domains) {
     if (d.registered && d.days != null && d.days <= 30)
-      out.push({
-        group: "cant-work",
-        level: d.days <= 7 ? "error" : "warn",
-        text: `${d.name} expires in ${d.days} days (${d.expires}) at ${d.registrar || "its registrar"}`,
-        ack: { key: `domain|${d.name}|${d.expires}`, next: null },
-      });
+      push(
+        priorityRow(
+          {
+            group: "cant-work",
+            level: d.days <= 7 ? "error" : "warn",
+            text: `${d.name} expires in ${d.days} days (${d.expires}) at ${d.registrar || "its registrar"}`,
+          },
+          rowIdentity("domain", d.name, String(d.expires)),
+        ),
+      );
     if (d.auto_renew === false && d.days != null && d.days <= 60)
-      out.push({
+      push({
         group: "cant-work",
         level: "warn",
         text: `${d.name} expires in ${d.days} days and auto-renew is off`,
       });
     if (d.ssl_days != null && d.ssl_days <= 14)
-      out.push({
+      push({
         group: "cant-work",
         level: "error",
         text: `The HTTPS certificate of ${d.name} runs out in ${d.ssl_days} days`,
       });
   }
-  for (const [k, name] of [
-    ["graphql", "GraphQL"],
-    ["core", "REST"],
-  ] as const) {
-    const g = w.github[k];
-    if (g && g.limit - g.used < 500)
-      out.push({
+  const GITHUB_LIMIT_NAMES = { graphql: "GraphQL", core: "REST" } as const;
+  for (const found of githubLimitFindings(w.github)) {
+    if (!found.low) continue;
+    push(
+      findingRow({
         group: "money",
         level: "error",
-        text: `GitHub ${name} limit nearly gone: ${Math.max(0, g.limit - g.used)} of ${g.limit} left`,
-      });
+        text: `GitHub ${GITHUB_LIMIT_NAMES[found.name]} limit nearly gone: ${found.left} of ${found.limit} left`,
+      }),
+    );
   }
   const ga = w.github.actions;
   const overActions = Boolean(ga?.used != null && ga.limit && ga.used >= ga.limit);
   if (ga?.used != null && ga.limit && (overActions ? (ga.billed ?? 0) > 0 : ga.used >= ga.limit * 0.9))
-    out.push({
+    push({
       group: "money",
       level: ga.used >= ga.limit ? "error" : "warn",
       text: `GitHub Actions: ${ga.used.toLocaleString()} of ${ga.limit.toLocaleString()} included minutes used this month${ga.used >= ga.limit ? " (each extra minute is billed)" : ""}`,
@@ -630,7 +683,7 @@ export function warnings(w: WarningInputs): Warning[] {
     });
   for (const x of w.services)
     if (x.status === "down")
-      out.push(
+      push(
         withError(
           { group: "cant-work", level: "error", text: `${x.name} is down: ${reasonOr(x.error)}`, url: x.url },
           x.error,
@@ -638,7 +691,7 @@ export function warnings(w: WarningInputs): Warning[] {
       );
   for (const m of w.machines)
     if (m.error)
-      out.push(
+      push(
         withError(
           {
             group: "cant-work",
@@ -650,57 +703,68 @@ export function warnings(w: WarningInputs): Warning[] {
         ),
       );
   if (w.ticketsError)
-    out.push(
+    push(
       withError(
-        {
-          group: "cant-work",
-          level: "warn",
-          text: `Collector can't read the cards: ${reasonOr(w.ticketsError)}`,
-          ack: { key: `tickets|${w.ticketsError}`, next: null },
-        },
+        priorityRow(
+          {
+            group: "cant-work",
+            level: "warn",
+            text: `Collector can't read the cards: ${reasonOr(w.ticketsError)}`,
+          },
+          rowIdentity("tickets", w.ticketsError),
+        ),
         w.ticketsError,
       ),
     );
   const watched = new Set((w.cfg.vendors || []).filter((v) => v.attention).map((v) => v.name));
   for (const v of w.vendors || [])
     if (watched.has(v.name) && v.incidents.length)
-      out.push({
-        group: "cant-work",
-        level: v.state === "major" || v.state === "critical" ? "error" : "warn",
-        text: `${v.name} incident: ${v.incidents.map((i) => `${i.name.replace(/\.\s*$/, "")} (${i.impact})`).join("; ")}${
-          v.name === GITHUB ? waitText(waitingOnGithub) : ""
-        }`,
-        url: v.url,
-        ack: {
-          key: `vendor|${v.name}|${v.incidents.map((i) => i.name).join("|")}${
-            v.name === GITHUB && waitingOnGithub.size ? `|waits:${[...waitingOnGithub.keys()].sort().join(",")}` : ""
-          }`,
-          next: null,
-        },
-        ...(oldest(v.incidents.map((i) => i.opened)) ? { since: oldest(v.incidents.map((i) => i.opened)) } : {}),
-      });
+      push(
+        priorityRow(
+          {
+            group: "cant-work",
+            level: v.state === "major" || v.state === "critical" ? "error" : "warn",
+            text: `${v.name} incident: ${v.incidents.map((i) => `${i.name.replace(/\.\s*$/, "")} (${i.impact})`).join("; ")}${
+              v.name === GITHUB ? waitText(waitingOnGithub) : ""
+            }`,
+            url: v.url,
+            ...(oldest(v.incidents.map((i) => i.opened)) ? { since: oldest(v.incidents.map((i) => i.opened)) } : {}),
+          },
+          rowIdentity(
+            "vendor",
+            v.name,
+            v.incidents.map((i) => i.name).join("|"),
+            ...(v.name === GITHUB && waitingOnGithub.size
+              ? [`waits:${[...waitingOnGithub.keys()].sort().join(",")}`]
+              : []),
+          ),
+        ),
+      );
   const xc = w.x?.credits?.total;
   if (typeof xc === "number" && xc < AI_LOW_USD)
-    out.push({
+    push({
       group: "money",
       level: "error",
       text: `Every routine that reads X ${xc < 0.005 ? "has stopped: the X API credits ran out" : `will stop soon: $${xc.toFixed(2)} of X API credits left`}`,
       url: "https://console.x.com",
     });
-  const metered = w.ai.filter((a) => a.left != null || a.windows?.length);
-  if (metered.length && metered.every((a) => a.out))
-    out.push({
-      group: "limits",
-      level: "error",
-      text: `Every AI plan is out: ${metered.map((a) => a.provider).join(", ")}. The lanes stop until one resets.`,
-    });
+  const plans = aiPlanFindings(w.ai);
+  const metered = plans.filter((f) => f.left != null || f.windows.length);
+  if (metered.length && metered.every((f) => f.out))
+    push(
+      findingRow({
+        group: "limits",
+        level: "error",
+        text: `Every AI plan is out: ${metered.map((f) => f.provider).join(", ")}. The lanes stop until one resets.`,
+      }),
+    );
   else
-    for (const a of w.ai) {
-      const spent = usageOut(a);
-      if (spent) out.push({ group: "limits", level: "error", text: spent, ...(a.link ? { url: a.link } : {}) });
+    for (const f of plans) {
+      const spent = usageOut(f);
+      if (spent) push(findingRow({ group: "limits", level: "error", text: spent, ...(f.link ? { url: f.link } : {}) }));
     }
   if (w.jog?.error)
-    out.push(
+    push(
       withError(
         { group: "jobs", level: "error", text: `Collector can't read the Jog minutes: ${reasonOr(w.jog.error)}` },
         w.jog.error,
@@ -709,7 +773,7 @@ export function warnings(w: WarningInputs): Warning[] {
   for (const a of w.ai) {
     const note = a.note ?? "";
     if (a.kind === "usage" && /No .*_API_KEY|ENOENT|missing|not installed/i.test(note))
-      out.push(
+      push(
         withError(
           {
             group: "jobs",
@@ -721,5 +785,5 @@ export function warnings(w: WarningInputs): Warning[] {
         ),
       );
   }
-  return priorityOrder(out);
+  return out;
 }

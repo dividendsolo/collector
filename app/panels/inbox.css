@@ -2,11 +2,11 @@
   .inbox-panel,
   .inbox-panel th,
   .inbox-panel td,
-  .inbox-panel .sub,
-  .inbox-panel .btn,
-  .inbox-panel .mono,
+  .inbox-panel .inbox-sub,
+  .inbox-panel .inbox-btn,
+  .inbox-panel .inbox-mono,
   .inbox-panel h2,
-  .inbox-panel .count {
+  .inbox-panel .inbox-count {
     font-size: 16px;
   }
   .inbox-panel .wrap {
@@ -31,7 +31,7 @@
   table.inbox th.when {
     width: 120px;
   }
-  table.inbox th.actions {
+  table.inbox th.inbox-actions {
     width: 120px;
   }
   table.inbox td.from,
@@ -43,24 +43,30 @@
   table.inbox td.to {
     color: var(--faint);
   }
-  table.inbox td.wide {
+  table.inbox td.inbox-wide {
     overflow-wrap: anywhere;
   }
-  table.inbox tr.unread td.wide {
+  table.inbox tr.unread td.inbox-wide {
     font-weight: 600;
   }
   table.inbox tr.handled td {
     opacity: 0.6;
   }
-  table.inbox tr.row td.wide .sub {
+  table.inbox tr.inbox-revealed {
+    transition: opacity var(--duration-glide) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  table.inbox tr.row td.wide .inbox-sub {
     display: block;
     margin-top: 2px;
     font-weight: 400;
   }
-  table.inbox td.actions {
+  table.inbox td.inbox-actions {
     text-align: right;
   }
-  table.inbox td.actions .btn {
+  table.inbox td.actions .inbox-btn {
     padding: 3px 12px;
   }
   @media (max-width: 900px) {
@@ -92,15 +98,15 @@
       padding-bottom: 0;
       text-align: right;
     }
-    table.inbox td.wide {
+    table.inbox td.inbox-wide {
       min-width: 0;
       overflow-wrap: anywhere;
     }
-    table.inbox tr.row td.mono {
+    table.inbox tr.row td.inbox-mono {
       grid-column: 1;
       padding-top: 0;
     }
-    table.inbox tr.row td.actions {
+    table.inbox tr.row td.inbox-actions {
       grid-column: 2;
       padding-top: 0;
     }

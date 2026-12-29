@@ -22,6 +22,7 @@ import { useApi, useLive } from "./data";
 import { useFixes } from "./fixes";
 import { KindFilter, useKindFilter } from "./kind-filter";
 import { RepoCard } from "./repo-mark";
+import { SetUpNote } from "./setup";
 import { useSide } from "./side";
 import { Icon, PanelHead, Pill, PriorityPill, SkelRows } from "./ui";
 
@@ -105,7 +106,7 @@ function ReleasePill({ t, done }: { t: WaitingRow; done: () => void }) {
           </button>
         ) : null}
       </Pill>
-      {why ? <span className="why">{why}</span> : null}
+      {why ? <span className="why waiting-why">{why}</span> : null}
     </span>
   );
 }
@@ -118,9 +119,11 @@ function TriagePill({ t }: { t: WaitingRow }) {
   const mine = open?.card?.repo === card.repo && open?.card?.number === card.number;
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState("");
+  const [setUp, setSetUp] = useState("");
   const click = async () => {
     setBusy(true);
     setWhy("");
+    setSetUp("");
     try {
       const r = await fetch("/api/debug-fix", {
         method: "POST",
@@ -129,7 +132,10 @@ function TriagePill({ t }: { t: WaitingRow }) {
       });
       const body = await r.json().catch(() => ({}));
       if (r.ok) await mutate();
-      else setWhy(body.why || `failed (${r.status})`);
+      else {
+        setWhy(body.why || `failed (${r.status})`);
+        setSetUp(body.setUp || "");
+      }
     } catch (e) {
       setWhy((e as Error).message);
     }
@@ -157,7 +163,13 @@ function TriagePill({ t }: { t: WaitingRow }) {
           </button>
         ) : null}
       </Pill>
-      {why ? <span className="why">{why}</span> : null}
+      {why ? (
+        setUp ? (
+          <SetUpNote text={why} id={setUp} what="the agent" />
+        ) : (
+          <span className="why waiting-why">{why}</span>
+        )
+      ) : null}
     </span>
   );
 }
@@ -236,12 +248,12 @@ export function WaitingPanel({
             {rows ? (
               <>
                 <button type="button" aria-pressed={current === "all"} onClick={() => setLane("all")}>
-                  All <span className="sub">{list.length}</span>
+                  All <span className="sub waiting-sub">{list.length}</span>
                 </button>
                 {lanes.map((l) => (
                   <Fragment key={l}>
                     <button type="button" aria-pressed={current === l} onClick={() => setLane(l)}>
-                      {l} <span className="sub">{list.filter((t) => t.lane === l).length}</span>
+                      {l} <span className="sub waiting-sub">{list.filter((t) => t.lane === l).length}</span>
                     </button>
                     {l === TRIAGE_LANE && held.length ? (
                       <button
@@ -252,7 +264,7 @@ export function WaitingPanel({
                         title="Cards the waiting crew has not read. They wait on the crew, not on you. Choose to list them."
                         onClick={() => setLane("held")}
                       >
-                        not read <span className="sub">{held.length}</span>
+                        not read <span className="sub waiting-sub">{held.length}</span>
                       </button>
                     ) : null}
                   </Fragment>
@@ -262,7 +274,7 @@ export function WaitingPanel({
           </div>
         </div>
       </PanelHead>
-      <div className="wrap scroll">
+      <div className="wrap waiting-wrap scroll waiting-scroll">
         <table>
           <thead>
             <tr>
@@ -323,7 +335,7 @@ export function WaitingPanel({
               </>
             ) : (
               <tr>
-                <td colSpan={5} className="sub">
+                <td colSpan={5} className="sub waiting-sub">
                   Nothing waits on you.
                 </td>
               </tr>
@@ -368,7 +380,7 @@ function NewTicket() {
     return (
       <div className="new-ticket">
         {made ? (
-          <a className="plain sub" href={made.url} target="_blank" rel="noopener">
+          <a className="plain sub waiting-sub" href={made.url} target="_blank" rel="noopener">
             Created #{made.number}
           </a>
         ) : null}
@@ -440,7 +452,7 @@ function TicketForm({
   };
   return (
     <form
-      className="fields new-ticket-form"
+      className="fields waiting-fields new-ticket-form"
       onSubmit={(e) => {
         e.preventDefault();
         save();

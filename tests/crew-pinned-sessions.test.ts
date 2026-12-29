@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { MOTION, ref } from "@/lib/motion";
 import { PAGE_CSS } from "./page-css";
 
 const css = PAGE_CSS;
@@ -13,14 +14,17 @@ const rule = (selector: string) => {
 
 describe("The owner, 2026-12-09: a gate check that swaps fades, it does not flash", () => {
   it("fades the swapped check in, with no rise, so two running checks read as one calm change", () => {
-    expect(rule("table.crew.settled .crew-gate .crew-step")).toContain("animation: crew-gate-word");
-    expect(css).toMatch(/@keyframes crew-gate-word \{\s*from \{\s*opacity: 0;\s*\}\s*\}/);
+    expect(rule("table.crew.settled .crew-gate .crew-step")).toContain(
+      `transition: opacity ${ref(MOTION.glide)} ${ref(MOTION.easeOut)};`,
+    );
     expect(rule("table.crew.settled .crew-gate .crew-step")).not.toContain("translateY");
+    expect(rule("table.crew.settled .crew-gate .crew-step")).not.toContain("animation:");
+    expect(css).not.toMatch(/@keyframes crew-gate-word/);
   });
 
   it("holds the word still for a reader who asked for less motion", () => {
     expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\) \{(?:[^}]*\})*?[^}]*\.crew-gate \.crew-step \{\s*animation: none;/,
+      /@media \(prefers-reduced-motion: reduce\) \{(?:[^}]*\})*?[^}]*table\.crew\.settled \.crew-gate \.crew-step \{\s*transition: none;/,
     );
   });
 });

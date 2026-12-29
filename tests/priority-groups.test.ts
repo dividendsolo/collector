@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { briefsRow, PRIORITY_GROUPS, p0Rows, priorityOrder, triageRow } from "@/lib/priority";
+import { briefsRow, PRIORITY_GROUPS, p0Rows, priorityOrder, priorityRows, triageRow } from "@/lib/priority";
 import { warnings } from "@/lib/server/warnings";
 
 const base = { github: {}, cfg: {}, services: [], domains: [], ticketsError: null, x: null, ai: [] } as any;
@@ -21,28 +21,30 @@ describe("Priority tasks groups", () => {
   });
 
   it("put a service down above open ports, open ports above a failed job, and a failed job above a renewal", () => {
-    const w = warnings({
-      ...base,
-      cfg: {
-        subscriptions: [
+    const w = priorityRows({
+      warnings: warnings({
+        ...base,
+        cfg: {
+          subscriptions: [
+            {
+              name: "Hosting",
+              amount: 20,
+              billing: "monthly",
+              renews: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10),
+            },
+          ],
+        },
+        services: [{ name: "Quarry", status: "down", error: "HTTP 502", url: "https://p.test" }],
+        machines: [
           {
-            name: "Hosting",
-            amount: 20,
-            billing: "monthly",
-            renews: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10),
+            name: "buildbox",
+            jobs: [{ name: "Lead Watch", enabled: true, last_status: "error", last_run_at: "x" }],
+            ports: [{ proto: "tcp", port: 22, reach: "internet" }],
+            notices: [{ text: "Situation is listed on App Rater", key: "k" }],
           },
         ],
-      },
-      services: [{ name: "Quarry", status: "down", error: "HTTP 502", url: "https://p.test" }],
-      machines: [
-        {
-          name: "buildbox",
-          jobs: [{ name: "Lead Watch", enabled: true, last_status: "error", last_run_at: "x" }],
-          ports: [{ proto: "tcp", port: 22, reach: "internet" }],
-          notices: [{ text: "Situation is listed on App Rater", key: "k" }],
-        },
-      ],
-    });
+      }),
+    }).live;
     const groups = w.map((x) => x.group);
     const rank = (g?: string) => PRIORITY_GROUPS.indexOf(g as (typeof PRIORITY_GROUPS)[number]);
     expect(groups).toEqual([...groups].sort((a, b) => rank(a) - rank(b)));
@@ -165,6 +167,12 @@ describe("the P0 rows", () => {
         text: "P0: Card 1",
         url: card(1, "", "").url,
         cardRef: { repo: "situation", number: 1, lane: "ready-for-human" },
+        parts: {
+          subject: { repo: "situation", number: 1 },
+          fact: "P0: Card 1",
+          factAfter: false,
+          cardRef: { repo: "situation", number: 1, lane: "ready-for-human" },
+        },
       },
       {
         level: "error",
@@ -172,6 +180,12 @@ describe("the P0 rows", () => {
         text: "P0: Card 3",
         url: card(3, "", "").url,
         cardRef: { repo: "situation", number: 3, lane: "needs-manual-qa" },
+        parts: {
+          subject: { repo: "situation", number: 3 },
+          fact: "P0: Card 3",
+          factAfter: false,
+          cardRef: { repo: "situation", number: 3, lane: "needs-manual-qa" },
+        },
       },
     ]);
     expect(

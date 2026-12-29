@@ -5,9 +5,11 @@ import { resetText } from "@/lib/format";
 import { READ_INTERVALS } from "@/lib/intervals";
 import { addQuestion, emptyNote, removalQuestion, removalRefusal } from "@/lib/providers";
 import type { Ai } from "@/lib/server/ai";
+import { transitionName } from "@/lib/view-transition";
 import { useApi, useLive } from "./data";
 import { useSide } from "./side";
 import { BlurText, BlurToggle, Icon, PanelHead, SkelPlans, SkelRows } from "./ui";
+import { withViewTransition } from "./view-transition";
 
 const AI_NAMES: Record<string, string> = {
   anthropic: "Anthropic",
@@ -112,11 +114,11 @@ export function RemoveConfirm({ a, onClose }: { a: any; onClose: () => void }) {
         </p>
       ) : null}
       {told ? <p className="sub told">{told}</p> : null}
-      <div className="actions">
-        <button className="btn ghost" type="button" onClick={onClose}>
+      <div className="actions ai-actions">
+        <button className="btn ai-btn ghost" type="button" onClick={onClose}>
           {told ? "Close" : "Cancel"}
         </button>
-        <button className="btn danger" type="button" disabled={busy || !!refusal} onClick={go}>
+        <button className="btn ai-btn danger ai-danger" type="button" disabled={busy || !!refusal} onClick={go}>
           {busy ? "Removing…" : "Remove"}
         </button>
       </div>
@@ -164,7 +166,7 @@ export function HideX({ a }: { a: any }) {
 export function AddProviderButton({ onClick }: { onClick: () => void }) {
   if (useSide() !== "mac") return null;
   return (
-    <button className="btn ghost" type="button" onClick={onClick}>
+    <button className="btn ai-btn ghost" type="button" onClick={onClick}>
       Add provider
     </button>
   );
@@ -193,7 +195,7 @@ export function AddProviderForm({ onClose }: { onClose: () => void }) {
   };
   return (
     <form
-      className="fields provider-show"
+      className="fields ai-fields provider-show"
       onSubmit={(e) => {
         e.preventDefault();
         go();
@@ -231,11 +233,11 @@ export function AddProviderForm({ onClose }: { onClose: () => void }) {
         </p>
       ) : null}
       {told ? <p className="sub wide told">{told}</p> : null}
-      <div className="wide actions">
-        <button className="btn ghost" type="button" onClick={onClose}>
+      <div className="wide actions ai-actions">
+        <button className="btn ai-btn ghost" type="button" onClick={onClose}>
           Close
         </button>
-        <button className="btn primary" type="submit" disabled={busy || !pick}>
+        <button className="btn ai-btn primary" type="submit" disabled={busy || !pick}>
           {busy ? "Adding…" : "Add provider"}
         </button>
       </div>
@@ -246,7 +248,7 @@ export function AddProviderForm({ onClose }: { onClose: () => void }) {
 export function AddFallbackButton({ onClick }: { onClick: () => void }) {
   if (useSide() !== "mac") return null;
   return (
-    <button className="btn ghost" type="button" onClick={onClick}>
+    <button className="btn ai-btn ghost" type="button" onClick={onClick}>
       Add fallback
     </button>
   );
@@ -278,7 +280,7 @@ export function AddFallbackForm({ onClose }: { onClose: () => void }) {
   };
   return (
     <form
-      className="fields provider-fallback"
+      className="fields ai-fields provider-fallback"
       onSubmit={(e) => {
         e.preventDefault();
         go();
@@ -329,11 +331,11 @@ export function AddFallbackForm({ onClose }: { onClose: () => void }) {
         </p>
       ) : null}
       {told ? <p className="sub wide told">{told}</p> : null}
-      <div className="wide actions">
-        <button className="btn ghost" type="button" onClick={onClose}>
+      <div className="wide actions ai-actions">
+        <button className="btn ai-btn ghost" type="button" onClick={onClose}>
           Close
         </button>
-        <button className="btn primary" type="submit" disabled={busy || !pick || !model || none}>
+        <button className="btn ai-btn primary" type="submit" disabled={busy || !pick || !model || none}>
           {busy ? "Adding…" : "Add fallback"}
         </button>
       </div>
@@ -346,7 +348,7 @@ export function AiPlan({ a }: { a: any }) {
   return (
     <div className="plan">
       <div className="plan-head">
-        <span className="name">
+        <span className="name ai-name">
           <Provider a={a} />
         </span>
         <span className="sub">
@@ -358,9 +360,9 @@ export function AiPlan({ a }: { a: any }) {
       </div>
       {a.windows?.length || (a.kind === "usage" && !a.note) ? (
         <>
-          <div className={`stats${a.provider === "nous" ? " four" : ""}`}>
+          <div className={`stats ai-stats${a.provider === "nous" ? " four" : ""}`}>
             {(a.windows || []).map((w: any) => (
-              <div className="stat" key={w.label}>
+              <div className="stat ai-stat" key={w.label}>
                 <span className="label">
                   <BlurText text={w.label} />
                 </span>
@@ -376,13 +378,13 @@ export function AiPlan({ a }: { a: any }) {
                     ) : null}
                   </small>
                 </span>
-                <div className={`bar ${a.provider}`}>
+                <div className={`bar ai-bar ${a.provider}`}>
                   <span style={{ width: `${Math.min(100, w.used)}%` }} />
                 </div>
               </div>
             ))}
             {a.kind === "usage" && !a.windows?.length ? (
-              <div className="stat">
+              <div className="stat ai-stat">
                 <span className="label">Balance</span>
                 <span className="value">
                   <Left a={a} />
@@ -440,7 +442,7 @@ export function AiPanels() {
           <PanelHead icon="gauge" title="AI usage">
             <span className="count">{usage.length}</span>
             <span className="sub">pay-as-you-go credits</span>
-            <div className="tools">
+            <div className="tools ai-tools">
               <AddProviderButton onClick={() => setAdding("provider")} />
               <AddFallbackButton onClick={() => setAdding("fallback")} />
               <BlurToggle />
@@ -476,7 +478,7 @@ export function AiPanels() {
                         <td className="wide sub">
                           <BlurText text={a.detail || a.note || ""} />
                         </td>
-                        <td className="actions">
+                        <td className="actions ai-actions">
                           {a.shownOnly ? (
                             <HideX a={a} />
                           ) : (
@@ -526,41 +528,47 @@ function FallbackChain({ machine, profile }: { machine: string; profile: any }) 
   const { mutate } = useAi();
   const live = useLive();
   const chain: string[] = profile.fallbacks || [];
+  const [order, setOrder] = useState<string[] | null>(null);
   const [over, setOver] = useState(-1);
   const [from, setFrom] = useState(-1);
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState("");
-  const save = async (order: string[]) => {
-    if (order.join("\n") === chain.join("\n")) return;
+  const save = async (next: string[]) => {
+    if (next.join("\n") === chain.join("\n")) return;
     setBusy(true);
     setWhy("");
-    const d = await post({ action: "order", machine, profile: profile.name, order });
+    const d = await post({ action: "order", machine, profile: profile.name, order: next });
     if (!d.ok) {
       setBusy(false);
+      setOrder(null);
       setWhy(d.why || `Could not reorder ${profile.name}.`);
       return;
     }
     const refusedRows = (d.machines || []).flatMap((m: any) => [...(m.errors || []), ...(m.skipped || [])]);
     if (refusedRows.length) {
       setBusy(false);
+      setOrder(null);
       setWhy(refusedRows.map((r: any) => r.why).join("; "));
       return;
     }
     await live?.tick();
     await mutate();
+    setOrder(null);
     setBusy(false);
   };
+  const shown = order ?? chain;
   return (
     <div className="fallback-chain">
       <div className="sub chain-name">{profile.name}</div>
       <ul aria-label={`${profile.name} fallback chain`}>
-        {chain.map((slug, i) => (
+        {shown.map((slug, i) => (
           <li
             key={`${slug}-${i}`}
             className={`fallback-item${over === i ? " drag-over" : ""}${from === i ? " dragging" : ""}`}
             tabIndex={0}
             draggable={!busy}
-            aria-label={`${aiName(slug)}, position ${i + 1} of ${chain.length}. Drag or use the arrow keys to reorder.`}
+            aria-label={`${aiName(slug)}, position ${i + 1} of ${shown.length}. Drag or use the arrow keys to reorder.`}
+            style={{ viewTransitionName: transitionName("fallback", `${machine}-${profile.name}-${slug}`, 0) }}
             onDragStart={(e) => {
               setFrom(i);
               e.dataTransfer.effectAllowed = "move";
@@ -581,20 +589,23 @@ function FallbackChain({ machine, profile }: { machine: string; profile: any }) 
               const start = from >= 0 ? from : Number(raw);
               setFrom(-1);
               setOver(-1);
-              if (Number.isInteger(start) && start >= 0) save(moved(chain, start, i));
+              if (!Number.isInteger(start) || start < 0) return;
+              const next = moved(chain, start, i);
+              withViewTransition(() => setOrder(next));
+              save(next);
             }}
             onKeyDown={(e) => {
               if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
               e.preventDefault();
               const to = i + (e.key === "ArrowDown" ? 1 : -1);
-              if (to < 0 || to >= chain.length || busy) return;
+              if (to < 0 || to >= shown.length || busy) return;
               save(moved(chain, i, to));
             }}
           >
             <span className="grip" aria-hidden="true">
               ⋮⋮
             </span>
-            <span className="name">{aiName(slug)}</span>
+            <span className="name ai-name">{aiName(slug)}</span>
           </li>
         ))}
       </ul>

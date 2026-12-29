@@ -139,4 +139,14 @@ describe("the toggle sits in the sidebar rail", () => {
     expect(css).toMatch(/\.theme-toggle:hover \{/);
     expect(css).toMatch(/margin-top: auto/);
   });
+
+  it("gates the toggle's hover styles behind a fine pointer, so a tap leaves no stuck fill", () => {
+    const themeCss = read(path.join("app", "panels", "theme.css"));
+    const gated = themeCss.match(/@media \(hover: hover\) and \(pointer: fine\) \{[^}]*\{[^}]*\}[^}]*\{[^}]*\}[^}]*\}/);
+    expect(gated).not.toBeNull();
+    expect(gated?.[0]).toMatch(/\.theme-toggle:hover \{/);
+    expect(gated?.[0]).toMatch(/\.theme-toggle:hover svg\.theme-i \{/);
+    const outside = themeCss.replace(gated?.[0] ?? "", "");
+    expect(outside).not.toMatch(/\.theme-toggle:hover/);
+  });
 });

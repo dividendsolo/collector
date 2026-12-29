@@ -5,9 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-GLOBALS = "app/globals.css"
 LAYOUT = "app/layout.tsx"
-PANEL_IMPORT = re.compile(r'import\s+"\./(panels/[\w-]+\.css)"')
+SHEET_IMPORT = re.compile(r'import\s+"(\./[\w/.-]+\.css)"')
 BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
 KEYFRAME_STEP = re.compile(r"^(from|to|\d+(?:\.\d+)?%)$")
 PSEUDO = re.compile(r"::?[\w-]+(?:\([^)]*\))?")
@@ -32,7 +31,7 @@ def read_at(root, ref, path):
 
 
 def sheet_paths(layout):
-    return [GLOBALS] + [f"app/{panel}" for panel in PANEL_IMPORT.findall(layout)]
+    return [f"app/{name[2:]}" for name in SHEET_IMPORT.findall(layout)]
 
 
 def parse(text, source, order):
@@ -134,7 +133,7 @@ def main():
                 continue
             flips.append((head_a, head_b, sorted(shared_properties)))
 
-    print(f"base {args.base}: {len(base_rules)} rules in {len(base_sheets)} sheets (app/globals.css + {len(base_sheets) - 1} app/panels/*.css)")
+    print(f"base {args.base}: {len(base_rules)} rules in {len(base_sheets)} sheets")
     print(f"head {args.head or 'the working tree'}: {len(head_rules)} rules in {len(head_sheets)} sheets")
     print(f"only in base ({len(dropped)}):")
     for identity, position in dropped:
