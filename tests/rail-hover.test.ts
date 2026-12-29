@@ -1,4 +1,7 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { Edition } from "@/components/edition";
 import { INSET, ref } from "@/lib/motion";
 import { PAGE_CSS } from "./page-css";
 
@@ -52,6 +55,13 @@ describe("the rail opens for a mouse and for the keyboard, never for a tap", () 
     expect(gated.rest).toContain(`width: calc(200px + ${ref(INSET.left)});`);
     expect(gated.rest).toMatch(/\.rail:has\(:focus-visible\)\s+\.app-label/);
     expect(gated.rest).toMatch(/\.rail:has\(:focus-visible\)\s+a\.app-item::after/);
+  });
+
+  it("hides the GitHub link's text while the rail is closed, like every other label", () => {
+    expect(renderToStaticMarkup(createElement(Edition))).toMatch(
+      /<span class="[^"]*\bapp-label\b[^"]*">Collector on GitHub</,
+    );
+    expect(gated.rest).toMatch(/\.rail \.app-label,\s+\.rail \.tag \{\s+opacity: 0;/);
   });
 
   it("never opens the rail on focus-within, which a tap also matches", () => {
