@@ -140,9 +140,6 @@ const agentAnswers = (): SettingAnswer[] => {
       kind: "pick",
       value: choices.some((c) => c.value === current) ? current : (choices[0]?.value ?? ""),
       choices,
-      note: choices.length
-        ? "Terminal choices run the agent right away; desktop apps open and copy the prompt to your clipboard."
-        : "No agent CLI is on PATH on this Mac.",
     },
   ];
 };
@@ -157,7 +154,6 @@ export function settingsView(cfg: Config = config(), env: Record<string, string>
       shows: "Collector runs in Kiri, and the page reads it there",
       kind: "tick",
       value: cfg.container === "yes",
-      note: "Takes effect the next time Collector starts.",
     },
     {
       id: "start-at-login",
@@ -165,7 +161,6 @@ export function settingsView(cfg: Config = config(), env: Record<string, string>
       shows: "Collector starts itself at every login",
       kind: "tick",
       value: cfg.start_at_login === "yes",
-      note: "Takes effect the next time Collector starts.",
     },
     {
       id: "github",
@@ -229,7 +224,6 @@ export function settingsView(cfg: Config = config(), env: Record<string, string>
       value: (Array.isArray(cfg.machines) ? cfg.machines : [])
         .filter((m) => m && typeof m.ssh === "string" && m.ssh)
         .map((m) => String(m.ssh)),
-      note: "One ssh host on each line: the name in ~/.ssh/config, or user@host.",
     },
     {
       id: "ai",
@@ -254,7 +248,6 @@ export function settingsView(cfg: Config = config(), env: Record<string, string>
       shows: "Your channel's views and subscribers",
       kind: "text",
       value: cfg.youtube && typeof cfg.youtube.channel === "string" ? cfg.youtube.channel : "",
-      note: "It starts with UC and is 24 characters. Leave it empty to chart no channel.",
     },
     {
       id: "sites",
@@ -264,7 +257,6 @@ export function settingsView(cfg: Config = config(), env: Record<string, string>
       value: (Array.isArray(cfg.services) ? cfg.services : [])
         .map((s) => (s && typeof s.url === "string" ? s.url : ""))
         .filter(Boolean),
-      note: "One site on each line: a domain name or an https:// address.",
     },
     {
       id: "projects",
@@ -272,7 +264,6 @@ export function settingsView(cfg: Config = config(), env: Record<string, string>
       shows: "One row per product on the Projects page",
       kind: "lines",
       value: projectRepos(cfg),
-      note: "One owner/name on each line.",
     },
     {
       id: "vendors",

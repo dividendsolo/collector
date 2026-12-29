@@ -199,6 +199,53 @@ export function sortToasts(all: Toast[]): Toast[] {
   return [...all].sort((a, b) => rank[a.level] - rank[b.level]);
 }
 
+export interface Flash {
+  key: string;
+  level: "good" | "error";
+  title: string;
+  text: string;
+}
+
+let flashes: Flash[] = [];
+let flashSeq = 0;
+const flashListeners = new Set<() => void>();
+const notifyFlashes = () => {
+  for (const fn of flashListeners) fn();
+};
+
+export function flash(level: "good" | "error", title: string, text = ""): void {
+  const key = `flash:${++flashSeq}`;
+  flashes = [...flashes, { key, level, title, text }];
+  notifyFlashes();
+  setTimeout(() => {
+    flashes = flashes.filter((one) => one.key !== key);
+    notifyFlashes();
+  }, 4000);
+}
+
+export function flashToasts(list: Flash[] = flashes): Toast[] {
+  return list.map((f) => ({
+    key: f.key,
+    state: f.key,
+    level: f.level,
+    title: f.title,
+    text: f.text,
+    href: "",
+    noDot: true,
+  }));
+}
+
+export function subscribeFlashes(cb: () => void): () => void {
+  flashListeners.add(cb);
+  return () => {
+    flashListeners.delete(cb);
+  };
+}
+
+export function currentFlashes(): Flash[] {
+  return flashes;
+}
+
 interface LimitIn {
   used: number;
   limit: number;

@@ -17,7 +17,8 @@ they gave in the install was the wrong one.
 ## Sub-features
 
 - `settings.rows`: one answer per row, each with its question, its `shows`
-  line, its control and its note (`components/settings.tsx`, `Row`).
+  line and its control (`components/settings.tsx`, `Row`). A save or a refusal
+  shows a toast.
 - `settings.tick`: an on/off answer is one button that reads "On" or "Off" and
   carries `aria-pressed`, so a change is one click and saves at once.
 - `settings.field`: a typed answer is its own form with a Save button; a
