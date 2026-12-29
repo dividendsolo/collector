@@ -78,6 +78,8 @@ describe("the Work panel counts only repos the config names", () => {
     expect(stats.closed_30d).toBeNull();
     expect(stats.merged_today).toBeNull();
     expect(stats.merged_30d).toBeNull();
+    expect(stats.pushed_today).toBeNull();
+    expect(stats.pushed_30d).toBeNull();
     expect(stats.deploys).toEqual([]);
     expect(stats.error).toBe(NO_NAMED_REPOS);
     expect(mocks.ghCalls).toBe(0);

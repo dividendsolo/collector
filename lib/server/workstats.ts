@@ -91,6 +91,146 @@ export const workOwners = (repos: string[]): string[] => [...new Set(repos.map((
 export const CAL =
   "{viewer{contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount contributionLevel}}}}}}";
 
+interface PushNode {
+  oid: string;
+  committedDate: string;
+  parents?: { nodes?: { oid: string }[] };
+  associatedPullRequests?: { totalCount?: number };
+}
+
+interface PushPage {
+  oid: string | null;
+  nodes: PushNode[];
+  hasNextPage: boolean;
+  endCursor: string | null;
+}
+
+interface PushResponse {
+  data?: {
+    repository?: {
+      defaultBranchRef?: {
+        target?: {
+          oid?: string;
+          history?: {
+            pageInfo?: { hasNextPage?: boolean; endCursor?: string | null };
+            nodes?: PushNode[];
+          };
+        } | null;
+      } | null;
+    } | null;
+  };
+}
+
+const PUSH_PAGES = 10;
+
+export function pushesQuery(repo: string, since: string, after: string | null): string {
+  const [owner, name] = repo.split("/");
+  const page = after ? `, after:${JSON.stringify(after)}` : "";
+  return `query{ repository(owner:${JSON.stringify(owner)}, name:${JSON.stringify(name)}){
+    defaultBranchRef{ target{ ... on Commit { oid history(first:100, since:${JSON.stringify(since)}${page}){
+      pageInfo{ hasNextPage endCursor }
+      nodes{ oid committedDate parents(first:1){ nodes{ oid } } associatedPullRequests(first:1){ totalCount } }
+    } } } }
+  } }`;
+}
+
+function parsePushPage(body: PushResponse): PushPage | null {
+  const repo = body?.data?.repository;
+  if (!repo) return null;
+  const target = repo.defaultBranchRef?.target;
+  if (!target) return { oid: null, nodes: [], hasNextPage: false, endCursor: null };
+  const history = target.history;
+  return {
+    oid: target.oid ?? null,
+    nodes: (history?.nodes ?? []).filter((n): n is PushNode => !!n),
+    hasNextPage: !!history?.pageInfo?.hasNextPage,
+    endCursor: history?.pageInfo?.endCursor ?? null,
+  };
+}
+
+export function countPushes(
+  head: string | null,
+  commits: PushNode[],
+  midnightMs: number,
+  monthMs: number,
+): { today: number; month: number } {
+  const byOid = new Map(commits.map((c) => [c.oid, c]));
+  let today = 0;
+  let month = 0;
+  let cur = head;
+  const seen = new Set<string>();
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    const commit = byOid.get(cur);
+    if (!commit) break;
+    const at = Date.parse(commit.committedDate);
+    if (at < monthMs) break;
+    if ((commit.associatedPullRequests?.totalCount ?? 0) === 0) {
+      month++;
+      if (at >= midnightMs) today++;
+    }
+    cur = commit.parents?.nodes?.[0]?.oid ?? null;
+  }
+  return { today, month };
+}
+
+function chainReachesMonth(head: string, commits: PushNode[], monthMs: number): boolean {
+  const byOid = new Map(commits.map((c) => [c.oid, c]));
+  let cur: string | null = head;
+  const seen = new Set<string>();
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    const commit = byOid.get(cur);
+    if (!commit) return false;
+    if (Date.parse(commit.committedDate) < monthMs) return true;
+    cur = commit.parents?.nodes?.[0]?.oid ?? null;
+  }
+  return true;
+}
+
+async function readRepoPushes(
+  repo: string,
+  since: string,
+  midnightMs: number,
+  monthMs: number,
+): Promise<{ today: number; month: number } | null> {
+  const commits: PushNode[] = [];
+  let head: string | null = null;
+  let after: string | null = null;
+  let more = false;
+  for (let page = 0; page < PUSH_PAGES; page++) {
+    const res = await ghGraphql<PushResponse>(pushesQuery(repo, since, after), { timeout: 20 });
+    if (!res.ok) return null;
+    const parsed = parsePushPage(res.data);
+    if (!parsed) return null;
+    if (page === 0) head = parsed.oid;
+    commits.push(...parsed.nodes);
+    if (!head) return { today: 0, month: 0 };
+    if (chainReachesMonth(head, commits, monthMs)) return countPushes(head, commits, midnightMs, monthMs);
+    more = parsed.hasNextPage && !!parsed.endCursor;
+    if (!more) return countPushes(head, commits, midnightMs, monthMs);
+    after = parsed.endCursor;
+  }
+  return more ? null : countPushes(head, commits, midnightMs, monthMs);
+}
+
+export async function readPushes(
+  repos: string[],
+  since: string,
+  midnightMs: number,
+  monthMs: number,
+): Promise<{ today: number; month: number } | null> {
+  if (!repos.length) return { today: 0, month: 0 };
+  const reads = await Promise.all(repos.map((repo) => readRepoPushes(repo, since, midnightMs, monthMs)));
+  const total = { today: 0, month: 0 };
+  for (const r of reads) {
+    if (!r) return null;
+    total.today += r.today;
+    total.month += r.month;
+  }
+  return total;
+}
+
 function emptyWork(error: string | null) {
   return {
     at: Date.now() / 1000,
@@ -99,6 +239,8 @@ function emptyWork(error: string | null) {
     closed_30d: null as number | null,
     merged_today: null as number | null,
     merged_30d: null as number | null,
+    pushed_today: null as number | null,
+    pushed_30d: null as number | null,
     contributions: null as { total: number; weeks: any[] } | null,
     deploys: [] as { repo: string; n: number }[],
     error,
@@ -131,11 +273,12 @@ export async function readWorkStats(repos: string[]) {
   const count = async (day: string, kind: "closed" | "merged", who: string[] = owners) =>
     ((await search(day, 1, kind, who))?.total_count as number | undefined) ?? null;
   const names = [...repos].sort();
-  const [todays, thirty, mergedToday, merged30, deployRowsToday, calRes] = await Promise.all([
+  const [todays, thirty, mergedToday, merged30, pushes, deployRowsToday, calRes] = await Promise.all([
     closeOwners.length ? search(isoLocal(midnight), 100, "closed", closeOwners) : null,
     closeOwners.length ? count(ymdLocal(month), "closed", closeOwners) : 0,
     count(isoLocal(midnight), "merged"),
     count(ymdLocal(month), "merged"),
+    readPushes(names, isoUtc(month), midnight.getTime(), month.getTime()),
     todayDeploys(names, since),
     ghGraphql<CalendarResponse>(CAL, { timeout: 20 }),
   ]);
@@ -162,6 +305,8 @@ export async function readWorkStats(repos: string[]) {
     closed_30d: closed30dFloor,
     merged_today: mergedToday,
     merged_30d: merged30,
+    pushed_today: pushes?.today ?? null,
+    pushed_30d: pushes?.month ?? null,
     contributions: c
       ? {
           total: c.totalContributions,
