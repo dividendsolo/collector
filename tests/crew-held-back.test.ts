@@ -48,6 +48,13 @@ describe("the needs-triage chip and the cards the crew has not read", () => {
     expect(buttonWith(html, ">needs-triage <")).toContain('needs-triage <span class="sub waiting-sub">1</span>');
   });
 
+  it.each(["local", "interactive-session"])("lists a %s card, which the crew skips, and does not count it", (label) => {
+    page.board = boardOf([card(1, "needs-triage"), card(6, "needs-triage", { labels: [label] })]);
+    const html = render();
+    expect(rowOf(html, 6)).toContain("#6");
+    expect(html).toContain('>not read <span class="sub waiting-sub">1</span>');
+  });
+
   it("shows no second count when nothing is held back", () => {
     page.board = boardOf([card(2, "needs-triage", { labels: ["crew-checked"] }), card(3, "needs-info")]);
     const html = render();

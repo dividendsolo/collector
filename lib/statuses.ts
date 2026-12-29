@@ -90,6 +90,8 @@ export const WAITING_CHECK_LABEL = "waiting-check";
 
 export const CREW_CHECKED_LABEL = "crew-checked";
 
+const CREW_SKIPS = [CREW_CHECKED_LABEL, "local", "interactive-session"];
+
 type CrewCard = {
   lane: string;
   priority?: string | null;
@@ -97,7 +99,7 @@ type CrewCard = {
 };
 
 export const crewUnread = (t: CrewCard) =>
-  t.lane === TRIAGE_FIRST && t.priority !== "P0" && !(t.labels ?? []).includes(CREW_CHECKED_LABEL);
+  t.lane === TRIAGE_FIRST && t.priority !== "P0" && !(t.labels ?? []).some((l) => CREW_SKIPS.includes(l));
 
 export const heldBackList = <T extends CrewCard & { created?: string | null; since?: string | null }>(tickets: T[]) =>
   tickets.filter(crewUnread).sort(waitingOrder([TRIAGE_FIRST]));
