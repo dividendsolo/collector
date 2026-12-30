@@ -26,6 +26,46 @@ const run = vi.hoisted(() => ({
   calls: [] as string[],
 }));
 
+const box = vi.hoisted(() => ({
+  roster: [] as string[],
+  cards: [] as { title: string }[],
+  creates: [] as { repo: string; title: string; body: string; label: string }[],
+  comments: [] as { repo: string; number: string; body: string }[],
+  statusCalls: [] as string[][],
+  next: 100,
+}));
+
+vi.mock("@/lib/server/board", () => ({
+  readStatusRepos: async () => box.roster,
+}));
+
+vi.mock("@/lib/server/gh", () => ({
+  ghCli: vi.fn(async (args: string[], opts?: { input?: string }) => {
+    if (args[0] === "issue" && args[1] === "create") {
+      const repo = args[args.indexOf("-R") + 1];
+      const title = args[args.indexOf("--title") + 1];
+      const label = args[args.indexOf("--label") + 1];
+      box.next++;
+      box.creates.push({ repo, title, body: opts?.input ?? "", label });
+      return { ok: true, kind: "ok", data: `https://github.com/${repo}/issues/${box.next}`, error: null };
+    }
+    if (args[0] === "issue" && args[1] === "comment") {
+      const at = args.indexOf("-R");
+      box.comments.push({ repo: args[at + 1], number: args[at + 2], body: opts?.input ?? "" });
+      return { ok: true, kind: "ok", data: "", error: null };
+    }
+    return { ok: false, kind: "error", data: null, error: `unexpected gh call: ${args.join(" ")}` };
+  }),
+}));
+
+vi.mock("@/lib/server/run", () => ({
+  runText: vi.fn(async (cmd: string[]) => {
+    box.statusCalls.push(cmd);
+    if (cmd[1] === "list") return { ok: true, stdout: JSON.stringify(box.cards), error: null };
+    return { ok: true, stdout: "", error: null };
+  }),
+}));
+
 vi.mock("@/lib/server/full-roast", async (original) => {
   const actual = await original<typeof import("@/lib/server/full-roast")>();
   return {
@@ -63,6 +103,14 @@ beforeEach(() => {
   run.active = 0;
   run.max = 0;
   run.failUrl = "";
+  box.roster = [];
+  box.cards = [];
+  box.creates = [];
+  box.comments = [];
+  box.statusCalls = [];
+  box.next = 100;
+  fs.rmSync(path.join(dir, "full-roasts.json"), { force: true });
+  fs.rmSync(path.join(dir, "roast-tries.json"), { force: true });
 });
 
 afterEach(() => {
@@ -107,6 +155,8 @@ describe("which services are due a re-roast", () => {
       [service("ZeroPhase", page)],
       [deploy("dividendsolo/zero-phase", "2026-12-01T08:00:00Z")],
       { [page]: { at: roastAt, model: "m", text: "t" } },
+      {},
+      roastAt + 60 * 60_000,
     );
     expect(due).toEqual([]);
   });
@@ -144,6 +194,30 @@ describe("which services are due a re-roast", () => {
     ).toEqual(["ZeroPhase"]);
   });
 
+  it("returns a service whose last roast is seven days old with no deploy since", () => {
+    const now = roastAt + 7 * 24 * 60 * 60_000;
+    const due = mod.dueRoasts(
+      [service("ZeroPhase", page)],
+      [],
+      { [page]: { at: roastAt, model: "m", text: "t" } },
+      {},
+      now,
+    );
+    expect(due.map((s) => s.name)).toEqual(["ZeroPhase"]);
+  });
+
+  it("skips a service whose last roast is six days old with no deploy since", () => {
+    const now = roastAt + 6 * 24 * 60 * 60_000;
+    const due = mod.dueRoasts(
+      [service("ZeroPhase", page)],
+      [deploy("dividendsolo/zero-phase", "2026-11-01T10:00:00Z")],
+      { [page]: { at: roastAt, model: "m", text: "t" } },
+      {},
+      now,
+    );
+    expect(due).toEqual([]);
+  });
+
   it("uses the latest deploy when several match", () => {
     const due = mod.dueRoasts(
       [service("ZeroPhase", page)],
@@ -169,6 +243,117 @@ describe("a page is roasted at most once a day", () => {
     expect(due({ [page]: { at: now - 23 * hour, why: "it broke" } })).toBe(0);
     expect(due({ [page]: { at: now - 25 * hour, why: "it broke" } })).toBe(1);
     expect(due({})).toBe(1);
+  });
+});
+
+describe("filing cards when a roast scores under 80", () => {
+  const page = "https://zero.example";
+  const zero = service("ZeroPhase", page);
+  const REPO = "dividendsolo/zero-phase";
+  const at = Date.parse("2026-12-29T14:00:00Z");
+  const report = (score: number) =>
+    [
+      "## Summary",
+      "",
+      `**Score: ${score}/100.**`,
+      "",
+      "Score after the top 3 fixes: 74/100",
+      "",
+      "## Words to cut",
+      "You can cut 4 of this page's 120 words (3%).",
+      "",
+      '- Cut: "One phrase that can go"',
+      "",
+      "## Prioritized fix list",
+      "",
+      "1. **[High] [~30 min]** Rewrite the hero.",
+      "2. **[High] [~10 min]** Add the line under the button.",
+      "3. **[Med] [~15 min]** Cut the extra button.",
+      "4. **[Low] [~5 min]** Do a fourth thing.",
+      "",
+      "## Fix it with an AI coding agent",
+      "",
+      "Paste this.",
+    ].join("\n");
+  const writeEntry = (score: number) =>
+    fs.writeFileSync(
+      path.join(dir, "full-roasts.json"),
+      JSON.stringify({ [page]: { at, model: "pageroast", text: report(score) } }),
+    );
+  const deploys = [deploy(REPO, "2026-12-01T10:00:00Z")];
+
+  it("files both cards, P1, linked, when a new roast scores under 80", async () => {
+    box.roster = [REPO];
+    writeEntry(62);
+    await mod.runDueRoasts([zero], deploys);
+    expect(box.creates.map((c) => c.title)).toEqual([
+      "Get the ZeroPhase landing page to 80 or higher on PageRoast (now 62)",
+      "Re-roast the ZeroPhase landing page after its roast fixes (was 62)",
+    ]);
+    const [fix, re] = box.creates;
+    expect(fix.repo).toBe(REPO);
+    expect(fix.label).toBe("type:enhancement");
+    expect(re.repo).toBe(REPO);
+    expect(re.label).toBe("type:chore");
+    expect(fix.body).toContain("1. **[High] [~30 min]** Rewrite the hero.");
+    expect(fix.body).toContain("2. **[High] [~10 min]** Add the line under the button.");
+    expect(fix.body).toContain("3. **[Med] [~15 min]** Cut the extra button.");
+    expect(fix.body).not.toContain("Do a fourth thing.");
+    expect(fix.body).toContain("You can cut 4 of this page's 120 words (3%).");
+    expect(fix.body).toContain('- Cut: "One phrase that can go"');
+    expect(fix.body).toContain("in the first comment");
+    expect(re.body).toContain("No repo change: expected");
+    expect(re.body).toContain("Blocked by zero-phase#101");
+    expect(re.body).toContain("It was 62/100 on 2026-12-29");
+    expect(box.comments).toEqual([
+      { repo: REPO, number: "101", body: expect.stringContaining(`PageRoast's full report on ${page} (62/100):`) },
+    ]);
+    expect(box.comments[0].body).toContain("## Prioritized fix list");
+    const moved = box.statusCalls.map((c) => c.slice(1).join(" "));
+    expect(moved).toContain(`set ${REPO}#101 ready-for-agent`);
+    expect(moved).toContain(`priority ${REPO}#101 P1`);
+    expect(moved).toContain(`priority ${REPO}#102 P1`);
+    expect(moved).toContain(`set ${REPO}#102 ready-for-agent`);
+    expect(moved).toContain(`block ${REPO}#102 --by ${REPO}#101`);
+  });
+
+  it("files nothing when the new roast scores 80 or higher", async () => {
+    box.roster = [REPO];
+    writeEntry(80);
+    await mod.runDueRoasts([zero], deploys);
+    expect(box.creates).toEqual([]);
+    expect(box.comments).toEqual([]);
+  });
+
+  it("files nothing when the repo already has an open roast card", async () => {
+    box.roster = [REPO];
+    box.cards = [{ title: "Get the ZeroPhase landing page to 80 or higher on PageRoast (now 70)" }];
+    writeEntry(62);
+    await mod.runDueRoasts([zero], deploys);
+    expect(box.creates).toEqual([]);
+    expect(box.cards.length).toBe(1);
+    box.cards = [{ title: "Re-roast the ZeroPhase landing page after its roast fixes (was 70)" }];
+    await mod.runDueRoasts([zero], deploys);
+    expect(box.creates).toEqual([]);
+  });
+
+  it("files nothing when the roast fails", async () => {
+    box.roster = [REPO];
+    writeEntry(62);
+    run.failUrl = zero.url;
+    await mod.runDueRoasts([zero], deploys);
+    expect(box.creates).toEqual([]);
+    expect(box.comments).toEqual([]);
+  });
+
+  it("files nothing when the page has no card repo on the roster", async () => {
+    box.roster = ["someone/else"];
+    writeEntry(62);
+    await mod.runDueRoasts([zero], deploys);
+    expect(box.creates).toEqual([]);
+    box.roster = [REPO];
+    await mod.runDueRoasts([service("NoRepo", "https://norepo.example")], []);
+    expect(box.creates).toEqual([]);
   });
 });
 
