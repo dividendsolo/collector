@@ -72,4 +72,19 @@ describe("ci.yml", () => {
   it("installs the extension at one release tag, never at latest", () => {
     expect(read("ci.yml")).toMatch(/gh extension install github\/gh-actions-lock --pin v\d+\.\d+\.\d+/);
   });
+
+  it("declares the workflow_dispatch related_files input", () => {
+    const src = read("ci.yml");
+    expect(src).toMatch(/^\s{2}workflow_dispatch:\n\s{4}inputs:\n\s{6}related_files:/m);
+    expect(src).toMatch(/^\s{8}required: false\n\s{8}default: ""$/m);
+  });
+
+  it("runs related tests only when RELATED_FILES is non-empty, and the whole suite otherwise", () => {
+    const src = read("ci.yml");
+    expect(src).toMatch(/if \[ -n "\$RELATED_FILES" \]; then/);
+    expect(src).toMatch(/mapfile -t files <<< "\$RELATED_FILES"/);
+    expect(src).toMatch(/bun x vitest related "\$\{files\[@\]\}" --run --passWithNoTests/);
+    expect(src).toMatch(/^\s+else\n\s+bun run test\n\s+fi$/m);
+    expect(src).toMatch(/RELATED_FILES: \$\{\{ inputs\.related_files \}\}/);
+  });
 });
