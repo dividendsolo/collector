@@ -113,6 +113,25 @@ describe("a card label that did not save", () => {
     expect(canRetry(broken as any)).toBe(false);
   });
 
+  it("is one row with Retry for every check a Hermes restart stopped", () => {
+    const states = ["runtime_draining", "Gateway starting: deadline", "Gateway draining: not_ready"];
+    const failures = states.map((state, i) =>
+      fail(55 + i, {
+        action: "check",
+        error: `Hermes couldn't start the model connection: ${state}. Your message was not sent. Run \`hermes doctor\` to check the setup.`,
+      }),
+    );
+    const rows = rowsOf([{ ...mac(failures), name: "ezio", local: false }]);
+    expect(rows.map((r) => r.text)).toEqual([
+      "Waiting crew couldn't check 3 cards (beacon#55, beacon#56, beacon#57): Hermes was restarting",
+    ]);
+    expect(rows[0].act).toMatchObject({
+      kind: "post",
+      label: "Retry the waiting crew's check of 3 cards",
+      post: "/api/label-retry?machine=ezio",
+    });
+  });
+
   it("says in the Retry hover what one click tries again, for every failure it covers", () => {
     const check = { action: "check" as const };
     expect(retryAction([fail(1, check), fail(2, check)] as any)).toMatchObject({

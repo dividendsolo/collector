@@ -546,8 +546,8 @@ never read, so a typo cannot hide.
 - **Card labels that did not save:** a routine of yours that cannot save a label on a card writes
   `~/.hermes/label-failures/<repo>-<n>.json` — `{"repo", "number", "label", "action", "error", "at"}`, `action` being
   `add` or `remove` — and goes on. Priority tasks then says which card and why, one row per cause, however many cards
-  it stopped. Nothing retries by itself, and a row has one button. When a limit ran out or a machine
-  did not answer, it is Retry, on the machine that holds the file: it saves the label once and removes the file. For
+  it stopped. Nothing retries by itself, and a row has one button. When a limit ran out, Hermes was
+  restarting or a machine did not answer, it is Retry, on the machine that holds the file: it saves the label once and removes the file. For
   any other error it is the wrench, which opens a session on the errors. The row goes when the file does. A job
   whose check of a card failed writes the same file with `action` `check`: the row reads "Waiting crew couldn't check", and Retry
   removes the file and starts the machine's `waiting_profile` launchd job at once (a run that is

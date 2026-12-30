@@ -4,7 +4,7 @@ import path from "node:path";
 import { clockTime } from "../clock";
 import { type PriorityAction, type PrioritySourceRow, priorityRow } from "../priority";
 import { providerLimit } from "../provider-limit";
-import { cleanError, reasonOr } from "../reasons";
+import { cleanError, HERMES_RESTARTING, reasonOr } from "../reasons";
 import { isRead, type Job, type LabelFailure, type MachineRecord } from "../snapshot";
 import { gatewayPid } from "./hermes";
 import { overSsh, shellQuote } from "./host";
@@ -13,7 +13,10 @@ import { runText } from "./run";
 
 export const LABEL_FAILURES_DIR = "~/.hermes/label-failures";
 export const canRetry = (f: LabelFailure): boolean =>
-  USAGE_OUT.test(f.error) || NOT_ANSWERING.test(f.error) || providerLimit(f.error) !== null;
+  USAGE_OUT.test(f.error) ||
+  HERMES_RESTARTING.test(f.error) ||
+  NOT_ANSWERING.test(f.error) ||
+  providerLimit(f.error) !== null;
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -66,6 +69,7 @@ function reasonOf(f: LabelFailure, down: ReadonlySet<string>): string {
 
 function causeOf(f: LabelFailure): string {
   if (USAGE_OUT.test(f.error)) return `${f.action === "check"} usage`;
+  if (HERMES_RESTARTING.test(f.error)) return `${f.action === "check"} restarting`;
   return `${f.action === "check"} ${f.error.match(NOT_ANSWERING)?.[1] ?? f.error}`;
 }
 

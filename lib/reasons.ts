@@ -3,6 +3,8 @@ import { providerLimit } from "./provider-limit";
 export const NO_REASON = "it didn't say why";
 export const IN_THE_HOVER = "hover for the error";
 
+export const HERMES_RESTARTING = /\bruntime_draining\b|\bGateway (?:draining|starting)\b/i;
+
 const READABLE_CHARS = 110;
 
 const REASONS: [RegExp, string][] = [
@@ -19,6 +21,7 @@ const REASONS: [RegExp, string][] = [
     /\bHTTP 401\b|unauthori[sz]ed|not logged in|login (?:has )?expired|signed out|failed to authenticate|invalid api key|authentication failed|permission denied \(/i,
     "its login was refused",
   ],
+  [HERMES_RESTARTING, "Hermes was restarting"],
   [/gateway\b.{0,20}\b(?:down|not running|stopped)/i, "the Hermes gateway is down"],
   [/timed? ?out|timeout|ETIMEDOUT/i, "it timed out"],
   [
