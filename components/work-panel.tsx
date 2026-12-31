@@ -35,9 +35,6 @@ export function WorkPanelView({ stats, open }: WorkPanelProps) {
     <section className="panel">
       <PanelHead icon="list" title="Work">
         <div className="tools">
-          <a className="btn" href="#/week">
-            Week in code
-          </a>
           <a className="more" href="#/work">
             All cards &rarr;
           </a>

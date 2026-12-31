@@ -121,7 +121,8 @@ interface PushResponse {
   };
 }
 
-const PUSH_PAGES = 10;
+const PUSH_PAGES = 50;
+const NO_REPO = /Could not resolve to a Repository/i;
 
 export function pushesQuery(repo: string, since: string, after: string | null): string {
   const [owner, name] = repo.split("/");
@@ -200,7 +201,7 @@ async function readRepoPushes(
   let more = false;
   for (let page = 0; page < PUSH_PAGES; page++) {
     const res = await ghGraphql<PushResponse>(pushesQuery(repo, since, after), { timeout: 20 });
-    if (!res.ok) return null;
+    if (!res.ok) return NO_REPO.test(res.error) ? { today: 0, month: 0 } : null;
     const parsed = parsePushPage(res.data);
     if (!parsed) return null;
     if (page === 0) head = parsed.oid;

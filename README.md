@@ -329,7 +329,7 @@ The Dashboard answers these questions at a glance:
 6. **Work:** open cards on the board, cards closed as done today and in 30 days, deploys today per repo (production
    GitHub deployments, or successful CI jobs named "deploy" on pushes to main, plus the deploys the machines
    record). Each number opens its own history — the last 30 days, 12 weeks or 12 months as a bar chart, with the
-   change since the period before it. Its **Week in code** button opens one 1600x900 image of the finished
+   change since the period before it. The Week in code page (`#/week`) holds one 1600x900 image of the finished
    week — the same numbers, the contributions of each day, and the two repos with the most merged pull
    requests — to copy or download for a post. The Waiting on you panel lists every ticket in the waiting statuses (`statuses.waiting`, the old `tickets.each`), with one filter button per status; its red
    count, and a red dot on Work in the sidebar, are the P0s. A triage card waits there only once the waiting crew has read it

@@ -139,7 +139,7 @@ function IdleRow({ r, since }: { r: IdleCrewRow; since: number }) {
         </>
       ) : r.next ? (
         <>
-          <span className="sub">next</span>
+          <span className="sub">{r.position === "waiting crew" ? "next scan" : "next"}</span>
           <span className="crew-next-at">{r.next}</span>
           {r.last ? <span className="crew-sep" /> : null}
         </>

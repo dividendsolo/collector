@@ -172,6 +172,28 @@ describe("parse_timers", () => {
     expect(rows.every((j: any) => j.scheduler === "systemd" && j.id === j.unit)).toBe(true);
   });
 
+  it("reads the next run of a timer that counts from its last one, which systemd gives as time since boot", () => {
+    const block = `Id=waiting-crew.timer
+NextElapseUSecRealtime=
+NextElapseUSecMonotonic=1w 3h 3min 7.043513s
+`;
+    expect(call("collect.timer_next", block, 614587.043513)).toBe("2026-10-23T09:50:00-04:00");
+    expect(call("collect.timer_next", "NextElapseUSecMonotonic=infinity\n", 10)).toBeNull();
+  });
+
+  it("reads a timer whose service is at work as running", () => {
+    const listed = "- - - - waiting-crew.timer waiting-crew.service\n";
+    const row = (state: string) =>
+      call(
+        "collect.parse_timers",
+        listed,
+        "Id=waiting-crew.timer\nActiveState=active\n",
+        `Id=waiting-crew.service\nActiveState=${state}\n`,
+      )[0];
+    expect(row("activating").state).toBe("running");
+    expect(row("inactive").state).toBe("active");
+  });
+
   it("trusts systemd's own verdict: a non-zero exit the unit lists in SuccessExitStatus is ok", () => {
     const show = `Id=fwupd-refresh.service
 Result=success

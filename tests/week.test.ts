@@ -265,9 +265,12 @@ describe("the Week in code page", () => {
     expect(route("#/week").lit).toBe("work");
   });
 
-  it("is opened by the Work panel's button", () => {
-    expect(workPanel).toMatch(/className="btn" href="#\/week"/);
-    expect(workPanel).toContain("Week in code");
+  it("has no button in the Work panel's header, only the link to all cards", () => {
+    expect(workPanel).not.toContain("Week in code");
+    expect(workPanel).toContain("All cards &rarr;");
+    const css = readFileSync(path.join(process.cwd(), "app", "panels", "ui.css"), "utf8");
+    expect(css).toMatch(/\.panel-head \.tools \{[^}]*margin-left: auto;/);
+    expect(css).toMatch(/\.panel-head \.more \{[^}]*text-decoration: none;/);
   });
 });
 

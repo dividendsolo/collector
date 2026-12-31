@@ -1149,7 +1149,9 @@ describe("the Crew panel is honest to a person with no foreman (collector-privat
     const rows = [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map((m) => m[1].replace(/<[^>]+>/g, " "));
     const idle = rows.filter((text) => /\blast\b/.test(text));
     expect(idle).toHaveLength(2);
-    for (const text of idle) expect(text).toMatch(/next\s+\S+ [AP]M\s+last\s+\S+ [AP]M/);
+    for (const text of idle) expect(text).toMatch(/next(?: scan)?\s+\S+ [AP]M\s+last\s+\S+ [AP]M/);
+    expect(idle.filter((text) => /next scan\s+2:54 PM/.test(text))).toHaveLength(1);
+    expect(html).not.toContain("not running");
     expect(html).not.toContain("&quot;Status&quot;");
     expect(html).toContain("1:59 PM");
     expect(html).toContain("2:01 PM");

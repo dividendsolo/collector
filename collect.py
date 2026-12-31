@@ -335,6 +335,23 @@ def timer_time(text, tz):
     return at.replace(tzinfo=tz).isoformat()
 
 
+SPAN_SECONDS = {"y": 31557600, "month": 2629800, "w": 604800, "d": 86400, "h": 3600, "min": 60, "s": 1,
+                "ms": 1e-3, "us": 1e-6}
+
+
+def timer_next(block, uptime, now):
+    """A timer's next run. One that counts from its last run (OnUnitInactiveSec) has no calendar time: systemd
+    gives seconds since boot instead ("1w 3h 3min 7.04s"), read against this machine's own uptime."""
+    at = timer_time(show_value(block, "NextElapseUSecRealtime"), now.tzinfo)
+    if at:
+        return at
+    spans = re.findall(r"([\d.]+)(month|min|ms|us|y|w|d|h|s)\b", show_value(block, "NextElapseUSecMonotonic"))
+    if not spans:
+        return None
+    due = sum(float(n) * SPAN_SECONDS[unit] for n, unit in spans)
+    return (now + timedelta(seconds=due - uptime)).replace(microsecond=0).isoformat()
+
+
 def service_status(status, result):
     """A systemd service's last exit as the page's last status: "ok" when it worked, and otherwise why not
     ("exit 1", "timeout"), so a run that failed shows as failed. systemd's Result is the verdict: a unit can list
@@ -365,7 +382,7 @@ def parse_timers(listed, timers_show, services_show, now):
             "name": unit[: -len(".timer")],
             "schedule": " ; ".join(specs),
             "schedule_raw": " ; ".join(specs),
-            "state": active,
+            "state": "running" if show_value(service_block, "ActiveState") == "activating" else active,
             "enabled": active != "inactive",
             "script": service,
             "agent": False,
@@ -373,7 +390,7 @@ def parse_timers(listed, timers_show, services_show, now):
             "last_status": service_status(show_value(service_block, "ExecMainStatus"),
                                           show_value(service_block, "Result")) if ran else None,
             "last_error": "",
-            "next_run_at": timer_time(show_value(block, "NextElapseUSecRealtime"), now.tzinfo),
+            "next_run_at": timer_next(block, time.monotonic(), now),
             "failure_streak": 0,
             "runs_1h": None,
             "runs_24h": None,
@@ -426,10 +443,11 @@ def scope_timers(scope, now):
     timers, exits = together(
         lambda: read_command(["systemctl", *scope, "show", "--no-pager",
                               "-p", "Id", "-p", "ActiveState", "-p", "TimersCalendar",
-                              "-p", "NextElapseUSecRealtime", "-p", "LastTriggerUSec",
+                              "-p", "NextElapseUSecRealtime", "-p", "NextElapseUSecMonotonic",
+                              "-p", "LastTriggerUSec",
                               *[u for u, _ in units]]),
         lambda: read_command(["systemctl", *scope, "show", "--no-pager",
-                              "-p", "Id", "-p", "ExecMainStatus", "-p", "Result", "-p", "ExecMainExitTimestamp",
+                              "-p", "Id", "-p", "ActiveState", "-p", "ExecMainStatus", "-p", "Result", "-p", "ExecMainExitTimestamp",
                               *services]))
     return parse_timers(listed, timers or "", exits or "", now)
 

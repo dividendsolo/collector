@@ -139,7 +139,9 @@ function factsOf(row: CrewRow): [string, string][] {
     case "free":
       return facts;
     case "idle":
-      facts.push(["Status", "not running"]);
+      facts.push(
+        row.next ? [row.position === "waiting crew" ? "Next scan" : "Next run", row.next] : ["Status", "not running"],
+      );
       return facts;
     case "paused":
       if (row.profile) facts.push(["Profile", row.profile]);

@@ -29,6 +29,30 @@
     user-select: none;
   }
 
+  .panel-head .tools {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-head .more {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  .panel-head .more:active {
+    color: var(--text);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .panel-head .more:hover {
+      color: var(--text);
+    }
+  }
+
   .panel-head h2 + .ui-blur-toggle {
     margin-left: auto;
   }

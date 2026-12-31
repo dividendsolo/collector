@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   pushes: [] as any[],
   queries: [] as string[],
+  gone: [] as string[],
 }));
 
 vi.mock("@/lib/server/config", () => ({
@@ -22,6 +23,8 @@ vi.mock("@/lib/server/run", () => ({
   run: async (cmd: string[]) => {
     const query = cmd.find((a) => a.startsWith("query=")) ?? "";
     mocks.queries.push(query);
+    if (mocks.gone.some((name) => query.includes(`name:"${name}"`)))
+      return [null, "gh: Could not resolve to a Repository with the name 'acme/gone'."];
     if (query.includes("defaultBranchRef")) return [mocks.pushes.shift() ?? null, null];
     if (query.includes("search/issues")) return [{ total_count: 0, items: [] }, null];
     if (query.includes("contributionsCollection"))
@@ -49,6 +52,7 @@ describe("pushes to main", () => {
   beforeEach(() => {
     mocks.pushes = [];
     mocks.queries = [];
+    mocks.gone = [];
   });
 
   it("counts each first-parent landing once and leaves out PR merges", () => {
@@ -155,6 +159,40 @@ describe("pushes to main", () => {
     const stats = await readWorkStats(["acme/app"]);
     expect(stats.pushed_today).toBeNull();
     expect(stats.pushed_30d).toBeNull();
+  });
+
+  const page = (from: number, more: boolean) => ({
+    data: {
+      repository: {
+        defaultBranchRef: {
+          target: {
+            oid: "c0",
+            history: {
+              pageInfo: { hasNextPage: more, endCursor: more ? `p${from}` : null },
+              nodes: Array.from({ length: 100 }, (_, i) => ({
+                oid: `c${from + i}`,
+                committedDate: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+                parents: { nodes: [{ oid: `c${from + i + 1}` }] },
+                associatedPullRequests: { totalCount: 0 },
+              })),
+            },
+          },
+        },
+      },
+    },
+  });
+
+  it("counts a busy repo with more than a thousand commits in the month", async () => {
+    mocks.pushes = Array.from({ length: 13 }, (_, i) => page(i * 100, i < 12));
+    const stats = await readWorkStats(["acme/app"]);
+    expect(stats.pushed_30d).toBe(1300);
+  });
+
+  it("counts a repo GitHub does not have as no pushes, so it never blanks the others", async () => {
+    mocks.gone = ["gone"];
+    mocks.pushes = [page(0, false)];
+    const stats = await readWorkStats(["acme/app", "acme/gone"]);
+    expect(stats.pushed_30d).toBe(100);
   });
 
   it("draws the pushed stat with its 30-day line", async () => {
