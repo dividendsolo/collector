@@ -184,6 +184,10 @@ describe("a Work with me request becomes a proposal (collector#630)", () => {
     expect(mark.since).toBe(lead().at);
   });
 
+  it("waits 30 minutes between reads, so the site's database can sleep", () => {
+    expect(leads.LEADS_EVERY_S).toBe(1800);
+  });
+
   it("reads through a client the page's own server has, not a Bun global it does not", () => {
     const source = fs.readFileSync(path.join(process.cwd(), "lib/server/leads.ts"), "utf8");
     expect(source).not.toMatch(/\bBun\s*\./);

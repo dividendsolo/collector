@@ -16,7 +16,7 @@ import { once } from "./store";
 const run = promisify(execFile);
 
 export const LEADS_URL_ENV = "COLLECTOR_LEADS_URL";
-export const LEADS_EVERY_S = 30;
+export const LEADS_EVERY_S = 30 * 60;
 export const LEADS_LIMIT = 100;
 export const LEADS_MARK_PATH = path.join(STATE_DIR, "leads-synced.json");
 export const LEADS_TIMEOUT_S = 10;
