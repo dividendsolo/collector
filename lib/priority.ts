@@ -375,6 +375,11 @@ export function stuckBecause(
   return s > RUN_FRESH_S ? `no run in ${dayCount(s)}` : null;
 }
 
+export const PROPOSALS_URL = "#/proposals";
+
+const waitsOnClient = (card: { lane: string; blockers?: { url: string; open: boolean }[] }) =>
+  card.lane === "blocked" && (card.blockers ?? []).some((b) => b.open && b.url === PROPOSALS_URL);
+
 export function weekWaitRows(
   cards: {
     lane: string;
@@ -437,6 +442,7 @@ export function weekWaitRows(
         c.lane !== "ready-for-agent" &&
         c.lane !== "agent-in-progress" &&
         c.lane !== "verify-in-progress" &&
+        !waitsOnClient(c) &&
         (!held(c) || AGENT_LANES.has(c.lane)),
     )
     .map((c) => ({ c, open: ageOf(c.created), why: stuckBecause(c, now) }))

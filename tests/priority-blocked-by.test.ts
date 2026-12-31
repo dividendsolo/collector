@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PriorityRowText } from "@/components/dashboard";
-import { weekWaitRows } from "@/lib/priority";
+import { PROPOSALS_URL, weekWaitRows } from "@/lib/priority";
 
 const NOW = Date.parse("2026-12-15T16:00:00Z") / 1000;
 const OLD = "2026-12-07T00:00:00Z";
@@ -35,6 +35,12 @@ describe("a blocked card's Priority tasks row (the owner, 2026-12-15)", () => {
     expect(row.text).toBe("beacon#1001 blocked by beacon#1002, 8 days on the board");
     expect(html(row)).toContain("blocked by");
     expect(html(row)).toContain('data-card="1002"');
+  });
+
+  it("leaves out a card that waits on a client's proposal, until the client answers", () => {
+    const proposal = (open: boolean) => ({ ref: "Ada's proposal (waiting)", url: PROPOSALS_URL, open });
+    expect(rowFor([card(1001, "blocked", [proposal(true)])], 1001)).toBeUndefined();
+    expect(rowFor([card(1001, "blocked", [proposal(false)])], 1001)).toBeDefined();
   });
 
   it("links the blocker to its own card page", () => {

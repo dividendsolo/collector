@@ -12,6 +12,7 @@ import type {
 } from "../card-store";
 import type { StoreComment as FeedComment } from "../messages";
 import { ownerKey, ownerSetting } from "../owner";
+import { PROPOSALS_URL } from "../priority";
 import type { Blocker, Hold, Row } from "./board";
 import type { CardSource, StoreHealth } from "./card-source";
 import type { Board, StoreSource } from "./config";
@@ -280,7 +281,7 @@ export function storeBlockers(card: StoreCard): Blocker[] {
     })),
     ...(card.proposalBlockers ?? []).map((p) => ({
       ref: `${p.client}'s proposal (${p.status})`,
-      url: "#/proposals",
+      url: PROPOSALS_URL,
       open: p.status === "waiting",
     })),
   ];
