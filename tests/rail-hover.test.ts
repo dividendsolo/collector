@@ -1,7 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { NAV, RailItem } from "@/components/app";
 import { Edition } from "@/components/edition";
+import { ThemeToggle } from "@/components/theme";
 import { INSET, ref } from "@/lib/motion";
 import { PAGE_CSS } from "./page-css";
 
@@ -57,10 +59,16 @@ describe("the rail opens for a mouse and for the keyboard, never for a tap", () 
     expect(gated.rest).toMatch(/\.rail:has\(:focus-visible\)\s+a\.app-item::after/);
   });
 
-  it("hides the GitHub link's text while the rail is closed, like every other label", () => {
-    expect(renderToStaticMarkup(createElement(Edition))).toMatch(
-      /<span class="[^"]*\bapp-label\b[^"]*">Collector on GitHub</,
-    );
+  it("hides every text in the rail while it is closed: the GitHub link, each page and the theme", () => {
+    const parts = [
+      createElement(Edition),
+      ...NAV.map((item) => createElement(RailItem, { item, lit: "" })),
+      createElement(ThemeToggle),
+    ];
+    for (const part of parts) {
+      const labels = renderToStaticMarkup(part).match(/<span class="label[^"]*">/g);
+      expect(labels).toEqual(['<span class="label app-label">']);
+    }
     expect(gated.rest).toMatch(/\.rail \.app-label,\s+\.rail \.tag \{\s+opacity: 0;/);
   });
 

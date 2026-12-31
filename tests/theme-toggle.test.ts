@@ -125,7 +125,7 @@ describe("the toggle sits in the sidebar rail", () => {
   });
 
   it("carries the rail's own label span, so the open rail names it like every other row", () => {
-    expect(toggle).toMatch(/<span className="label">/);
+    expect(toggle).toMatch(/<span className="label app-label">/);
     expect(toggle).toMatch(/\{themeName\(theme\)\}/);
   });
 

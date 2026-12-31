@@ -36,7 +36,7 @@ export function ThemeToggle() {
       title={themeLabel(theme)}
     >
       <Icon name={themeIcon(theme) as "sun" | "moon" | "monitor"} />
-      <span className="label">{themeName(theme)}</span>
+      <span className="label app-label">{themeName(theme)}</span>
     </button>
   );
 }
