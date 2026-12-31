@@ -420,6 +420,10 @@
     position: relative;
   }
 
+  table.crew td.crew-stopped {
+    color: var(--red);
+  }
+
   table.crew td.crew-waiting,
   table.crew .crew-gate.crew-waiting {
     color: var(--amber);

@@ -279,6 +279,8 @@ export interface FreeCrewRow extends CrewRowBase {
 export interface IdleCrewRow extends CrewRowBase {
   state: "idle";
   wait?: boolean;
+  calm?: boolean;
+  stopped?: boolean;
   saidAt?: number;
   doing?: string;
   last?: string;
@@ -287,6 +289,8 @@ export interface IdleCrewRow extends CrewRowBase {
 
 export interface PausedCrewRow extends CrewRowBase {
   state: "paused";
+  calm?: boolean;
+  stopped?: boolean;
   number?: string;
   profile?: string;
   model?: string;
@@ -400,10 +404,16 @@ export const saidNote = (said: string): string => {
 function foremanSaid(
   foreman: Crew["foreman"] | undefined,
   nowMs: number,
-): { now: string; quiet: boolean; doing?: string } | null {
+  held: boolean,
+): { now: string; quiet: boolean; doing?: string; calm?: boolean; stopped?: boolean } | null {
   if (typeof foreman?.at !== "number") return null;
   const doing = typeof foreman.now === "string" && foreman.now ? foreman.now : undefined;
-  if (nowMs / 1000 - foreman.at > FOREMAN_QUIET_S)
+  const quietFor = (at: number) => nowMs / 1000 - at > FOREMAN_QUIET_S;
+  if (quietFor(foreman.at) && typeof foreman.beat === "number")
+    return quietFor(Math.max(foreman.beat, foreman.at))
+      ? { now: `stopped at ${clock(new Date(foreman.beat * 1000).toISOString())}`, quiet: true, stopped: true }
+      : { now: held ? "crew at work" : "no cards ready", quiet: true, calm: true };
+  if (quietFor(foreman.at))
     return { now: `no word since ${clock(new Date(foreman.at * 1000).toISOString())}`, quiet: true };
   return { now: foreman.doing || "working", quiet: false, ...(doing ? { doing } : {}) };
 }
@@ -664,12 +674,23 @@ function machineRows(m: CrewMachine, nowMs: number): CrewRow[] {
       queued,
     });
   }
-  const said = down || gh ? null : foremanSaid(crew?.foreman, nowMs);
+  const said =
+    down || gh
+      ? null
+      : foremanSaid(
+          crew?.foreman,
+          nowMs,
+          (crew?.slots ?? []).some((s) => s.state === "held"),
+        );
   if (foreman || said || replay || (down && !crew)) {
     const now = replay ? "replay" : (gh ?? said?.now ?? lastNext(foreman));
     const filledBy = foreman && !said ? filled(foreman) : "script";
     const rowTime = times(foreman);
-    const rowWait = gh || said?.quiet ? { wait: true } : {};
+    const rowWait = {
+      ...(gh || said?.quiet ? { wait: true } : {}),
+      ...(!replay && said?.calm ? { calm: true } : {}),
+      ...(!replay && said?.stopped ? { stopped: true } : {}),
+    };
     const rowSaid =
       said && !said.quiet && typeof crew?.foreman?.at === "number"
         ? { saidAt: Math.max(0, nowMs / 1000 - crew.foreman.at) }
@@ -684,7 +705,7 @@ function machineRows(m: CrewMachine, nowMs: number): CrewRow[] {
       });
     else if (crew?.paused)
       rows.push({
-        ...base("foreman", TIPS.foreman, filledBy, `${name}-foreman`, now),
+        ...base("foreman", TIPS.foreman, filledBy, `${name}-foreman`, said?.calm && !replay ? "paused" : now),
         state: "paused",
         ...rowWait,
         ...rowSaid,

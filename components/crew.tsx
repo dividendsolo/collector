@@ -519,6 +519,12 @@ function DoingCell({
         </td>
       );
     case "idle":
+      if (r.calm || r.stopped)
+        return (
+          <td colSpan={2} className={r.stopped ? "wide crew-wide crew-stopped" : "sub wide crew-wide"}>
+            {r.now}
+          </td>
+        );
       return (
         <td colSpan={2} className={notRunning(r) ? "wide crew-wide" : "wide crew-wide waiting crew-waiting"}>
           {notRunning(r) ? <IdleRow r={r} since={since} /> : r.now}

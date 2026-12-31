@@ -984,6 +984,13 @@ describe("the foreman's newest line, read from foreman.log (the owner, 2026-12-1
     expect(read({ logs: { "foreman.log": log } }).foreman?.doing).toBe("nothing to review or build");
   });
 
+  it("carries when the foreman last finished a pass, from the files every pass rewrites", () => {
+    const log = "nothing to review or build\n";
+    expect(read({ logs: { "foreman.log": log } }).foreman?.beat).toBeUndefined();
+    const beat = read({ logs: { "foreman.log": log, "split-asks.json": "{}" } }).foreman?.beat;
+    expect(Math.abs(Date.now() / 1000 - Number(beat))).toBeLessThan(60);
+  });
+
   it("carries no foreman line when the log does not exist", () => {
     expect(read().foreman).toBeUndefined();
   });

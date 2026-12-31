@@ -304,7 +304,9 @@ const crewSchema = z.object({
   slots: z.array(crewSlotSchema),
   gh: z.array(z.object({ kind: z.string(), why: z.string().nullable(), until: z.number() })),
   gates: z.array(gateSchema).optional(),
-  foreman: z.object({ doing: z.string(), at: z.number(), now: z.string().optional() }).optional(),
+  foreman: z
+    .object({ doing: z.string(), at: z.number(), now: z.string().optional(), beat: z.number().optional() })
+    .optional(),
   waiting: waitingSchema.optional(),
 });
 

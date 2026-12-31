@@ -293,6 +293,59 @@ describe("the long-running foreman's row says what it is doing, not its last run
     expect(rows.find((r) => r.position === "foreman")?.now).toBe("nothing to review or build");
   });
 
+  const quietAt = nowS - 45 * 60;
+
+  it("says no cards are ready while a quiet foreman still makes its passes", () => {
+    const row = foremanRow({ doing: "old line", at: quietAt, beat: nowS - 60 });
+    expect(row?.now).toBe("no cards ready");
+    expect(row?.calm).toBe(true);
+    expect(row?.stopped).toBeUndefined();
+  });
+
+  it("says the crew is at work when a quiet foreman has a card in a slot", () => {
+    const slots = [{ slot: "build-1", role: "build", state: "held", repo: "situation", card: 7, seconds: 60 }];
+    const rows = crewRows(
+      [
+        {
+          name: "workmac",
+          jobs: [],
+          crew: { paused: false, slots, foreman: { doing: "old line", at: quietAt, beat: nowS - 60 } },
+        },
+      ] as unknown as CrewMachine[],
+      NOW,
+    );
+    expect(rows.find((r) => r.position === "foreman")?.now).toBe("crew at work");
+  });
+
+  it("says paused, not no cards ready, while a quiet foreman is paused", () => {
+    const foreman = { doing: "old line", at: quietAt, beat: nowS - 60 };
+    const rows = crewRows(
+      [{ name: "workmac", jobs: [], crew: { paused: true, slots: [], foreman } }] as unknown as CrewMachine[],
+      NOW,
+    );
+    expect(rows.find((r) => r.position === "foreman")?.now).toBe("paused");
+  });
+
+  it("says a foreman that makes no passes has stopped, and since when", () => {
+    const beat = nowS - 6 * 60;
+    const row = foremanRow({ doing: "old line", at: quietAt, beat });
+    const when = clockTime(new Date(beat * 1000).toISOString(), { hour: "numeric", minute: "2-digit" });
+    expect(row?.now).toBe(`stopped at ${when}`);
+    expect(row?.stopped).toBe(true);
+  });
+
+  it("draws the idle foreman in the muted color and a stopped one in red", async () => {
+    const { CrewPanel } = await import("@/components/crew");
+    const draw = (beat: number) => {
+      const foreman = { doing: "old line", at: Date.now() / 1000 - 2700, beat };
+      live.machines = [{ name: "workmac", jobs: [], crew: { paused: false, slots: [], foreman } }];
+      return renderToStaticMarkup(createElement(CrewPanel));
+    };
+    expect(draw(Date.now() / 1000 - 60)).toContain('class="sub wide crew-wide">no cards ready<');
+    expect(draw(Date.now() / 1000 - 600)).toMatch(/crew-stopped">stopped at /);
+    expect(PAGE_CSS).toMatch(/td\.crew-stopped \{[^}]*color: var\(--red\);/);
+  });
+
   it("says the foreman has gone quiet when its log has not moved for 5 minutes", () => {
     const at = nowS - 6 * 60;
     const row = foremanRow({ doing: "nothing to review or build", at });

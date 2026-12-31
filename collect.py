@@ -1445,7 +1445,8 @@ def crew_read(running, steps=(), scratch=FOREMAN, pause_file=PAUSE_FILE, gh_file
     said = foreman_said(os.path.join(scratch, "foreman.log"))
     if said:
         now = foreman_now(os.path.join(scratch, "foreman-now.json"))
-        out["foreman"] = {**said, **({"now": now} if now else {})}
+        beat = foreman_beat(scratch)
+        out["foreman"] = {**said, **({"now": now} if now else {}), **({"beat": beat} if beat else {})}
     waiting = waiting_step(waiting_file)
     if waiting:
         out["waiting"] = waiting
@@ -1469,6 +1470,18 @@ def foreman_now(path):
     if not isinstance(doing, str) or not isinstance(at, (int, float)):
         return None
     return doing if time.time() - at < FOREMAN_BEAT_STALE_S else None
+
+
+def foreman_beat(scratch):
+    """When the foreman last finished a pass: the newest time of the two files every pass rewrites, about once a
+    minute, with or without a card to start. None on a foreman that writes neither."""
+    times = []
+    for name in ("split-asks.json", "stuck-reviews.json"):
+        try:
+            times.append(int(os.path.getmtime(os.path.join(scratch, name))))
+        except OSError:
+            pass
+    return max(times, default=None)
 
 
 def foreman_said(log_path):
